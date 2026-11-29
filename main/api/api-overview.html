@@ -264,11 +264,12 @@
 </pre></div>
 </div>
 <p><strong>Filter cases by court:</strong></p>
-<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"https://de.openlegaldata.io/api/cases/?court_id=3"</span><span class="w"> </span><span class="se">\</span>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"https://de.openlegaldata.io/api/cases/?court=3"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Token YOUR_API_TOKEN_HERE"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Accept: application/json"</span>
 </pre></div>
 </div>
+<p><code class="docutils literal notranslate"><span class="pre">court</span></code> takes the court’s database ID; <code class="docutils literal notranslate"><span class="pre">court_id</span></code> is accepted as an alias. To filter by slug, use <code class="docutils literal notranslate"><span class="pre">court__slug=bgh</span></code>. Query parameters the endpoint does not know are ignored without an error, so check the parameter name if a filter seems to have no effect. The available filters are listed in the <a class="reference internal" href="api-swagger.html"><span class="std std-doc">API reference</span></a>.</p>
 <p><strong>Get a specific case:</strong></p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"https://de.openlegaldata.io/api/cases/12345/"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Token YOUR_API_TOKEN_HERE"</span><span class="w"> </span><span class="se">\</span>
@@ -765,7 +766,7 @@ curl<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authoriz
 
 <span class="c1"># 2. Fetch cases from this court</span>
 <span class="nb">echo</span><span class="w"> </span><span class="s2">"Fetching cases..."</span>
-curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"</span><span class="nv">$BASE_URL</span><span class="s2">/cases/?court_id=</span><span class="nv">$COURT_ID</span><span class="s2">&amp;limit=10"</span><span class="w"> </span><span class="se">\</span>
+curl<span class="w"> </span>-s<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"</span><span class="nv">$BASE_URL</span><span class="s2">/cases/?court=</span><span class="nv">$COURT_ID</span><span class="s2">&amp;page_size=10"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Token </span><span class="nv">$OLDP_API_TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Accept: application/json"</span><span class="w"> </span><span class="p">|</span><span class="w"> </span>jq<span class="w"> </span><span class="s1">'.results[] | {title, date, file_number}'</span>
 </pre></div>
