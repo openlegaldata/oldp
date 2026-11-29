@@ -27,6 +27,7 @@ from oldp.apps.cases.exceptions import CourtNotFoundError, DuplicateCaseError
 from oldp.apps.cases.models import Case
 from oldp.apps.cases.serializers import CaseCreateSerializer
 from oldp.apps.cases.services import CaseCreator, CourtResolver
+from oldp.apps.cases.services.court_resolver import strip_trailing_punctuation
 from oldp.apps.courts.apps import CourtTypes
 from oldp.apps.courts.models import Court, State
 from oldp.apps.sources.models import Source
@@ -172,6 +173,58 @@ class CourtResolverTestCase(TestCase):
         name, chamber = self.resolver.remove_chamber("SG Frankfurt 23. Kammer")
         self.assertEqual(name, "SG Frankfurt")
         self.assertIn("23", chamber)
+
+    def test_strip_trailing_punctuation(self):
+        """Stray trailing punctuation goes, abbreviation dots stay."""
+        cases = {
+            "Vergabekammer des Landes Berlin .": "Vergabekammer des Landes Berlin",
+            "LG Kiel,": "LG Kiel",
+            "LG Kiel ;": "LG Kiel",
+            "LG Kiel : . ,": "LG Kiel",
+            "  Bundesgerichtshof  ": "Bundesgerichtshof",
+            "AG Frankfurt a.M.": "AG Frankfurt a.M.",
+            "Amtsgericht Frankfurt (Oder)": "Amtsgericht Frankfurt (Oder)",
+            " .": "",
+            "": "",
+        }
+        for name, expected in cases.items():
+            with self.subTest(name=name):
+                self.assertEqual(strip_trailing_punctuation(name), expected)
+
+    def test_resolve_ignores_trailing_punctuation(self):
+        """A name with a stray trailing " ." still matches the exact name.
+
+        juris lists some decisions of the Berlin Vergabekammer as
+        "Vergabekammer des Landes Berlin ." while others are spelled cleanly.
+        There is no court type for Vergabekammern, so only the exact name
+        match can resolve it.
+        """
+        court = Court.objects.create(
+            name="Vergabekammer des Landes Berlin",
+            code="VKBERLIN",
+            slug="vk-berlin-test",
+            state=State.objects.first(),
+        )
+        for name in (
+            "Vergabekammer des Landes Berlin .",
+            "Vergabekammer des Landes Berlin,",
+        ):
+            with self.subTest(name=name):
+                found, chamber = self.resolver.resolve(name)
+                self.assertEqual(found.pk, court.pk)
+                self.assertIsNone(chamber)
+
+    def test_resolve_strips_punctuation_before_chamber(self):
+        """A comma between court name and chamber does not block the match."""
+        found, chamber = self.resolver.resolve("Bundesgerichtshof, 1. Strafsenat")
+        self.assertEqual(found.code, "BGH")
+        self.assertEqual(chamber, "1. Strafsenat")
+
+    def test_resolve_strips_punctuation_after_suffix(self):
+        """Trailing punctuation does not hide a chamber suffix word."""
+        found, chamber = self.resolver.resolve("Bundesgerichtshof Vergabesenat .")
+        self.assertEqual(found.code, "BGH")
+        self.assertEqual(chamber, "Vergabesenat")
 
     def test_find_court_by_alias(self):
         """Court should be found via alias match."""

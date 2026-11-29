@@ -168,6 +168,11 @@ Chamber designations are automatically extracted from court names:
 | "LG Koblenz 14. Zivilkammer" | LG Koblenz | 14. Zivilkammer |
 | "OLG Koblenz 2. Senat für Bußgeldsachen" | OLG Koblenz | 2. Senat für Bußgeldsachen |
 | "Bundesgerichtshof" | Bundesgerichtshof | (none) |
+| "LG Kiel, 14. Zivilkammer" | LG Kiel | 14. Zivilkammer |
+
+### Trailing punctuation
+
+Stray punctuation at the end of the name is ignored, before and after the chamber is extracted. This covers `,`, `;` and `:`, and a `.` that follows whitespace. Some portals emit such names, e.g. juris lists some decisions as "Vergabekammer des Landes Berlin ." where others are spelled "Vergabekammer des Landes Berlin". A dot that ends an abbreviation stays, so "AG Frankfurt a.M." is matched as given.
 
 ## Source Resolution
 
