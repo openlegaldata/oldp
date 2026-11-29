@@ -91,6 +91,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#ecli-checks">ECLI Checks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#court-name-resolution">Court Name Resolution</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#court-chamber-extraction">Court Chamber Extraction</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#trailing-punctuation">Trailing punctuation</a></li>
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#source-resolution">Source Resolution</a></li>
@@ -440,8 +441,16 @@
 <td><p>Bundesgerichtshof</p></td>
 <td><p>(none)</p></td>
 </tr>
+<tr class="row-odd"><td><p>“LG Kiel, 14. Zivilkammer”</p></td>
+<td><p>LG Kiel</p></td>
+<td><p>14. Zivilkammer</p></td>
+</tr>
 </tbody>
 </table>
+</section>
+<section id="trailing-punctuation">
+<h3>Trailing punctuation<a class="headerlink" href="#trailing-punctuation" title="Link to this heading"></a></h3>
+<p>Stray punctuation at the end of the name is ignored, before and after the chamber is extracted. This covers <code class="docutils literal notranslate"><span class="pre">,</span></code>, <code class="docutils literal notranslate"><span class="pre">;</span></code> and <code class="docutils literal notranslate"><span class="pre">:</span></code>, and a <code class="docutils literal notranslate"><span class="pre">.</span></code> that follows whitespace. Some portals emit such names, e.g. juris lists some decisions as “Vergabekammer des Landes Berlin .” where others are spelled “Vergabekammer des Landes Berlin”. A dot that ends an abbreviation stays, so “AG Frankfurt a.M.” is matched as given.</p>
 </section>
 </section>
 <section id="source-resolution">
