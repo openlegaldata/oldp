@@ -101,10 +101,12 @@ curl -X GET "https://de.openlegaldata.io/api/cases/" \
 
 **Filter cases by court:**
 ```bash
-curl -X GET "https://de.openlegaldata.io/api/cases/?court_id=3" \
+curl -X GET "https://de.openlegaldata.io/api/cases/?court=3" \
   -H "Authorization: Token YOUR_API_TOKEN_HERE" \
   -H "Accept: application/json"
 ```
+
+`court` takes the court's database ID; `court_id` is accepted as an alias. To filter by slug, use `court__slug=bgh`. Query parameters the endpoint does not know are ignored without an error, so check the parameter name if a filter seems to have no effect. The available filters are listed in the [API reference](api-swagger.md).
 
 **Get a specific case:**
 ```bash
@@ -566,7 +568,7 @@ echo "Court ID: $COURT_ID"
 
 # 2. Fetch cases from this court
 echo "Fetching cases..."
-curl -s -X GET "$BASE_URL/cases/?court_id=$COURT_ID&limit=10" \
+curl -s -X GET "$BASE_URL/cases/?court=$COURT_ID&page_size=10" \
   -H "Authorization: Token $OLDP_API_TOKEN" \
   -H "Accept: application/json" | jq '.results[] | {title, date, file_number}'
 ```
