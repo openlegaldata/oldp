@@ -24,6 +24,30 @@ logger = logging.getLogger(__name__)
 # "unknown" placeholder (audit A4 — the lasting, ingestion-side fix).
 _ECLI_COURT_RE = re.compile(r"^ECLI:DE:(?P<court>[A-Za-z0-9]+):", re.IGNORECASE)
 
+# Punctuation that portals leave at the end of a court name, e.g. juris
+# "Vergabekammer des Landes Berlin ." or "LG Kiel, 14. Zivilkammer" once the
+# chamber is removed. A dot only counts after whitespace, so abbreviations
+# such as "AG Frankfurt a.M." keep their final dot.
+_TRAILING_PUNCTUATION_RE = re.compile(r"(?:\s*[,;:]|\s+\.)+\s*$")
+
+
+def strip_trailing_punctuation(name: str) -> str:
+    """Remove stray trailing punctuation from a court name.
+
+    Examples:
+        - "Vergabekammer des Landes Berlin ." -> "Vergabekammer des Landes Berlin"
+        - "LG Kiel," -> "LG Kiel"
+        - "AG Frankfurt a.M." -> "AG Frankfurt a.M." (unchanged)
+
+    Args:
+        name: Court name as submitted.
+
+    Returns:
+        The name without trailing ``,``/``;``/``:`` or whitespace-separated
+        ``.``, and without surrounding whitespace.
+    """
+    return _TRAILING_PUNCTUATION_RE.sub("", name).strip()
+
 
 def court_code_from_ecli(ecli: Optional[str]) -> Optional[str]:
     """Return the court abbreviation embedded in a German ECLI, or ``None``.
@@ -431,8 +455,13 @@ class CourtResolver:
         Raises:
             CourtNotFoundError: If court cannot be resolved
         """
-        # Extract chamber from name
-        clean_name, chamber = self.remove_chamber(court_name or "")
+        # Extract chamber from name. Stray trailing punctuation is removed
+        # before (it would hide a suffix like "Einzelrichter ,") and after
+        # (it may precede the chamber: "LG Kiel, 14. Zivilkammer").
+        clean_name, chamber = self.remove_chamber(
+            strip_trailing_punctuation(court_name or "")
+        )
+        clean_name = strip_trailing_punctuation(clean_name)
 
         # Find the court
         court = self.find_court(clean_name, court_code, ecli=ecli)
