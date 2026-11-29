@@ -214,6 +214,12 @@ class CaseAPIFilter(RESTFilterSet, BaseCaseFilter):
     court = (
         django_filters.NumberFilter()
     )  # Choice list would be too large for regular choice field
+    # Alias of ``court``. The API docs and the MCP ``filter_cases`` tool call
+    # this parameter ``court_id``, and unknown query parameters are ignored
+    # without an error, so ``?court_id=`` used to return every case.
+    court_id = django_filters.NumberFilter(
+        field_name="court_id", label="Court ID (alias of court)"
+    )
     review_status = django_filters.ChoiceFilter(
         choices=[
             ("pending", "Pending"),
