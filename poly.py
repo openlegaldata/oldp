@@ -8,7 +8,10 @@ venv is created, so the runner must already have ``sphinx``, ``sphinx-rtd-theme`
 and ``myst-parser`` installed (see the ``[docs]`` extras in ``pyproject.toml``).
 """
 
+import asyncio
+import logging
 from pathlib import Path
+from subprocess import CalledProcessError
 
 from sphinx_polyversion import apply_overrides
 from sphinx_polyversion.driver import DefaultDriver
@@ -64,6 +67,48 @@ def root_data(driver):
     return {"revisions": revisions, "latest": _default(revisions)}
 
 
+#: How often a failed revision checkout is retried.
+CHECKOUT_ATTEMPTS = 3
+
+logger = logging.getLogger(__name__)
+
+
+class SerialGit(Git):
+    """``Git`` that checks out one revision at a time and retries on failure.
+
+    sphinx-polyversion builds all revisions concurrently. In 3.0 each checkout
+    runs ``git worktree add`` and later ``git worktree remove`` against the
+    same repository, and these git calls race with each other: on CI one
+    ``worktree add`` occasionally exits with status 128 and the whole build
+    fails (seen on the v0.16.7 tag run while the main run of the same commit
+    passed). The copy step inside the checkout is synchronous anyway, so
+    serializing checkouts costs next to nothing; the Sphinx builds still run
+    in parallel.
+    """
+
+    _lock: asyncio.Lock | None = None
+
+    async def checkout(self, root, dest, revision):
+        if SerialGit._lock is None:
+            SerialGit._lock = asyncio.Lock()
+        async with SerialGit._lock:
+            for attempt in range(1, CHECKOUT_ATTEMPTS + 1):
+                try:
+                    return await super().checkout(root, dest, revision)
+                except CalledProcessError as e:
+                    stderr = (e.stderr or b"").decode(errors="replace").strip()
+                    if attempt == CHECKOUT_ATTEMPTS:
+                        logger.error("checkout of %s failed: %s", revision, stderr)
+                        raise
+                    logger.warning(
+                        "checkout of %s failed (attempt %d): %s",
+                        revision,
+                        attempt,
+                        stderr,
+                    )
+                    await asyncio.sleep(attempt)
+
+
 # Allow CLI overrides (e.g. `sphinx-polyversion poly.py -o OUTPUT_DIR=...`).
 apply_overrides(globals())
 
@@ -73,7 +118,7 @@ src = Path(SOURCE_DIR)
 DefaultDriver(
     root,
     OUTPUT_DIR,
-    vcs=Git(
+    vcs=SerialGit(
         branch_regex=BRANCH_REGEX,
         tag_regex=TAG_REGEX,
         # sphinx-polyversion 3.0 dropped `buffer_size` (switched to `git worktree
