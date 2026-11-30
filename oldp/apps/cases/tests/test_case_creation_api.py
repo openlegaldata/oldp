@@ -459,7 +459,9 @@ class CaseCreatorTestCase(TestCase):
 
     def test_check_duplicate_returns_false_for_new_case(self):
         """Test duplicate check returns False for non-existent case."""
-        result = self.creator.check_duplicate(self.court, "UNIQUE-FILE-123/99")
+        result = self.creator.check_duplicate(
+            self.court, "UNIQUE-FILE-123/99", date(2021, 1, 1)
+        )
         self.assertFalse(result)
 
     def test_check_duplicate_returns_true_for_existing_case(self):
@@ -470,8 +472,23 @@ class CaseCreatorTestCase(TestCase):
             date=date(2021, 1, 1),
             content="<p>Test content</p>",
         )
-        result = self.creator.check_duplicate(self.court, "EXISTING-FILE-123/99")
+        result = self.creator.check_duplicate(
+            self.court, "EXISTING-FILE-123/99", date(2021, 1, 1)
+        )
         self.assertTrue(result)
+
+    def test_check_duplicate_returns_false_for_other_date(self):
+        """Same court and file number on another date is another decision."""
+        Case.objects.create(
+            court=self.court,
+            file_number="EXISTING-FILE-124/99",
+            date=date(2021, 1, 1),
+            content="<p>Test content</p>",
+        )
+        result = self.creator.check_duplicate(
+            self.court, "EXISTING-FILE-124/99", date(2021, 6, 30)
+        )
+        self.assertFalse(result)
 
     def test_create_case_success(self):
         """Test successful case creation."""
@@ -509,9 +526,36 @@ class CaseCreatorTestCase(TestCase):
                 self.creator.create_case(
                     court_name=self.court.name,
                     file_number="DUP-FILE-789/21",
-                    date=date(2021, 5, 15),
+                    date=date(2021, 1, 1),
                     content="<p>Duplicate content</p>",
                 )
+
+    def test_create_case_same_file_number_other_date_is_created(self):
+        """A later decision under the same file number (Beschluss, then Urteil)."""
+        first = Case.objects.create(
+            court=self.court,
+            file_number="VerfGH 33/23",
+            date=date(2024, 5, 15),
+            content="<p>Beschluss</p>",
+        )
+
+        with patch.object(
+            self.creator.court_resolver, "resolve", return_value=(self.court, None)
+        ):
+            second = self.creator.create_case(
+                court_name=self.court.name,
+                file_number="VerfGH 33/23",
+                date=date(2026, 6, 30),
+                content="<p>Urteil</p>",
+                case_type="Urteil",
+            )
+
+        self.assertNotEqual(first.pk, second.pk)
+        self.assertNotEqual(first.slug, second.slug)
+        self.assertEqual(
+            Case.objects.filter(court=self.court, file_number="VerfGH 33/23").count(),
+            2,
+        )
 
     def test_create_case_slug_collision_raises_duplicate_error(self):
         """Test that a slug collision on save raises DuplicateCaseError (not IntegrityError).
@@ -1224,6 +1268,27 @@ class CaseCreationIntegrationTestCase(APITestCase):
             court=self.court, file_number="DUPLICATE-TEST-888/21"
         ).count()
         self.assertEqual(count, 1)
+
+    def test_same_file_number_other_date_is_created(self):
+        """Another decision under the same file number gets its own case."""
+        data = {
+            "court_name": self.court.name,
+            "file_number": "DUPLICATE-TEST-889/21",
+            "date": "2021-05-15",
+            "content": "<p>Beschluss</p>",
+        }
+        response1 = self.client.post(
+            "/api/cases/?extract_refs=false", data, format="json"
+        )
+        self.assertEqual(response1.status_code, status.HTTP_201_CREATED)
+
+        response2 = self.client.post(
+            "/api/cases/?extract_refs=false",
+            {**data, "date": "2021-09-01", "content": "<p>Urteil</p>"},
+            format="json",
+        )
+        self.assertEqual(response2.status_code, status.HTTP_201_CREATED)
+        self.assertNotEqual(response1.data["slug"], response2.data["slug"])
 
     def test_case_creation_with_new_source(self):
         """Test that providing a new source name creates the source and assigns it."""

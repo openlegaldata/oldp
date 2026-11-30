@@ -67,7 +67,8 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
     - extract_refs (optional): Extract references from content (default: true)
 
     The court is automatically resolved from the court_name.
-    Returns 409 Conflict if a case with the same court and file_number exists.
+    Returns 409 Conflict if a case with the same court, file_number and date
+    exists.
     """
 
     permission_classes = [HasTokenPermission]
@@ -201,7 +202,7 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
         Returns:
             201 Created: {"id": <case_id>, "slug": "<case_slug>"}
             400 Bad Request: Validation errors or court not found
-            409 Conflict: Case with same court and file_number already exists
+            409 Conflict: Case with same court, file_number and date already exists
         """
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)

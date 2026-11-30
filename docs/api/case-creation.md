@@ -7,7 +7,7 @@ This document describes the API endpoint for programmatically creating new cases
 The Case Creation API allows authenticated users with write permissions to create new court cases. The API handles:
 
 - **Automatic court resolution**: Courts are identified from their name, not requiring foreign key IDs
-- **Duplicate prevention**: Cases with the same court and file number are rejected
+- **Duplicate prevention**: Cases with the same court, file number and date are rejected. A different date under the same file number is a separate decision (e.g. a Beschluss and the later Urteil) and is created.
 - **Reference extraction**: Legal references (law citations, case citations) are automatically extracted from content
 - **API token tracking**: The token used for creation is recorded for audit purposes
 
@@ -136,7 +136,7 @@ curl -X POST "https://de.openlegaldata.io/api/cases/?extract_refs=true" \
 
 ```json
 {
-  "detail": "A case with this court and file number already exists."
+  "detail": "A case with court 'Bundesgerichtshof', file number 'VI ZR 100/22' and date 2023-05-10 already exists."
 }
 ```
 
@@ -250,7 +250,7 @@ Next to `review_status` every case carries two audit fields:
 
 Rejections are done by hand in the admin change form: set **Review status**
 to `rejected`, write the reason into **Review note**, save. A rejected case
-keeps its `(court, file_number)` row, so a re-submission via the API is
+keeps its `(court, file_number, date)` row, so a re-submission via the API is
 refused as a duplicate and the case cannot silently return. Bulk review paths
 never touch accepted or rejected cases: the `set_review_accepted` /
 `set_review_rejected` processing steps and `bulk_approve_cases` only act on

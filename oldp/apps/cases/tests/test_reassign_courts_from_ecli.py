@@ -70,11 +70,11 @@ class ReassignCourtsFromEcliTestCase(TestCase):
             state=state,
         )
 
-    def _case(self, file_number, ecli, court=None):
+    def _case(self, file_number, ecli, court=None, day=None):
         case = Case(
             court=court or self.ovg,
             file_number=file_number,
-            date=date(2018, 12, 20),
+            date=day or date(2018, 12, 20),
             content="<p>Test</p>",
             ecli=ecli,
         )
@@ -224,7 +224,7 @@ class ReassignCourtsFromEcliTestCase(TestCase):
         self.assertEqual(self._totals(output)["Skipped (no file number)"], 1)
 
     def test_duplicate_at_target_court_is_skipped(self):
-        """unique_together(court, file_number) collisions are left for a human."""
+        """unique_together(court, file_number, date) collisions are left for a human."""
         self._case("2 K 178.17", "ECLI:DE:VGBE:2018:1220.2K178.17.00", court=self.vg)
         stray = self._case("2 K 178.17", "ECLI:DE:VGBE:2018:1220.2K178.17.00")
 
@@ -233,6 +233,22 @@ class ReassignCourtsFromEcliTestCase(TestCase):
         stray.refresh_from_db()
         self.assertEqual(stray.court.code, "OVGBEBB")
         self.assertEqual(self._totals(output)["Skipped (duplicate at target)"], 1)
+
+    def test_same_file_number_other_date_at_target_is_moved(self):
+        """Another decision under the file number does not block the move."""
+        self._case(
+            "2 K 178.17",
+            "ECLI:DE:VGBE:2018:0301.2K178.17.00",
+            court=self.vg,
+            day=date(2018, 3, 1),
+        )
+        stray = self._case("2 K 178.17", "ECLI:DE:VGBE:2018:1220.2K178.17.00")
+
+        output = self._run("--write")
+
+        stray.refresh_from_db()
+        self.assertEqual(stray.court.code, "VGBE")
+        self.assertEqual(self._totals(output)["Skipped (duplicate at target)"], 0)
 
     def _second_source_court(self):
         """A second court whose cases the ECLI also sends to VG Berlin."""

@@ -228,7 +228,11 @@ class Case(
 
     class Meta:
         ordering = ("-date",)
-        unique_together = (("court", "file_number"),)
+        # A court can issue several decisions under one file number (e.g. a
+        # Beschluss and the later Urteil), so the date is part of the key.
+        # Same court + file number + date is the same decision; the slug
+        # (court, date, file number) is unique for the same reason.
+        unique_together = (("court", "file_number", "date"),)
         indexes = [
             models.Index(fields=["ecli"], name="cases_case_ecli_idx"),
             models.Index(fields=["file_number"], name="cases_case_file_number_idx"),
@@ -254,7 +258,6 @@ class Case(
                 name="cases_status_loa_date_idx",
             ),
         ]
-        # TODO court, year, file_number should be better
 
     @classmethod
     def from_db(cls, db, field_names, values):

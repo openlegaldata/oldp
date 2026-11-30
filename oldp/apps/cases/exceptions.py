@@ -7,7 +7,7 @@ class DuplicateCaseError(APIException):
     """Raised when attempting to create a case that already exists."""
 
     status_code = 409  # Conflict
-    default_detail = "A case with this court and file number already exists."
+    default_detail = "A case with this court, file number and date already exists."
     default_code = "duplicate_case"
 
 
