@@ -38,17 +38,23 @@ class CaseCreator:
         self.court_resolver = court_resolver or CourtResolver()
         self.extract_refs = extract_refs
 
-    def check_duplicate(self, court, file_number: str) -> bool:
-        """Check if a case with the same court and file_number already exists.
+    def check_duplicate(self, court, file_number: str, date) -> bool:
+        """Check if a case with the same court, file_number and date exists.
+
+        A court can decide several times under one file number (a Beschluss,
+        then the Urteil), so a different date is a different decision.
 
         Args:
             court: Court instance
             file_number: Case file number
+            date: Decision date
 
         Returns:
             True if duplicate exists, False otherwise
         """
-        return Case.objects.filter(court=court, file_number=file_number).exists()
+        return Case.objects.filter(
+            court=court, file_number=file_number, date=date
+        ).exists()
 
     def _extract_references(self, case: Case) -> Case:
         """Extract law and case references from case content.
@@ -138,7 +144,7 @@ class CaseCreator:
             Created Case instance
 
         Raises:
-            DuplicateCaseError: If case with same court+file_number exists
+            DuplicateCaseError: If case with same court+file_number+date exists
             CourtNotFoundError: If court cannot be resolved
         """
         # Portals sometimes attach another decision's ECLI (#255). Drop it
@@ -158,9 +164,10 @@ class CaseCreator:
         court, chamber = self.court_resolver.resolve(court_name, court_code, ecli=ecli)
 
         # Check for duplicates
-        if self.check_duplicate(court, file_number):
+        if self.check_duplicate(court, file_number, date):
             raise DuplicateCaseError(
-                f"A case with court '{court.name}' and file number '{file_number}' already exists."
+                f"A case with court '{court.name}', file number '{file_number}'"
+                f" and date {date} already exists."
             )
 
         # Resolve source

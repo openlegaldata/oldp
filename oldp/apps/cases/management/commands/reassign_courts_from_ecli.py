@@ -337,9 +337,11 @@ class Command(BaseCommand):
             # to know whether it is a row the run has already moved away.
             # ``order_by()`` drops the model's ``-date`` from a lookup that
             # can match once.
-            target_key = (ecli_says.pk, case.file_number)
+            target_key = (ecli_says.pk, case.file_number, case.date)
             duplicate_pk = (
-                Case.objects.filter(court=ecli_says, file_number=case.file_number)
+                Case.objects.filter(
+                    court=ecli_says, file_number=case.file_number, date=case.date
+                )
                 .exclude(pk=case.pk)
                 .order_by()
                 .values_list("pk", flat=True)
@@ -383,7 +385,7 @@ class Command(BaseCommand):
                         ]
                     )
             except (IntegrityError, Case.DoesNotExist) as exc:
-                # The (court, file_number) constraint is pre-checked above, so
+                # The (court, file_number, date) constraint is pre-checked above, so
                 # reaching here means another writer changed the row mid-run:
                 # took its file number, or deleted it — in which case
                 # ``save()``'s trailing read of the deferred ``content``

@@ -97,7 +97,7 @@ What the skips mean:
 | ECLI does not name the target | The ECLI names some other court — **including the correctly-filed majority, whose ECLI names the court they are already under**. Not a backlog. |
 | no usable ECLI | Nothing deterministic to move the row to. |
 | no file number | The column is nullable, and a NULL is invisible to the duplicate pre-check. |
-| duplicate at target | `unique_together(court, file_number)` — the decision is already filed correctly and this row needs a manual merge. |
+| duplicate at target | `unique_together(court, file_number, date)` — the decision is already filed correctly and this row needs a manual merge. |
 | write conflict | Another writer took or deleted the row mid-run. Zero in a report; a re-run usually clears it. |
 
 Every skip is decided *before* the write, so the report's counters are the
