@@ -37,7 +37,9 @@ The MCP server supports two modes:
 | Mode | How it works | Rate limit |
 |------|-------------|------------|
 | **Anonymous** | No login required | 500 requests/hour (shared for Anthropic IPs) |
-| **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (5,000 requests/hour by default), shared across REST API and MCP |
+| **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (500 requests/hour by default, 1,000 after completing the profile), shared across REST API and MCP |
+
+These are the defaults; both rates are set per deployment with environment variables (see [Configuration](configuration.md#rest-api-rate-limits)).
 
 Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it, custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.
 
@@ -300,8 +302,8 @@ Example response for an anonymous Claude connector user:
   "upgrade": {
     "action": "sign_up",
     "url": "https://de.openlegaldata.io/accounts/signup/",
-    "limit": "5000 requests/hour",
-    "message": "You are not signed in. Anonymous requests from this client share one budget with all other anonymous users of the same connector. Create a free account and connect with OAuth (MCP) or send an API token (REST API) to get your own budget of 5000 requests/hour."
+    "limit": "500 requests/hour",
+    "message": "You are not signed in. Anonymous requests from this client share one budget with all other anonymous users of the same connector. Create a free account and connect with OAuth (MCP) or send an API token (REST API) to get your own budget of 500 requests/hour."
   }
 }
 ```

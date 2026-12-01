@@ -86,6 +86,20 @@ CDN-cacheable.
 | `DJANGO_ANON_CACHE_S_MAXAGE` | `600` | CDN edge TTL in seconds for anonymous public-cacheable responses. |
 | `DJANGO_ANON_CACHE_MAX_AGE` | `60` | Browser TTL in seconds for anonymous public-cacheable responses. |
 
+## REST API rate limits
+
+Rates are written as `<count>/<period>`, where the period is `second`, `minute`, `hour` or `day` (or `s`, `sec`, `m`, `min`, `h`, `d`), e.g. `500/hour`. A value in any other form stops the app at startup.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_API_ANON_RATE` | `100/day` | REST API requests without authentication, per IP address. |
+| `DJANGO_API_USER_RATE` | `500/hour` | Requests of a signed-in user, per user. REST API and authenticated MCP requests share this budget. |
+| `DJANGO_API_ENRICHED_RATE` | `1000/hour` | Same budget for users who have completed their profile. |
+
+The values end up in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` (`anon`, `user`, `enriched`). The throttles, `GET /api/whoami/`, the MCP `whoami` tool, the profile page and the `{{ limits.* }}` placeholders in [static pages](static-pages.md#settings-values-in-pages) all read them from there, so a changed rate shows up everywhere after a restart. Counters are kept in the cache; a request history that is already over a lowered limit is throttled until it ages out of the window.
+
+A single API token can get its own hourly limit in the admin (`APIToken.rate_limit`), which takes precedence over these rates. The anonymous MCP rate is separate, see `DJANGO_MCP_ANTHROPIC_ANON_RATE` below.
+
 ## MCP server
 
 See [MCP Server](mcp.md) for the full tool catalogue.

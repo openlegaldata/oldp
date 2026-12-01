@@ -34,10 +34,10 @@ class DashboardViewTestCase(TestCase):
 
     def test_dashboard_consumption_meter_context(self):
         res = self.client.get(reverse("account_profile"))
-        # Default tier => effective limit 5000, no usage recorded yet.
-        self.assertEqual(res.context["effective_limit"], 5000)
+        # Default tier => effective limit 500, no usage recorded yet.
+        self.assertEqual(res.context["effective_limit"], 500)
         self.assertEqual(res.context["usage_used"], 0)
-        self.assertEqual(res.context["usage_remaining"], 5000)
+        self.assertEqual(res.context["usage_remaining"], 500)
         self.assertEqual(res.context["usage_percent"], 0)
 
     def test_dashboard_effective_limit_uses_custom_token(self):
@@ -113,7 +113,7 @@ class DashboardUsageMeterTestCase(TestCase):
 
         res = self._dashboard()
         self.assertEqual(res.context["usage_used"], 5)
-        self.assertEqual(res.context["usage_remaining"], 4995)
+        self.assertEqual(res.context["usage_remaining"], 495)
         self.assertContains(res, "REST API + MCP")
 
     def test_mcp_and_rest_api_share_the_rate_limit(self):
@@ -363,7 +363,7 @@ class EnrichedThrottleTestCase(TestCase):
         self.assertTrue(self.throttle._user_is_enriched(self.user))
 
     def test_enriched_scope_rate_configured(self):
-        self.assertEqual(self.throttle.get_rate_for_scope("enriched"), "10000/hour")
+        self.assertEqual(self.throttle.get_rate_for_scope("enriched"), "1000/hour")
 
 
 class ApiTokenLimitTestCase(TestCase):

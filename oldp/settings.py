@@ -33,6 +33,11 @@ LEGAL_SYNONYMS, CONCEPT_SYNONYMS = load_search_synonyms(
 LAW_SYNONYMS = load_law_synonyms(os.environ.get("OLDP_LAW_SYNONYMS_FILE", ""))
 
 
+# A DRF throttle rate: "<count>/<period>", e.g. "500/hour". DRF only looks at
+# the first letter of the period (s, m, h, d).
+API_RATE_REGEX = r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$"
+
+
 class BaseConfiguration(Configuration):
     """Base configuration, all deployment configs (dev, prod, test, ...) inherits from this class."""
 
@@ -685,15 +690,26 @@ class BaseConfiguration(Configuration):
             "rest_framework.throttling.AnonRateThrottle",
             "oldp.api.throttling.TokenUserRateThrottle",
         ),
-        "DEFAULT_THROTTLE_RATES": {
-            "anon": "100/day",
-            "user": "5000/hour",
-            # Bonus tier granted when a user completes their profile (see
-            # UserProfile.enriched_at + api.throttling.TokenUserRateThrottle).
-            "enriched": "10000/hour",
-        },
+        # Filled from API_ANON_RATE / API_USER_RATE / API_ENRICHED_RATE below
+        # (see _apply_dynamic_settings), so the rates can be set via env.
+        "DEFAULT_THROTTLE_RATES": {},
         "EXCEPTION_HANDLER": "oldp.api.exceptions.full_details_exception_handler",
     }
+
+    # REST API rate limits (env-configurable), as DRF rate strings
+    # "<count>/<period>" with period second, minute, hour or day. They are
+    # copied into REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] at setup, which is
+    # where the throttles, /api/whoami/, the profile page and the static-page
+    # placeholders ({{ limits.* }}) read them.
+    # Env: DJANGO_API_ANON_RATE, DJANGO_API_USER_RATE, DJANGO_API_ENRICHED_RATE.
+    #
+    # Anonymous REST API requests, per IP address.
+    API_ANON_RATE = values.RegexValue("100/day", regex=API_RATE_REGEX)
+    # Signed-in users, per user (shared between the REST API and MCP).
+    API_USER_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
+    # Bonus tier granted when a user completes their profile (see
+    # UserProfile.enriched_at + api.throttling.TokenUserRateThrottle).
+    API_ENRICHED_RATE = values.RegexValue("1000/hour", regex=API_RATE_REGEX)
 
     SWAGGER_SETTINGS = {
         "SECURITY_DEFINITIONS": {
@@ -870,6 +886,9 @@ class BaseConfiguration(Configuration):
         # class, but inherited Value fields can still be unresolved here. We rely on
         # several inherited flags/env values below.
         for attr_name in (
+            "API_ANON_RATE",
+            "API_ENRICHED_RATE",
+            "API_USER_RATE",
             "CACHE_BACKEND",
             "CACHE_DISABLE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
@@ -880,6 +899,18 @@ class BaseConfiguration(Configuration):
             attr_value = getattr(cls, attr_name, None)
             if isinstance(attr_value, Value):
                 setup_value(cls, attr_name, attr_value)
+
+        # Copy the env-configurable REST API rates into the DRF settings. A new
+        # dict per class, so a subclass never mutates its parent's settings.
+        cls.REST_FRAMEWORK = {
+            **cls.REST_FRAMEWORK,
+            "DEFAULT_THROTTLE_RATES": {
+                **cls.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {}),
+                "anon": cls.API_ANON_RATE,
+                "user": cls.API_USER_RATE,
+                "enriched": cls.API_ENRICHED_RATE,
+            },
+        }
 
         # Wire social-auth provider apps from env credentials. We read
         # os.environ directly rather than the ``*_CLIENT_ID`` Value descriptors:
