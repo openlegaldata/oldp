@@ -12,8 +12,8 @@ import logging
 import re
 
 from django.conf import settings
-from haystack.query import SearchQuerySet
 from django.urls import reverse
+from haystack.query import SearchQuerySet
 from rest_framework import serializers
 from rest_framework.exceptions import NotAuthenticated, ValidationError
 from rest_framework.filters import BaseFilterBackend
