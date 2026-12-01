@@ -5,7 +5,11 @@ from django.test import RequestFactory, TestCase, override_settings
 
 from oldp.api.throttling import TokenUserRateThrottle
 from oldp.apps.accounts.models import APIToken
-from oldp.apps.mcp.throttles import MCPAnonThrottle, MCPUserThrottle, _is_anthropic_ip
+from oldp.apps.mcp.throttles import (
+    MCPAnonThrottle,
+    MCPUserThrottle,
+    is_trusted_anon_ip,
+)
 
 User = get_user_model()
 
@@ -14,20 +18,20 @@ class AnthropicIPDetectionTests(TestCase):
     """Tests for Anthropic IP address detection."""
 
     def test_anthropic_ip_in_range(self):
-        self.assertTrue(_is_anthropic_ip("160.79.104.1"))
+        self.assertTrue(is_trusted_anon_ip("160.79.104.1"))
 
     def test_anthropic_ip_at_boundary(self):
-        self.assertTrue(_is_anthropic_ip("160.79.104.0"))
-        self.assertTrue(_is_anthropic_ip("160.79.111.255"))
+        self.assertTrue(is_trusted_anon_ip("160.79.104.0"))
+        self.assertTrue(is_trusted_anon_ip("160.79.111.255"))
 
     def test_non_anthropic_ip(self):
-        self.assertFalse(_is_anthropic_ip("8.8.8.8"))
-        self.assertFalse(_is_anthropic_ip("192.168.1.1"))
+        self.assertFalse(is_trusted_anon_ip("8.8.8.8"))
+        self.assertFalse(is_trusted_anon_ip("192.168.1.1"))
 
     def test_invalid_ip(self):
-        self.assertFalse(_is_anthropic_ip("not-an-ip"))
-        self.assertFalse(_is_anthropic_ip(""))
-        self.assertFalse(_is_anthropic_ip(None))
+        self.assertFalse(is_trusted_anon_ip("not-an-ip"))
+        self.assertFalse(is_trusted_anon_ip(""))
+        self.assertFalse(is_trusted_anon_ip(None))
 
 
 @override_settings(

@@ -88,6 +88,25 @@ TOOL_HINTS = {
 #: an error.
 SIGN_IN_REQUIRED_TOOLS = frozenset({"submit_feedback"})
 
+#: Tools that query Elasticsearch. With the ``MCP_SEARCH_REQUIRE_AUTH``
+#: setting on, anonymous callers outside ``MCP_TRUSTED_ANON_CIDRS`` are asked
+#: to sign in before using them (see
+#: ``oldp.apps.mcp.views.sign_in_required_tools``). **When adding a tool that
+#: reads from the search index, add it here.** The tools keep the
+#: :data:`OPTIONAL_SIGN_IN` ``securitySchemes``: whether a caller must sign in
+#: depends on the deployment and on where the request comes from, and a
+#: client learns it from the sign-in challenge.
+SEARCH_TOOLS = frozenset(
+    {
+        "search_legal",
+        "search_cases",
+        "search_laws",
+        "get_similar_cases",
+        "get_citing_cases",
+        "get_cases_for_law",
+    }
+)
+
 #: OAuth scope that MCP connectors request (``scopes_supported`` in the
 #: OAuth discovery metadata).
 OAUTH_SCOPES = ["read"]

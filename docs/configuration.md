@@ -96,7 +96,9 @@ Rates are written as `<count>/<period>`, where the period is `second`, `minute`,
 | `DJANGO_API_USER_RATE` | `500/hour` | Requests of a signed-in user, per user. REST API and authenticated MCP requests share this budget. |
 | `DJANGO_API_ENRICHED_RATE` | `1000/hour` | Same budget for users who have completed their profile. |
 
-The values end up in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` (`anon`, `user`, `enriched`). The throttles, `GET /api/whoami/`, the MCP `whoami` tool, the profile page and the `{{ limits.* }}` placeholders in [static pages](static-pages.md#settings-values-in-pages) all read them from there, so a changed rate shows up everywhere after a restart. Counters are kept in the cache; a request history that is already over a lowered limit is throttled until it ages out of the window.
+| `DJANGO_API_NUM_PROXIES` | (unset) | Number of reverse proxies in front of the app (Django REST framework's [`NUM_PROXIES`](https://www.django-rest-framework.org/api-guide/throttling/#how-clients-are-identified)). Set it to `1` when one proxy such as nginx appends the client address to `X-Forwarded-For`. Unset, the whole header is the client identity: a proxied request is then never recognised as coming from `DJANGO_MCP_TRUSTED_ANON_CIDRS`, and a client can change its anonymous rate-limit identity by sending the header itself. |
+
+The rate values end up in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` (`anon`, `user`, `enriched`). The throttles, `GET /api/whoami/`, the MCP `whoami` tool, the profile page and the `{{ limits.* }}` placeholders in [static pages](static-pages.md#settings-values-in-pages) all read them from there, so a changed rate shows up everywhere after a restart. Counters are kept in the cache; a request history that is already over a lowered limit is throttled until it ages out of the window.
 
 A single API token can get its own hourly limit in the admin (`APIToken.rate_limit`), which takes precedence over these rates. The anonymous MCP rate is separate, see `DJANGO_MCP_ANTHROPIC_ANON_RATE` below.
 
@@ -106,7 +108,7 @@ A single API token can get its own hourly limit in the admin (`APIToken.rate_lim
 | ------------- | ------------- | ------- |
 | `DJANGO_API_SEARCH_REQUIRE_AUTH` | `False` | Set to `True` to restrict the full-text search endpoints `/api/cases/search/` and `/api/laws/search/` to signed-in users (API token or session). Requests without credentials get `401` with code `search_authentication_required` and a message that says how to sign up and send a token. |
 
-Only these two REST endpoints are affected. All other API endpoints, the web search at `/search/` and the search tools of the [MCP server](mcp.md) keep their own access rules. While the restriction is on, the anonymous response cache is skipped for the two endpoints, so results cached earlier are not served to anonymous callers.
+Only these two REST endpoints are affected. All other API endpoints and the web search at `/search/` keep their own access rules. The search tools of the MCP server have a separate switch, `DJANGO_MCP_SEARCH_REQUIRE_AUTH` (see [MCP server](#mcp-server)); the two can be turned on independently. While the restriction is on, the anonymous response cache is skipped for the two endpoints, so results cached earlier are not served to anonymous callers.
 
 ## MCP server
 
@@ -114,7 +116,9 @@ See [MCP Server](mcp.md) for the full tool catalogue.
 
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
-| `DJANGO_MCP_ANTHROPIC_ANON_RATE` | `500/hour` | Anonymous MCP request rate limit. Anthropic MCP IPs share a single anonymous bucket. |
+| `DJANGO_MCP_ANTHROPIC_ANON_RATE` | `500/hour` | Anonymous MCP request rate limit. Applied per IP address, except that all requests from `DJANGO_MCP_TRUSTED_ANON_CIDRS` share one bucket. |
+| `DJANGO_MCP_TRUSTED_ANON_CIDRS` | `160.79.104.0/21` | Comma-separated IP ranges (CIDR, IPv4 or IPv6) of trusted connector services, which relay many anonymous end users from a few addresses. Anonymous requests from these ranges share one rate-limit bucket and stay allowed to search when `DJANGO_MCP_SEARCH_REQUIRE_AUTH` is on. The default is [Anthropic's outbound range](https://docs.anthropic.com/en/api/ip-addresses). Setting the variable replaces the default, so repeat that range when adding one (e.g. for ChatGPT); an empty value trusts no range. A malformed range stops the app at startup. |
+| `DJANGO_MCP_SEARCH_REQUIRE_AUTH` | `False` | Set to `True` to restrict the tools that query Elasticsearch (`search_legal`, `search_cases`, `search_laws`, `get_similar_cases`, `get_citing_cases`, `get_cases_for_law`) to signed-in users. Anonymous callers get the sign-in challenge, except those from `DJANGO_MCP_TRUSTED_ANON_CIDRS`. See [MCP Server](mcp.md#sign-in-for-search-tools). |
 | `DJANGO_MCP_REGISTRY_AUTH` | (empty) | Domain-verification record for the official MCP Registry (`v=MCPv1; k=ed25519; p=...`), served at `/.well-known/mcp-registry-auth`. Empty → 404. See [MCP Server](mcp.md#official-mcp-registry). |
 | `DJANGO_MCP_OPENAI_APPS_CHALLENGE` | (empty) | Domain-verification token from the OpenAI plugin portal (ChatGPT directory), served as plain text at `/.well-known/openai-apps-challenge`. Empty → 404. See [MCP Server](mcp.md#chatgpt-plugin-directory). |
 | `DJANGO_MCP_REGISTRY_NAME` | (empty) | MCP Registry name of this deployment, e.g. `io.openlegaldata/de`. Usually set by the country theme. Used by `manage.py mcp_server_json`. |

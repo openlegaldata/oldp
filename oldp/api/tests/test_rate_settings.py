@@ -9,14 +9,15 @@ from django.test import SimpleTestCase
 from oldp.settings import BaseConfiguration
 
 RATE_ENV_VARS = (
+    "DJANGO_API_NUM_PROXIES",
     "DJANGO_API_ANON_RATE",
     "DJANGO_API_USER_RATE",
     "DJANGO_API_ENRICHED_RATE",
 )
 
 
-def _configured_rates(env):
-    """Set up a fresh configuration class under ``env``; return its rates."""
+def _configured(env):
+    """Set up a fresh configuration class under ``env``; return its DRF settings."""
     clean = {k: v for k, v in os.environ.items() if k not in RATE_ENV_VARS}
     with mock.patch.dict(os.environ, {**clean, **env}, clear=True):
 
@@ -24,7 +25,12 @@ def _configured_rates(env):
             _DYNAMIC_SETTINGS_APPLIED = False
 
         Config.setup()
-    return Config.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]
+    return Config.REST_FRAMEWORK
+
+
+def _configured_rates(env):
+    """Throttle rates of a fresh configuration class set up under ``env``."""
+    return _configured(env)["DEFAULT_THROTTLE_RATES"]
 
 
 class ApiRateSettingsTest(SimpleTestCase):
@@ -60,3 +66,11 @@ class ApiRateSettingsTest(SimpleTestCase):
         for bad in ("500", "500/week", "many/hour", "5 000/hour"):
             with self.subTest(rate=bad), self.assertRaises(ValueError):
                 _configured_rates({"DJANGO_API_USER_RATE": bad})
+
+
+class NumProxiesSettingTest(SimpleTestCase):
+    def test_unset_by_default(self):
+        self.assertIsNone(_configured({})["NUM_PROXIES"])
+
+    def test_env_var(self):
+        self.assertEqual(_configured({"DJANGO_API_NUM_PROXIES": "1"})["NUM_PROXIES"], 1)
