@@ -5,7 +5,7 @@ OLDP exposes the same Elasticsearch-backed search engine on three surfaces:
 | Surface | Endpoint | Use case |
 |---------|----------|----------|
 | Web UI | `/search/` | Human browsing with facets, citation chip, pagination |
-| REST | `/api/cases/search/`, `/api/laws/search/` | Programmatic full-text queries |
+| REST | `/api/cases/search/`, `/api/laws/search/` | Programmatic full-text queries. Open to everyone by default; `DJANGO_API_SEARCH_REQUIRE_AUTH=True` restricts them to signed-in users (see [Configuration](configuration.md#rest-api-search-access)). |
 | MCP | `search_cases`, `search_laws`, `search_legal`, `get_similar_cases` tools | Agent-driven research |
 
 All three share the same backend (`CaseIndex` / `LawIndex` in

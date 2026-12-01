@@ -242,6 +242,15 @@ curl -X GET "https://de.openlegaldata.io/api/laws/search/?text=vertragsrecht" \
   -H "Accept: application/json"
 ```
 
+A deployment can restrict the two search endpoints to signed-in users (see [Configuration](../configuration.md#rest-api-search-access)). A request without credentials is then answered with `401`:
+
+```json
+{
+  "message": "The search API is only available to signed-in users. Create a free account at https://de.openlegaldata.io/accounts/signup/, create an API token at https://de.openlegaldata.io/accounts/api/ and send it with your request in the header \"Authorization: Token <your token>\".",
+  "code": "search_authentication_required"
+}
+```
+
 Search supports Lucene syntax for complex queries:
 ```bash
 curl -X GET "https://de.openlegaldata.io/api/cases/search/?text=urheberrecht+AND+software" \

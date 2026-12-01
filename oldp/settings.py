@@ -711,6 +711,13 @@ class BaseConfiguration(Configuration):
     # UserProfile.enriched_at + api.throttling.TokenUserRateThrottle).
     API_ENRICHED_RATE = values.RegexValue("1000/hour", regex=API_RATE_REGEX)
 
+    # Restrict the full-text search endpoints of the REST API
+    # (/api/cases/search/, /api/laws/search/) to signed-in users. Off by
+    # default. When on, a request without credentials gets a 401 that asks the
+    # caller to sign in (see oldp.apps.search.api.SearchAccessPermission).
+    # Env: DJANGO_API_SEARCH_REQUIRE_AUTH.
+    API_SEARCH_REQUIRE_AUTH = values.BooleanValue(False)
+
     SWAGGER_SETTINGS = {
         "SECURITY_DEFINITIONS": {
             "api_key": {"type": "apiKey", "in": "header", "name": "Authorization"}

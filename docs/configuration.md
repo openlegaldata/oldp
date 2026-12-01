@@ -100,6 +100,14 @@ The values end up in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` (`anon`, `user`,
 
 A single API token can get its own hourly limit in the admin (`APIToken.rate_limit`), which takes precedence over these rates. The anonymous MCP rate is separate, see `DJANGO_MCP_ANTHROPIC_ANON_RATE` below.
 
+## REST API search access
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_API_SEARCH_REQUIRE_AUTH` | `False` | Set to `True` to restrict the full-text search endpoints `/api/cases/search/` and `/api/laws/search/` to signed-in users (API token or session). Requests without credentials get `401` with code `search_authentication_required` and a message that says how to sign up and send a token. |
+
+Only these two REST endpoints are affected. All other API endpoints, the web search at `/search/` and the search tools of the [MCP server](mcp.md) keep their own access rules. While the restriction is on, the anonymous response cache is skipped for the two endpoints, so results cached earlier are not served to anonymous callers.
+
 ## MCP server
 
 See [MCP Server](mcp.md) for the full tool catalogue.

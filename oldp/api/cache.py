@@ -49,11 +49,19 @@ def request_is_authenticated(request) -> bool:
     return bool(request.META.get("HTTP_AUTHORIZATION"))
 
 
-def cache_page_for_anonymous(timeout):
+def cache_page_for_anonymous(timeout, bypass=None):
     """``cache_page(timeout)`` restricted to unauthenticated requests.
 
     Authenticated requests execute the view directly, so a per-user response
     can neither be served from nor written to the shared anonymous entry.
+
+    Args:
+        timeout: Cache lifetime in seconds.
+        bypass: Optional callable taking the request. When it returns true the
+            cache is skipped for that request as well. Needed by views whose
+            anonymous access can be switched off: ``cache_page`` answers
+            before the view's permission checks run, so a response cached
+            while the endpoint was open would otherwise still be served.
     """
     cache_page_decorator = cache_page(timeout)
 
@@ -62,7 +70,7 @@ def cache_page_for_anonymous(timeout):
 
         @functools.wraps(view_func)
         def _wrapped(request, *args, **kwargs):
-            if request_is_authenticated(request):
+            if request_is_authenticated(request) or (bypass and bypass(request)):
                 return view_func(request, *args, **kwargs)
             return cached_view(request, *args, **kwargs)
 
