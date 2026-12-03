@@ -39,7 +39,12 @@ from oldp.apps.references.services import (
     citing_laws_for_law,
     law_forward_references,
 )
-from oldp.apps.search.api import SearchFilter, SearchViewMixin
+from oldp.apps.search.api import (
+    SearchAccessPermission,
+    SearchFilter,
+    SearchViewMixin,
+    search_requires_login,
+)
 from oldp.apps.search.filters import SearchSchemaFilter
 
 logger = logging.getLogger(__name__)
@@ -453,9 +458,12 @@ class LawSearchViewSet(SearchViewMixin, ListModelMixin, ViewSetMixin, GenericAPI
     Requires the `text` query parameter. Returns highlighted snippets by default;
     use `return_text=1` to include the full text. Supports date range filtering
     with `start_date` and `end_date`, and facet filtering (e.g. `book_code`).
+
+    Open to everyone by default; a deployment can restrict it to signed-in
+    users (setting `API_SEARCH_REQUIRE_AUTH`).
     """
 
-    permission_classes = (AllowAny,)
+    permission_classes = (SearchAccessPermission,)
     pagination_class = SmallResultsSetPagination  # limit page (other content field blows up response size)
     search_models = [Law]
     serializer_class = LawSearchSerializer
@@ -464,7 +472,11 @@ class LawSearchViewSet(SearchViewMixin, ListModelMixin, ViewSetMixin, GenericAPI
         LawSearchSchemaFilter,
     )
 
-    @method_decorator(cache_page_for_anonymous(settings.CACHE_TTL))
+    # No anonymous cache while search needs a login: cache_page would answer
+    # with an earlier anonymous result before the permission check runs.
+    @method_decorator(
+        cache_page_for_anonymous(settings.CACHE_TTL, bypass=search_requires_login)
+    )
     @method_decorator(vary_on_headers("Authorization", "Accept-Language", "Host"))
     def dispatch(self, *args, **kwargs):
         return super().dispatch(*args, **kwargs)

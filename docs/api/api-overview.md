@@ -75,7 +75,9 @@ Contact the administrators if you need elevated permissions for your API token.
 To ensure fair usage and maintain service quality, the API implements rate limiting:
 
 - **Anonymous users**: 100 requests per day
-- **Authenticated users**: 5,000 requests per hour (10,000 after completing your profile)
+- **Authenticated users**: 500 requests per hour (1,000 after completing your profile)
+
+These are the defaults. Each deployment can set its own rates (see [Configuration](../configuration.md#rest-api-rate-limits)), so the limits that apply to you are the ones `GET /api/whoami/` reports.
 
 The authenticated budget is per user and shared with the [MCP server](../mcp.md): requests to `/api/` and authenticated requests to `/mcp` count against the same quota. Your current usage is shown on your account dashboard.
 
@@ -238,6 +240,15 @@ curl -X GET "https://de.openlegaldata.io/api/cases/search/?text=urheberrecht" \
 curl -X GET "https://de.openlegaldata.io/api/laws/search/?text=vertragsrecht" \
   -H "Authorization: Token YOUR_API_TOKEN_HERE" \
   -H "Accept: application/json"
+```
+
+A deployment can restrict the two search endpoints to signed-in users (see [Configuration](../configuration.md#rest-api-search-access)). A request without credentials is then answered with `401`:
+
+```json
+{
+  "message": "The search API is only available to signed-in users. Create a free account at https://de.openlegaldata.io/accounts/signup/, create an API token at https://de.openlegaldata.io/accounts/api/ and send it with your request in the header \"Authorization: Token <your token>\".",
+  "code": "search_authentication_required"
+}
 ```
 
 Search supports Lucene syntax for complex queries:

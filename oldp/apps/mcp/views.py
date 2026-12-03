@@ -23,8 +23,12 @@ from rest_framework.exceptions import (
 from rest_framework.permissions import AllowAny
 
 from oldp.apps.accounts.authentication import CombinedTokenAuthentication
-from oldp.apps.mcp.annotations import OAUTH_SCOPES, SIGN_IN_REQUIRED_TOOLS
-from oldp.apps.mcp.throttles import MCP_THROTTLE_CLASSES
+from oldp.apps.mcp.annotations import (
+    OAUTH_SCOPES,
+    SEARCH_TOOLS,
+    SIGN_IN_REQUIRED_TOOLS,
+)
+from oldp.apps.mcp.throttles import MCP_THROTTLE_CLASSES, is_trusted_anon_request
 
 logger = logging.getLogger("oldp.mcp.transport")
 
@@ -58,7 +62,22 @@ def _sign_in_message(tools) -> str:
     )
 
 
-def _chatgpt_sign_in_call(body: bytes) -> dict | None:
+def sign_in_required_tools(request) -> frozenset[str]:
+    """Tools that an anonymous ``request`` may not call.
+
+    Always ``SIGN_IN_REQUIRED_TOOLS``. With ``MCP_SEARCH_REQUIRE_AUTH`` on,
+    also the Elasticsearch-backed ``SEARCH_TOOLS``, unless the request comes
+    from a trusted connector service (``MCP_TRUSTED_ANON_CIDRS``): its
+    anonymous users stay capped by their shared rate-limit bucket instead.
+    """
+    if getattr(settings, "MCP_SEARCH_REQUIRE_AUTH", False) and not (
+        is_trusted_anon_request(request)
+    ):
+        return SIGN_IN_REQUIRED_TOOLS | SEARCH_TOOLS
+    return SIGN_IN_REQUIRED_TOOLS
+
+
+def _chatgpt_sign_in_call(body: bytes, tools=SIGN_IN_REQUIRED_TOOLS) -> dict | None:
     """A ChatGPT ``tools/call`` of a sign-in-only tool, or ``None``.
 
     ChatGPT sends ``_meta["openai/..."]`` fields (``openai/subject``,
@@ -69,9 +88,14 @@ def _chatgpt_sign_in_call(body: bytes) -> dict | None:
     select the format of the challenge; they never grant access. Batches
     keep the HTTP 401.
 
+    Args:
+        body: The raw request body.
+        tools: Names of the tools the caller has to sign in for (see
+            :func:`sign_in_required_tools`).
+
     Returns:
         The JSON-RPC message, if ``body`` is a single ``tools/call`` of a
-        tool in ``SIGN_IN_REQUIRED_TOOLS`` with ``openai/`` request meta.
+        tool in ``tools`` with ``openai/`` request meta.
     """
     try:
         message = json.loads(body)
@@ -80,7 +104,7 @@ def _chatgpt_sign_in_call(body: bytes) -> dict | None:
     if not isinstance(message, dict) or message.get("method") != "tools/call":
         return None
     params = message.get("params")
-    if not isinstance(params, dict) or params.get("name") not in SIGN_IN_REQUIRED_TOOLS:
+    if not isinstance(params, dict) or params.get("name") not in tools:
         return None
     meta = params.get("_meta")
     if not isinstance(meta, dict) or not any(
@@ -236,8 +260,9 @@ class OLDPMCPView(MCPServerStreamableHttpView):
         """Ask anonymous callers of sign-in-only tools to sign in (HTTP 401).
 
         The endpoint itself is open to anonymous callers. A ``tools/call``
-        for a tool in ``SIGN_IN_REQUIRED_TOOLS`` without credentials raises
-        ``NotAuthenticated``; DRF answers it with HTTP 401 and the
+        for a sign-in-only tool (:func:`sign_in_required_tools`: always
+        ``SIGN_IN_REQUIRED_TOOLS``, plus the search tools if the deployment
+        restricts them) without credentials raises ``NotAuthenticated``; DRF answers it with HTTP 401 and the
         ``WWW-Authenticate`` challenge of ``StrictOAuth2Authentication``.
         Calls from ChatGPT are let through and answered by :meth:`post`
         with a tool error result instead (see :func:`_chatgpt_sign_in_call`).
@@ -251,15 +276,19 @@ class OLDPMCPView(MCPServerStreamableHttpView):
             body = request.body
         except Exception:  # stream already consumed; the tool refuses itself
             return
-        blocked = sorted(_called_tools(body) & SIGN_IN_REQUIRED_TOOLS)
-        if blocked and _chatgpt_sign_in_call(body) is None:
+        required = sign_in_required_tools(request)
+        blocked = sorted(_called_tools(body) & required)
+        if blocked and _chatgpt_sign_in_call(body, required) is None:
+            logger.info("mcp_sign_in_requested tool=%s format=401", ",".join(blocked))
             raise NotAuthenticated(_sign_in_message(blocked))
 
     def post(self, request, *args, **kwargs):
         """Handle an MCP message; ChatGPT sign-in calls get a challenge result."""
         if not getattr(request.user, "is_authenticated", False):
             try:
-                message = _chatgpt_sign_in_call(request.body)
+                message = _chatgpt_sign_in_call(
+                    request.body, sign_in_required_tools(request)
+                )
             except Exception:  # stream already consumed; the tool refuses itself
                 message = None
             if message is not None:

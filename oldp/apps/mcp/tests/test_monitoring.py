@@ -282,15 +282,15 @@ class AnthropicIPCachingTests(TestCase):
     """Verify that the Anthropic IP check is memoised for perf."""
 
     def test_lru_cache_reuses_results(self):
-        from oldp.apps.mcp.throttles import _is_anthropic_ip
+        from oldp.apps.mcp.throttles import _ip_in_cidrs, is_trusted_anon_ip
 
         # Clear cache first so we get a clean info snapshot
-        _is_anthropic_ip.cache_clear()
+        _ip_in_cidrs.cache_clear()
 
-        _is_anthropic_ip("160.79.104.10")
-        _is_anthropic_ip("160.79.104.10")
-        _is_anthropic_ip("160.79.104.10")
+        is_trusted_anon_ip("160.79.104.10")
+        is_trusted_anon_ip("160.79.104.10")
+        is_trusted_anon_ip("160.79.104.10")
 
-        info = _is_anthropic_ip.cache_info()
+        info = _ip_in_cidrs.cache_info()
         self.assertEqual(info.hits, 2)
         self.assertEqual(info.misses, 1)

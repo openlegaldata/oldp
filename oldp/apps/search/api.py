@@ -12,10 +12,12 @@ import logging
 import re
 
 from django.conf import settings
+from django.urls import reverse
 from haystack.query import SearchQuerySet
 from rest_framework import serializers
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotAuthenticated, ValidationError
 from rest_framework.filters import BaseFilterBackend
+from rest_framework.permissions import BasePermission
 
 from oldp.apps.search.exceptions import (
     SearchBackendTimeout,
@@ -337,6 +339,46 @@ class SearchFilter(BaseFilterBackend):
             queryset = queryset.order_by("-citing_cases_count")
 
         return queryset
+
+
+def search_requires_login(request=None) -> bool:
+    """True when the search API is restricted to signed-in users.
+
+    Controlled by the ``API_SEARCH_REQUIRE_AUTH`` setting (off by default).
+    Takes an unused ``request`` so it can serve as the ``bypass`` callable of
+    ``cache_page_for_anonymous``.
+    """
+    return bool(getattr(settings, "API_SEARCH_REQUIRE_AUTH", False))
+
+
+class SearchAccessPermission(BasePermission):
+    """Lets everyone search, or only signed-in users if the deployment says so.
+
+    With ``API_SEARCH_REQUIRE_AUTH`` off (the default) every request passes.
+    With it on, a request without credentials is rejected with a message that
+    says how to sign in. The exception is raised here rather than returning
+    ``False`` because DRF drops a permission's ``message`` for unauthenticated
+    requests and answers with its generic "credentials were not provided".
+    """
+
+    code = "search_authentication_required"
+
+    def has_permission(self, request, view):
+        if not search_requires_login():
+            return True
+        if request.user and request.user.is_authenticated:
+            return True
+        raise NotAuthenticated(detail=self._message(), code=self.code)
+
+    @staticmethod
+    def _message() -> str:
+        site = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
+        return (
+            "The search API is only available to signed-in users. Create a "
+            f"free account at {site}{reverse('account_signup')}, create an API "
+            f"token at {site}{reverse('account_api')} and send it with your "
+            'request in the header "Authorization: Token <your token>".'
+        )
 
 
 class SearchViewMixin:

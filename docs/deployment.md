@@ -42,7 +42,7 @@ export DJANGO_CONFIGURATION=ProdDEConfiguration
 ```
 
 See the [Configuration reference](configuration.md) for caching (Redis), email,
-MCP rate limits, logging and CDN cache settings.
+API and MCP rate limits, logging and CDN cache settings.
 
 ## First-time setup
 

@@ -1,5 +1,6 @@
 """Django settings for OLDP (using django-configurations)"""
 
+import ipaddress
 import os
 from pathlib import Path
 
@@ -31,6 +32,11 @@ LEGAL_SYNONYMS, CONCEPT_SYNONYMS = load_search_synonyms(
 # ``manage.py generate_law_synonyms`` and pointed at by OLDP_LAW_SYNONYMS_FILE;
 # without the file the analyzer simply ships no law-abbreviation expansion.
 LAW_SYNONYMS = load_law_synonyms(os.environ.get("OLDP_LAW_SYNONYMS_FILE", ""))
+
+
+# A DRF throttle rate: "<count>/<period>", e.g. "500/hour". DRF only looks at
+# the first letter of the period (s, m, h, d).
+API_RATE_REGEX = r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$"
 
 
 class BaseConfiguration(Configuration):
@@ -685,15 +691,44 @@ class BaseConfiguration(Configuration):
             "rest_framework.throttling.AnonRateThrottle",
             "oldp.api.throttling.TokenUserRateThrottle",
         ),
-        "DEFAULT_THROTTLE_RATES": {
-            "anon": "100/day",
-            "user": "5000/hour",
-            # Bonus tier granted when a user completes their profile (see
-            # UserProfile.enriched_at + api.throttling.TokenUserRateThrottle).
-            "enriched": "10000/hour",
-        },
+        # Filled from API_ANON_RATE / API_USER_RATE / API_ENRICHED_RATE below
+        # (see _apply_dynamic_settings), so the rates can be set via env.
+        "DEFAULT_THROTTLE_RATES": {},
         "EXCEPTION_HANDLER": "oldp.api.exceptions.full_details_exception_handler",
     }
+
+    # REST API rate limits (env-configurable), as DRF rate strings
+    # "<count>/<period>" with period second, minute, hour or day. They are
+    # copied into REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"] at setup, which is
+    # where the throttles, /api/whoami/, the profile page and the static-page
+    # placeholders ({{ limits.* }}) read them.
+    # Env: DJANGO_API_ANON_RATE, DJANGO_API_USER_RATE, DJANGO_API_ENRICHED_RATE.
+    #
+    # Anonymous REST API requests, per IP address.
+    API_ANON_RATE = values.RegexValue("100/day", regex=API_RATE_REGEX)
+    # Signed-in users, per user (shared between the REST API and MCP).
+    API_USER_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
+    # Bonus tier granted when a user completes their profile (see
+    # UserProfile.enriched_at + api.throttling.TokenUserRateThrottle).
+    API_ENRICHED_RATE = values.RegexValue("1000/hour", regex=API_RATE_REGEX)
+
+    # Number of reverse proxies in front of the app (DRF's NUM_PROXIES). It
+    # decides which address of X-Forwarded-For counts as the client for the
+    # anonymous rate limits and for MCP_TRUSTED_ANON_CIDRS. Unset (default):
+    # the whole header is used as the client identity, so a request that
+    # passed through a proxy which appends to the header is never recognised
+    # as coming from a trusted range, and a client can pick its own identity
+    # by sending the header. Behind one proxy (e.g. nginx) set it to 1.
+    # Env: DJANGO_API_NUM_PROXIES.
+    API_NUM_PROXIES = values.IntegerValue(None)
+
+    # Restrict the full-text search endpoints of the REST API
+    # (/api/cases/search/, /api/laws/search/) to signed-in users. Off by
+    # default. When on, a request without credentials gets a 401 that asks the
+    # caller to sign in (see oldp.apps.search.api.SearchAccessPermission).
+    # The MCP search tools have their own switch, MCP_SEARCH_REQUIRE_AUTH.
+    # Env: DJANGO_API_SEARCH_REQUIRE_AUTH.
+    API_SEARCH_REQUIRE_AUTH = values.BooleanValue(False)
 
     SWAGGER_SETTINGS = {
         "SECURITY_DEFINITIONS": {
@@ -789,6 +824,22 @@ class BaseConfiguration(Configuration):
     MCP_ANTHROPIC_ANON_RATE = values.Value(
         "500/hour", environ_name="MCP_ANTHROPIC_ANON_RATE"
     )
+    # IP ranges (CIDR) of trusted MCP connector services, i.e. services that
+    # relay the requests of many anonymous end users from a few addresses.
+    # Anonymous requests from these ranges share one rate-limit bucket
+    # (MCP_ANTHROPIC_ANON_RATE) instead of one per IP, and they may keep using
+    # the search tools when MCP_SEARCH_REQUIRE_AUTH is on. The default is
+    # Anthropic's published outbound range for MCP tool calls
+    # (https://docs.anthropic.com/en/api/ip-addresses).
+    # Env: DJANGO_MCP_TRUSTED_ANON_CIDRS (comma-separated; setting it replaces
+    # the default, an empty value trusts no range).
+    MCP_TRUSTED_ANON_CIDRS = values.ListValue(["160.79.104.0/21"])
+    # Restrict the MCP tools that query Elasticsearch
+    # (oldp.apps.mcp.annotations.SEARCH_TOOLS) to signed-in users. Off by
+    # default. When on, anonymous callers are asked to sign in, except those
+    # coming from MCP_TRUSTED_ANON_CIDRS. The REST API has its own switch,
+    # API_SEARCH_REQUIRE_AUTH. Env: DJANGO_MCP_SEARCH_REQUIRE_AUTH.
+    MCP_SEARCH_REQUIRE_AUTH = values.BooleanValue(False)
     # Authenticated MCP requests share the per-user REST API budget
     # (REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]), see MCPUserThrottle.
 
@@ -870,16 +921,44 @@ class BaseConfiguration(Configuration):
         # class, but inherited Value fields can still be unresolved here. We rely on
         # several inherited flags/env values below.
         for attr_name in (
+            "API_ANON_RATE",
+            "API_ENRICHED_RATE",
+            "API_NUM_PROXIES",
+            "API_USER_RATE",
             "CACHE_BACKEND",
             "CACHE_DISABLE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
             "MCP_ANTHROPIC_ANON_RATE",
+            "MCP_TRUSTED_ANON_CIDRS",
             "PROFILING_ENABLED",
             "QUERYCOUNT_ENABLED",
         ):
             attr_value = getattr(cls, attr_name, None)
             if isinstance(attr_value, Value):
                 setup_value(cls, attr_name, attr_value)
+
+        # Copy the env-configurable REST API rates into the DRF settings. A new
+        # dict per class, so a subclass never mutates its parent's settings.
+        cls.REST_FRAMEWORK = {
+            **cls.REST_FRAMEWORK,
+            "NUM_PROXIES": cls.API_NUM_PROXIES,
+            "DEFAULT_THROTTLE_RATES": {
+                **cls.REST_FRAMEWORK.get("DEFAULT_THROTTLE_RATES", {}),
+                "anon": cls.API_ANON_RATE,
+                "user": cls.API_USER_RATE,
+                "enriched": cls.API_ENRICHED_RATE,
+            },
+        }
+
+        # Fail at startup on a mistyped range rather than silently trusting
+        # nothing (or the wrong network).
+        for cidr in cls.MCP_TRUSTED_ANON_CIDRS:
+            try:
+                ipaddress.ip_network(cidr, strict=False)
+            except ValueError as err:
+                raise ValueError(
+                    f"MCP_TRUSTED_ANON_CIDRS: {cidr!r} is not an IP range ({err})"
+                ) from err
 
         # Wire social-auth provider apps from env credentials. We read
         # os.environ directly rather than the ``*_CLIENT_ID`` Value descriptors:

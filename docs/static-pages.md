@@ -45,16 +45,18 @@ MCP server: `{{ urls.mcp }}`
 renders (English, default rate limits, `SITE_URL=https://de.openlegaldata.io`) as:
 
 > Without an account you can make 100 requests per day; with an account
-> 5,000 per hour. MCP server: `https://de.openlegaldata.io/mcp`
+> 500 per hour. MCP server: `https://de.openlegaldata.io/mcp`
 
 ### Available placeholders
 
 | Placeholder | Value | Source |
 |---|---|---|
-| `limits.anon.count` / `.period` / `.raw` | e.g. `100` / `day` / `100/day` | `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]["anon"]` |
-| `limits.user.*` | e.g. `5,000` / `hour` | `…["user"]` (signed-in users, REST + MCP share it) |
-| `limits.enriched.*` | e.g. `10,000` / `hour` | `…["enriched"]` (profile completed) |
-| `limits.mcp_anon.*` | e.g. `500` / `hour` | `MCP_ANTHROPIC_ANON_RATE` |
+| `limits.anon.count` / `.period` / `.raw` | e.g. `100` / `day` / `100/day` | `API_ANON_RATE` (env `DJANGO_API_ANON_RATE`) |
+| `limits.user.*` | e.g. `500` / `hour` | `API_USER_RATE` (env `DJANGO_API_USER_RATE`; signed-in users, REST + MCP share it) |
+| `limits.enriched.*` | e.g. `1,000` / `hour` | `API_ENRICHED_RATE` (env `DJANGO_API_ENRICHED_RATE`; profile completed) |
+| `limits.mcp_anon.*` | e.g. `500` / `hour` | `MCP_ANTHROPIC_ANON_RATE` (env `DJANGO_MCP_ANTHROPIC_ANON_RATE`) |
+
+The `limits.*` values are read from the settings on every request, so changing one of these environment variables (see [Configuration](configuration.md#rest-api-rate-limits)) and restarting the app updates every page that uses a placeholder. A page that spells a number out does not follow.
 | `urls.site` | `https://…` | `SITE_URL` |
 | `urls.api`, `urls.api_docs`, `urls.api_swagger`, `urls.api_schema` | API root, ReDoc, Swagger UI, OpenAPI JSON | `SITE_URL` + URL route |
 | `urls.whoami`, `urls.mcp` | `/api/whoami/`, `/mcp` | `SITE_URL` + URL route |
@@ -62,8 +64,8 @@ renders (English, default rate limits, `SITE_URL=https://de.openlegaldata.io`) a
 | `version` | installed oldp version | `oldp.__version__` |
 
 How the values are formatted:
-- **Language:** values are formatted in the page's language, set with an optional `language:` header (e.g. `language: de` next to `title:`). Without the header they follow the visitor's active language. A German page should set it, or an English-speaking visitor sees `5,000 pro hour`.
-- `.count` is localized with a thousands separator: `5,000` in English, `5.000` in German.
+- **Language:** values are formatted in the page's language, set with an optional `language:` header (e.g. `language: de` next to `title:`). Without the header they follow the visitor's active language. A German page should set it, or an English-speaking visitor sees `1,000 pro hour`.
+- `.count` is localized with a thousands separator: `1,000` in English, `1.000` in German.
 - `.period` is the translated singular unit: `hour` in English, `Stunde` in German.
 
 ### Rules
