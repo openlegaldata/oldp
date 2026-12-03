@@ -243,8 +243,9 @@
 <p>To ensure fair usage and maintain service quality, the API implements rate limiting:</p>
 <ul class="simple">
 <li><p><strong>Anonymous users</strong>: 100 requests per day</p></li>
-<li><p><strong>Authenticated users</strong>: 5,000 requests per hour (10,000 after completing your profile)</p></li>
+<li><p><strong>Authenticated users</strong>: 500 requests per hour (1,000 after completing your profile)</p></li>
 </ul>
+<p>These are the defaults. Each deployment can set its own rates (see <a class="reference internal" href="../configuration.html#rest-api-rate-limits"><span class="std std-ref">Configuration</span></a>), so the limits that apply to you are the ones <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code> reports.</p>
 <p>The authenticated budget is per user and shared with the <a class="reference internal" href="../mcp.html"><span class="std std-doc">MCP server</span></a>: requests to <code class="docutils literal notranslate"><span class="pre">/api/</span></code> and authenticated requests to <code class="docutils literal notranslate"><span class="pre">/mcp</span></code> count against the same quota. Your current usage is shown on your account dashboard.</p>
 <p>To check your budget from a script, call <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code>. It works with or without authentication and returns whether you are signed in, your tier (<code class="docutils literal notranslate"><span class="pre">anonymous</span></code>, <code class="docutils literal notranslate"><span class="pre">registered</span></code>, <code class="docutils literal notranslate"><span class="pre">enriched</span></code> or <code class="docutils literal notranslate"><span class="pre">custom</span></code>), the <code class="docutils literal notranslate"><span class="pre">limit</span></code>, <code class="docutils literal notranslate"><span class="pre">used</span></code> and <code class="docutils literal notranslate"><span class="pre">remaining</span></code> requests in the current window, <code class="docutils literal notranslate"><span class="pre">retry_after_seconds</span></code> once the budget is used up, and an <code class="docutils literal notranslate"><span class="pre">upgrade</span></code> hint (sign up, or complete your profile) when a larger budget is available. The call itself counts as one request. The MCP server offers the same information as the <code class="docutils literal notranslate"><span class="pre">whoami</span></code> tool.</p>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-s<span class="w"> </span><span class="s2">"https://de.openlegaldata.io/api/whoami/"</span><span class="w"> </span><span class="se">\</span>
@@ -391,6 +392,13 @@ curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-X<span class="w"> </span>GET<span class="w"> </span><span class="s2">"https://de.openlegaldata.io/api/laws/search/?text=vertragsrecht"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Token YOUR_API_TOKEN_HERE"</span><span class="w"> </span><span class="se">\</span>
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Accept: application/json"</span>
+</pre></div>
+</div>
+<p>A deployment can restrict the two search endpoints to signed-in users (see <a class="reference internal" href="../configuration.html#rest-api-search-access"><span class="std std-ref">Configuration</span></a>). A request without credentials is then answered with <code class="docutils literal notranslate"><span class="pre">401</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The search API is only available to signed-in users. Create a free account at https://de.openlegaldata.io/accounts/signup/, create an API token at https://de.openlegaldata.io/accounts/api/ and send it with your request in the header \"Authorization: Token &lt;your token&gt;\"."</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"search_authentication_required"</span>
+<span class="p">}</span>
 </pre></div>
 </div>
 <p>Search supports Lucene syntax for complex queries:</p>

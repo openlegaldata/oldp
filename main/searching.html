@@ -160,11 +160,11 @@
 </tr>
 <tr class="row-odd"><td><p>REST</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">/api/cases/search/</span></code>, <code class="docutils literal notranslate"><span class="pre">/api/laws/search/</span></code></p></td>
-<td><p>Programmatic full-text queries</p></td>
+<td><p>Programmatic full-text queries. Open to everyone by default; <code class="docutils literal notranslate"><span class="pre">DJANGO_API_SEARCH_REQUIRE_AUTH=True</span></code> restricts them to signed-in users (see <a class="reference internal" href="configuration.html#rest-api-search-access"><span class="std std-ref">Configuration</span></a>).</p></td>
 </tr>
 <tr class="row-even"><td><p>MCP</p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">search_cases</span></code>, <code class="docutils literal notranslate"><span class="pre">search_laws</span></code>, <code class="docutils literal notranslate"><span class="pre">search_legal</span></code>, <code class="docutils literal notranslate"><span class="pre">get_similar_cases</span></code> tools</p></td>
-<td><p>Agent-driven research</p></td>
+<td><p>Agent-driven research. Open to everyone by default; <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SEARCH_REQUIRE_AUTH=True</span></code> restricts the Elasticsearch-backed tools to signed-in users and trusted connector services (see <a class="reference internal" href="mcp.html#sign-in-for-search-tools"><span class="std std-ref">MCP Server</span></a>).</p></td>
 </tr>
 </tbody>
 </table>

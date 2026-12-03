@@ -93,6 +93,8 @@
 <li class="toctree-l2"><a class="reference internal" href="#elasticsearch">Elasticsearch</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#caching-redis-file-cache">Caching (Redis / file cache)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#anonymous-cdn-cache">Anonymous CDN cache</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#rest-api-rate-limits">REST API rate limits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#rest-api-search-access">REST API search access</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#mcp-server">MCP server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#email">Email</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#user-statistics">User statistics</a></li>
@@ -347,6 +349,53 @@ CDN-cacheable.</p>
 </tbody>
 </table>
 </section>
+<section id="rest-api-rate-limits">
+<h2>REST API rate limits<a class="headerlink" href="#rest-api-rate-limits" title="Link to this heading"></a></h2>
+<p>Rates are written as <code class="docutils literal notranslate"><span class="pre">&lt;count&gt;/&lt;period&gt;</span></code>, where the period is <code class="docutils literal notranslate"><span class="pre">second</span></code>, <code class="docutils literal notranslate"><span class="pre">minute</span></code>, <code class="docutils literal notranslate"><span class="pre">hour</span></code> or <code class="docutils literal notranslate"><span class="pre">day</span></code> (or <code class="docutils literal notranslate"><span class="pre">s</span></code>, <code class="docutils literal notranslate"><span class="pre">sec</span></code>, <code class="docutils literal notranslate"><span class="pre">m</span></code>, <code class="docutils literal notranslate"><span class="pre">min</span></code>, <code class="docutils literal notranslate"><span class="pre">h</span></code>, <code class="docutils literal notranslate"><span class="pre">d</span></code>), e.g. <code class="docutils literal notranslate"><span class="pre">500/hour</span></code>. A value in any other form stops the app at startup.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable name</p></th>
+<th class="head"><p>Default value</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_ANON_RATE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">100/day</span></code></p></td>
+<td><p>REST API requests without authentication, per IP address.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_USER_RATE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">500/hour</span></code></p></td>
+<td><p>Requests of a signed-in user, per user. REST API and authenticated MCP requests share this budget.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_ENRICHED_RATE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1000/hour</span></code></p></td>
+<td><p>Same budget for users who have completed their profile.</p></td>
+</tr>
+</tbody>
+</table>
+<p>| <code class="docutils literal notranslate"><span class="pre">DJANGO_API_NUM_PROXIES</span></code> | (unset) | Number of reverse proxies in front of the app (Django REST framework’s <a class="reference external" href="https://www.django-rest-framework.org/api-guide/throttling/#how-clients-are-identified"><code class="docutils literal notranslate"><span class="pre">NUM_PROXIES</span></code></a>). Set it to <code class="docutils literal notranslate"><span class="pre">1</span></code> when one proxy such as nginx appends the client address to <code class="docutils literal notranslate"><span class="pre">X-Forwarded-For</span></code>. Unset, the whole header is the client identity: a proxied request is then never recognised as coming from <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code>, and a client can change its anonymous rate-limit identity by sending the header itself. |</p>
+<p>The rate values end up in <code class="docutils literal notranslate"><span class="pre">REST_FRAMEWORK[&quot;DEFAULT_THROTTLE_RATES&quot;]</span></code> (<code class="docutils literal notranslate"><span class="pre">anon</span></code>, <code class="docutils literal notranslate"><span class="pre">user</span></code>, <code class="docutils literal notranslate"><span class="pre">enriched</span></code>). The throttles, <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code>, the MCP <code class="docutils literal notranslate"><span class="pre">whoami</span></code> tool, the profile page and the <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">limits.*</span> <span class="pre">}}</span></code> placeholders in <a class="reference internal" href="static-pages.html#settings-values-in-pages"><span class="std std-ref">static pages</span></a> all read them from there, so a changed rate shows up everywhere after a restart. Counters are kept in the cache; a request history that is already over a lowered limit is throttled until it ages out of the window.</p>
+<p>A single API token can get its own hourly limit in the admin (<code class="docutils literal notranslate"><span class="pre">APIToken.rate_limit</span></code>), which takes precedence over these rates. The anonymous MCP rate is separate, see <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANTHROPIC_ANON_RATE</span></code> below.</p>
+</section>
+<section id="rest-api-search-access">
+<h2>REST API search access<a class="headerlink" href="#rest-api-search-access" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable name</p></th>
+<th class="head"><p>Default value</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_SEARCH_REQUIRE_AUTH</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>Set to <code class="docutils literal notranslate"><span class="pre">True</span></code> to restrict the full-text search endpoints <code class="docutils literal notranslate"><span class="pre">/api/cases/search/</span></code> and <code class="docutils literal notranslate"><span class="pre">/api/laws/search/</span></code> to signed-in users (API token or session). Requests without credentials get <code class="docutils literal notranslate"><span class="pre">401</span></code> with code <code class="docutils literal notranslate"><span class="pre">search_authentication_required</span></code> and a message that says how to sign up and send a token.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Only these two REST endpoints are affected. All other API endpoints and the web search at <code class="docutils literal notranslate"><span class="pre">/search/</span></code> keep their own access rules. The search tools of the MCP server have a separate switch, <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SEARCH_REQUIRE_AUTH</span></code> (see <a class="reference internal" href="#mcp-server">MCP server</a>); the two can be turned on independently. While the restriction is on, the anonymous response cache is skipped for the two endpoints, so results cached earlier are not served to anonymous callers.</p>
+</section>
 <section id="mcp-server">
 <h2>MCP server<a class="headerlink" href="#mcp-server" title="Link to this heading"></a></h2>
 <p>See <a class="reference internal" href="mcp.html"><span class="std std-doc">MCP Server</span></a> for the full tool catalogue.</p>
@@ -360,7 +409,15 @@ CDN-cacheable.</p>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANTHROPIC_ANON_RATE</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">500/hour</span></code></p></td>
-<td><p>Anonymous MCP request rate limit. Anthropic MCP IPs share a single anonymous bucket.</p></td>
+<td><p>Anonymous MCP request rate limit. Applied per IP address, except that all requests from <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code> share one bucket.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">160.79.104.0/21</span></code></p></td>
+<td><p>Comma-separated IP ranges (CIDR, IPv4 or IPv6) of trusted connector services, which relay many anonymous end users from a few addresses. Anonymous requests from these ranges share one rate-limit bucket and stay allowed to search when <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SEARCH_REQUIRE_AUTH</span></code> is on. The default is <a class="reference external" href="https://docs.anthropic.com/en/api/ip-addresses">Anthropic’s outbound range</a>. Setting the variable replaces the default, so repeat that range when adding one (e.g. for ChatGPT); an empty value trusts no range. A malformed range stops the app at startup.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SEARCH_REQUIRE_AUTH</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>Set to <code class="docutils literal notranslate"><span class="pre">True</span></code> to restrict the tools that query Elasticsearch (<code class="docutils literal notranslate"><span class="pre">search_legal</span></code>, <code class="docutils literal notranslate"><span class="pre">search_cases</span></code>, <code class="docutils literal notranslate"><span class="pre">search_laws</span></code>, <code class="docutils literal notranslate"><span class="pre">get_similar_cases</span></code>, <code class="docutils literal notranslate"><span class="pre">get_citing_cases</span></code>, <code class="docutils literal notranslate"><span class="pre">get_cases_for_law</span></code>) to signed-in users. Anonymous callers get the sign-in challenge, except those from <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code>. See <a class="reference internal" href="mcp.html#sign-in-for-search-tools"><span class="std std-ref">MCP Server</span></a>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_REGISTRY_AUTH</span></code></p></td>
 <td><p>(empty)</p></td>

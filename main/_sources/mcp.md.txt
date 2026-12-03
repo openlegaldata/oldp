@@ -36,8 +36,10 @@ The MCP server supports two modes:
 
 | Mode | How it works | Rate limit |
 |------|-------------|------------|
-| **Anonymous** | No login required | 500 requests/hour (shared for Anthropic IPs) |
-| **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (5,000 requests/hour by default), shared across REST API and MCP |
+| **Anonymous** | No login required | 500 requests/hour per IP address; all anonymous users of a trusted connector service (by default Claude, i.e. Anthropic's IP range) share one such budget |
+| **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (500 requests/hour by default, 1,000 after completing the profile), shared across REST API and MCP |
+
+These are the defaults; both rates are set per deployment with environment variables (see [Configuration](configuration.md#rest-api-rate-limits)).
 
 Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it, custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.
 
@@ -94,6 +96,48 @@ tool with such fields gets HTTP 200 and this result instead:
 The `openai/` fields only choose the format of the challenge and never grant
 access; batches keep the HTTP 401. ChatGPT also needs each tool's
 `securitySchemes` (see [Tool titles and annotations](#tool-titles-and-annotations)).
+
+### Sign-in for search tools
+
+A deployment can also require an account for the tools that query
+Elasticsearch, to keep anonymous load off the search cluster. It is off by
+default and turned on with `DJANGO_MCP_SEARCH_REQUIRE_AUTH=True`. The tools
+are listed in `SEARCH_TOOLS` in `oldp/apps/mcp/annotations.py`:
+`search_legal`, `search_cases`, `search_laws`, `get_similar_cases`,
+`get_citing_cases` and `get_cases_for_law`. **When adding a tool that reads
+from the search index, add it to `SEARCH_TOOLS`.**
+
+| Caller | Search tools | Other tools |
+|--------|--------------|-------------|
+| Signed in (OAuth or API token) | Allowed, per-user budget | Allowed |
+| Anonymous, from a trusted connector range | Allowed, shared anonymous budget | Allowed |
+| Anonymous, from any other address | Sign-in challenge (as above: HTTP 401, or the tool error result for ChatGPT) | Allowed |
+
+Trusted connector ranges are set with `DJANGO_MCP_TRUSTED_ANON_CIDRS`
+(default: Anthropic's outbound range, so anonymous Claude users keep
+searching). These are the same ranges whose anonymous requests share one
+rate-limit bucket, so `DJANGO_MCP_ANTHROPIC_ANON_RATE` caps the anonymous
+search load they can cause in total. To treat another service the same way,
+add its published ranges:
+
+```
+DJANGO_MCP_TRUSTED_ANON_CIDRS=160.79.104.0/21,203.0.113.0/24
+```
+
+All trusted ranges share the one bucket; there is no separate budget per
+service.
+
+A request is recognised as coming from a trusted range by its client
+address, as the throttles see it. Behind a reverse proxy that appends to
+`X-Forwarded-For`, this only works with `DJANGO_API_NUM_PROXIES` set to the
+number of proxies (see [Configuration](configuration.md#rest-api-rate-limits));
+otherwise no request matches a range, and with the switch on every anonymous
+caller, including Claude users, is asked to sign in. Check with the `whoami`
+tool from an anonymous Claude connection: `rate_limit.bucket` must be
+`shared`.
+
+The REST API has its own switch, `DJANGO_API_SEARCH_REQUIRE_AUTH` (see
+[Configuration](configuration.md#rest-api-search-access)).
 
 ## Available Tools
 
@@ -300,8 +344,8 @@ Example response for an anonymous Claude connector user:
   "upgrade": {
     "action": "sign_up",
     "url": "https://de.openlegaldata.io/accounts/signup/",
-    "limit": "5000 requests/hour",
-    "message": "You are not signed in. Anonymous requests from this client share one budget with all other anonymous users of the same connector. Create a free account and connect with OAuth (MCP) or send an API token (REST API) to get your own budget of 5000 requests/hour."
+    "limit": "500 requests/hour",
+    "message": "You are not signed in. Anonymous requests from this client share one budget with all other anonymous users of the same connector. Create a free account and connect with OAuth (MCP) or send an API token (REST API) to get your own budget of 500 requests/hour."
   }
 }
 ```
@@ -363,7 +407,7 @@ tells ChatGPT whether a tool can be called anonymously:
 
 | Tools | `securitySchemes` | Meaning |
 |-------|-------------------|---------|
-| All except `SIGN_IN_REQUIRED_TOOLS` | `[{"type": "noauth"}, {"type": "oauth2", "scopes": ["read"]}]` | Works anonymously; signing in raises the rate limit |
+| All except `SIGN_IN_REQUIRED_TOOLS` | `[{"type": "noauth"}, {"type": "oauth2", "scopes": ["read"]}]` | Works anonymously; signing in raises the rate limit. The search tools keep this value when `DJANGO_MCP_SEARCH_REQUIRE_AUTH` is on: whether sign-in is needed depends on where the request comes from, and the client learns it from the challenge. |
 | `submit_feedback` | `[{"type": "oauth2", "scopes": ["read"]}]` | Sign-in required |
 
 ## Usage Examples
