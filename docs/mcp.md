@@ -36,7 +36,7 @@ The MCP server supports two modes:
 
 | Mode | How it works | Rate limit |
 |------|-------------|------------|
-| **Anonymous** | No login required | 500 requests/hour per IP address; all anonymous users of a trusted connector service (by default Claude, i.e. Anthropic's IP range) share one such budget |
+| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). All anonymous users of a trusted connector service (by default Claude, i.e. Anthropic's IP range) instead share one budget of 500 requests/hour (`DJANGO_MCP_ANTHROPIC_ANON_RATE`) |
 | **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (500 requests/hour by default, 1,000 after completing the profile), shared across REST API and MCP |
 
 These are the defaults; both rates are set per deployment with environment variables (see [Configuration](configuration.md#rest-api-rate-limits)).

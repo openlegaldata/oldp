@@ -123,11 +123,16 @@ class PageVariablesTest(TestCase):
         page = self._render(
             "# Limits\n\n{{ limits.anon.count }} per {{ limits.anon.period }}, "
             "{{limits.user.count}} per {{ limits.user.period }}, "
-            "MCP {{ limits.mcp_anon.raw }}\n",
+            "MCP {{ limits.mcp_anon.raw }} shared, "
+            "{{ limits.mcp_anon_ip.raw }} per IP\n",
             REST_FRAMEWORK=self.REST,
             MCP_ANTHROPIC_ANON_RATE="500/hour",
+            MCP_ANON_RATE="300/hour",
         )
-        self.assertIn("100 per day, 5,000 per hour, MCP 500/hour", page["html"])
+        self.assertIn(
+            "100 per day, 5,000 per hour, MCP 500/hour shared, 300/hour per IP",
+            page["html"],
+        )
         self.assertNotIn("{{", page["html"])
 
     def test_values_follow_settings(self):

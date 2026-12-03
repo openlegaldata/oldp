@@ -80,7 +80,10 @@ def rate_limit_status(request, throttles) -> dict | None:
             key = throttle.get_cache_key(request, None)
             if key is None:
                 continue
-            rate, tier = throttle.rate, "anonymous"
+            # A throttle may use a different rate per bucket (MCPAnonThrottle).
+            rate_for_key = getattr(throttle, "rate_for_key", None)
+            rate = rate_for_key(key) if rate_for_key else throttle.rate
+            tier = "anonymous"
             describe_bucket = getattr(throttle, "describe_bucket", None)
             bucket = describe_bucket(key) if describe_bucket else "ip"
         else:

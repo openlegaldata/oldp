@@ -95,6 +95,9 @@ class MCPAnonThrottle(SimpleRateThrottle):
     IPs of trusted connector services (``MCP_TRUSTED_ANON_CIDRS``) share a
     single bucket: all anonymous users of e.g. the Claude connector come from
     the same IP pool. Other anonymous clients get per-IP buckets.
+
+    The two kinds of bucket have their own rate: ``MCP_ANTHROPIC_ANON_RATE``
+    for the shared bucket and ``MCP_ANON_RATE`` for each per-IP bucket.
     """
 
     scope = "mcp_anon"
@@ -113,11 +116,40 @@ class MCPAnonThrottle(SimpleRateThrottle):
         return "shared" if key == self.shared_cache_key else "ip"
 
     def get_rate(self):
+        """Return the per-IP rate (``MCP_ANON_RATE``)."""
+        return getattr(settings, "MCP_ANON_RATE", "500/hour")
+
+    def get_shared_rate(self):
+        """Return the rate of the shared trusted-connector bucket."""
         return getattr(settings, "MCP_ANTHROPIC_ANON_RATE", "500/hour")
+
+    def rate_for_key(self, key):
+        """Return the rate that applies to the bucket ``key``."""
+        return (
+            self.get_shared_rate() if key == self.shared_cache_key else self.get_rate()
+        )
+
+    def allow_request(self, request, view):
+        """Apply the rate of the caller's bucket, then check the budget.
+
+        The rate depends on the request (shared or per-IP bucket), so it is
+        resolved here instead of once in ``__init__``.
+        """
+        key = self.get_cache_key(request, view)
+        if key is None:
+            return True
+        self.rate = self.rate_for_key(key)
+        self.num_requests, self.duration = self.parse_rate(self.rate)
+        return super().allow_request(request, view)
 
     def throttle_failure(self):
         """Log rate-limit hits so operators can alert on sustained abuse."""
-        logger.warning("mcp_throttle_hit scope=%s rate=%s", self.scope, self.get_rate())
+        logger.warning(
+            "mcp_throttle_hit scope=%s rate=%s bucket=%s",
+            self.scope,
+            self.rate,
+            self.describe_bucket(getattr(self, "key", None)),
+        )
         return super().throttle_failure()
 
 

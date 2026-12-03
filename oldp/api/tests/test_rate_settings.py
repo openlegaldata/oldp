@@ -74,3 +74,32 @@ class NumProxiesSettingTest(SimpleTestCase):
 
     def test_env_var(self):
         self.assertEqual(_configured({"DJANGO_API_NUM_PROXIES": "1"})["NUM_PROXIES"], 1)
+
+
+class McpAnonRateSettingTest(SimpleTestCase):
+    """``MCP_ANON_RATE`` (per IP) is separate from the shared connector rate."""
+
+    @staticmethod
+    def _config(env):
+        clean = {k: v for k, v in os.environ.items() if k != "DJANGO_MCP_ANON_RATE"}
+        with mock.patch.dict(os.environ, {**clean, **env}, clear=True):
+
+            class Config(BaseConfiguration):
+                _DYNAMIC_SETTINGS_APPLIED = False
+
+            Config.setup()
+        return Config
+
+    def test_defaults(self):
+        config = self._config({})
+        self.assertEqual(config.MCP_ANON_RATE, "500/hour")
+        self.assertEqual(config.MCP_ANTHROPIC_ANON_RATE, "500/hour")
+
+    def test_env_var_changes_only_the_per_ip_rate(self):
+        config = self._config({"DJANGO_MCP_ANON_RATE": "200/hour"})
+        self.assertEqual(config.MCP_ANON_RATE, "200/hour")
+        self.assertEqual(config.MCP_ANTHROPIC_ANON_RATE, "500/hour")
+
+    def test_malformed_rate_is_rejected_at_startup(self):
+        with self.assertRaises(ValueError):
+            self._config({"DJANGO_MCP_ANON_RATE": "200/week"})

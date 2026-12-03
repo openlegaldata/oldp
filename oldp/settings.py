@@ -820,7 +820,12 @@ class BaseConfiguration(Configuration):
     }
     DJANGO_MCP_GET_SERVER_INSTRUCTIONS_TOOL = True
 
-    # MCP rate limiting (env-configurable)
+    # MCP rate limiting (env-configurable). Two anonymous rates:
+    # - MCP_ANON_RATE: every anonymous client gets this budget per IP address.
+    # - MCP_ANTHROPIC_ANON_RATE: one budget shared by all anonymous requests
+    #   from MCP_TRUSTED_ANON_CIDRS (despite the name, from every trusted
+    #   range, not only Anthropic's).
+    MCP_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
     MCP_ANTHROPIC_ANON_RATE = values.Value(
         "500/hour", environ_name="MCP_ANTHROPIC_ANON_RATE"
     )
@@ -928,6 +933,7 @@ class BaseConfiguration(Configuration):
             "CACHE_BACKEND",
             "CACHE_DISABLE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
+            "MCP_ANON_RATE",
             "MCP_ANTHROPIC_ANON_RATE",
             "MCP_TRUSTED_ANON_CIDRS",
             "PROFILING_ENABLED",
