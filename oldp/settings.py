@@ -820,20 +820,21 @@ class BaseConfiguration(Configuration):
     }
     DJANGO_MCP_GET_SERVER_INSTRUCTIONS_TOOL = True
 
-    # MCP rate limiting (env-configurable)
-    MCP_ANTHROPIC_ANON_RATE = values.Value(
-        "500/hour", environ_name="MCP_ANTHROPIC_ANON_RATE"
-    )
+    # MCP rate limiting (env-configurable). Two anonymous rates:
+    # - MCP_ANON_RATE: every anonymous client gets this budget per IP address.
+    # - MCP_TRUSTED_ANON_RATE: one budget shared by all anonymous requests
+    #   from MCP_TRUSTED_ANON_CIDRS.
+    MCP_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
+    MCP_TRUSTED_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
     # IP ranges (CIDR) of trusted MCP connector services, i.e. services that
     # relay the requests of many anonymous end users from a few addresses.
     # Anonymous requests from these ranges share one rate-limit bucket
-    # (MCP_ANTHROPIC_ANON_RATE) instead of one per IP, and they may keep using
-    # the search tools when MCP_SEARCH_REQUIRE_AUTH is on. The default is
-    # Anthropic's published outbound range for MCP tool calls
-    # (https://docs.anthropic.com/en/api/ip-addresses).
-    # Env: DJANGO_MCP_TRUSTED_ANON_CIDRS (comma-separated; setting it replaces
-    # the default, an empty value trusts no range).
-    MCP_TRUSTED_ANON_CIDRS = values.ListValue(["160.79.104.0/21"])
+    # (MCP_TRUSTED_ANON_RATE) instead of one per IP, and they may keep using
+    # the search tools when MCP_SEARCH_REQUIRE_AUTH is on. Empty by default:
+    # no range is built in, because the services publish their ranges and
+    # change them (see docs/mcp.md for where to find them).
+    # Env: DJANGO_MCP_TRUSTED_ANON_CIDRS (comma-separated).
+    MCP_TRUSTED_ANON_CIDRS = values.ListValue([])
     # Restrict the MCP tools that query Elasticsearch
     # (oldp.apps.mcp.annotations.SEARCH_TOOLS) to signed-in users. Off by
     # default. When on, anonymous callers are asked to sign in, except those
@@ -928,8 +929,9 @@ class BaseConfiguration(Configuration):
             "CACHE_BACKEND",
             "CACHE_DISABLE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
-            "MCP_ANTHROPIC_ANON_RATE",
+            "MCP_ANON_RATE",
             "MCP_TRUSTED_ANON_CIDRS",
+            "MCP_TRUSTED_ANON_RATE",
             "PROFILING_ENABLED",
             "QUERYCOUNT_ENABLED",
         ):

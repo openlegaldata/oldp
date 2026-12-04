@@ -414,7 +414,7 @@ class MCPEndpointTests(TestCase):
             "BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage",
         }
     },
-    MCP_ANTHROPIC_ANON_RATE="3/hour",
+    MCP_ANON_RATE="3/hour",
 )
 class MCPRateLimitTests(TestCase):
     """Tests for MCP endpoint rate limiting."""

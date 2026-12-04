@@ -54,7 +54,8 @@ renders (English, default rate limits, `SITE_URL=https://de.openlegaldata.io`) a
 | `limits.anon.count` / `.period` / `.raw` | e.g. `100` / `day` / `100/day` | `API_ANON_RATE` (env `DJANGO_API_ANON_RATE`) |
 | `limits.user.*` | e.g. `500` / `hour` | `API_USER_RATE` (env `DJANGO_API_USER_RATE`; signed-in users, REST + MCP share it) |
 | `limits.enriched.*` | e.g. `1,000` / `hour` | `API_ENRICHED_RATE` (env `DJANGO_API_ENRICHED_RATE`; profile completed) |
-| `limits.mcp_anon.*` | e.g. `500` / `hour` | `MCP_ANTHROPIC_ANON_RATE` (env `DJANGO_MCP_ANTHROPIC_ANON_RATE`) |
+| `limits.mcp_anon.*` | e.g. `500` / `hour` | `MCP_TRUSTED_ANON_RATE` (env `DJANGO_MCP_TRUSTED_ANON_RATE`; the budget shared by anonymous users of a trusted connector such as Claude) |
+| `limits.mcp_anon_ip.*` | e.g. `500` / `hour` | `MCP_ANON_RATE` (env `DJANGO_MCP_ANON_RATE`; per IP address, other anonymous MCP clients) |
 
 The `limits.*` values are read from the settings on every request, so changing one of these environment variables (see [Configuration](configuration.md#rest-api-rate-limits)) and restarting the app updates every page that uses a placeholder. A page that spells a number out does not follow.
 | `urls.site` | `https://…` | `SITE_URL` |

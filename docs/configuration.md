@@ -100,7 +100,7 @@ Rates are written as `<count>/<period>`, where the period is `second`, `minute`,
 
 The rate values end up in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` (`anon`, `user`, `enriched`). The throttles, `GET /api/whoami/`, the MCP `whoami` tool, the profile page and the `{{ limits.* }}` placeholders in [static pages](static-pages.md#settings-values-in-pages) all read them from there, so a changed rate shows up everywhere after a restart. Counters are kept in the cache; a request history that is already over a lowered limit is throttled until it ages out of the window.
 
-A single API token can get its own hourly limit in the admin (`APIToken.rate_limit`), which takes precedence over these rates. The anonymous MCP rate is separate, see `DJANGO_MCP_ANTHROPIC_ANON_RATE` below.
+A single API token can get its own hourly limit in the admin (`APIToken.rate_limit`), which takes precedence over these rates. The anonymous MCP rates are separate, see `DJANGO_MCP_ANON_RATE` and `DJANGO_MCP_TRUSTED_ANON_RATE` below.
 
 ## REST API search access
 
@@ -116,8 +116,9 @@ See [MCP Server](mcp.md) for the full tool catalogue.
 
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
-| `DJANGO_MCP_ANTHROPIC_ANON_RATE` | `500/hour` | Anonymous MCP request rate limit. Applied per IP address, except that all requests from `DJANGO_MCP_TRUSTED_ANON_CIDRS` share one bucket. |
-| `DJANGO_MCP_TRUSTED_ANON_CIDRS` | `160.79.104.0/21` | Comma-separated IP ranges (CIDR, IPv4 or IPv6) of trusted connector services, which relay many anonymous end users from a few addresses. Anonymous requests from these ranges share one rate-limit bucket and stay allowed to search when `DJANGO_MCP_SEARCH_REQUIRE_AUTH` is on. The default is [Anthropic's outbound range](https://docs.anthropic.com/en/api/ip-addresses). Setting the variable replaces the default, so repeat that range when adding one (e.g. for ChatGPT); an empty value trusts no range. A malformed range stops the app at startup. |
+| `DJANGO_MCP_ANON_RATE` | `500/hour` | Anonymous MCP request rate limit per IP address. Applies to every anonymous client outside `DJANGO_MCP_TRUSTED_ANON_CIDRS`. Same format as the REST API rates; a malformed value stops the app at startup. |
+| `DJANGO_MCP_TRUSTED_ANON_RATE` | `500/hour` | Anonymous MCP request rate limit of the one bucket that all requests from `DJANGO_MCP_TRUSTED_ANON_CIDRS` share. Same format and validation as `DJANGO_MCP_ANON_RATE`. Replaces `DJANGO_MCP_ANTHROPIC_ANON_RATE`, which is no longer read. |
+| `DJANGO_MCP_TRUSTED_ANON_CIDRS` | (empty) | Comma-separated IP ranges (CIDR, IPv4 or IPv6) of trusted connector services such as Claude or ChatGPT, which relay many anonymous end users from a few addresses. Anonymous requests from these ranges share one rate-limit bucket (`DJANGO_MCP_TRUSTED_ANON_RATE`) and stay allowed to search when `DJANGO_MCP_SEARCH_REQUIRE_AUTH` is on. No range is built in; see [MCP Server](mcp.md#trusted-connector-ranges) for where the services publish theirs. A malformed range stops the app at startup. |
 | `DJANGO_MCP_SEARCH_REQUIRE_AUTH` | `False` | Set to `True` to restrict the tools that query Elasticsearch (`search_legal`, `search_cases`, `search_laws`, `get_similar_cases`, `get_citing_cases`, `get_cases_for_law`) to signed-in users. Anonymous callers get the sign-in challenge, except those from `DJANGO_MCP_TRUSTED_ANON_CIDRS`. See [MCP Server](mcp.md#sign-in-for-search-tools). |
 | `DJANGO_MCP_REGISTRY_AUTH` | (empty) | Domain-verification record for the official MCP Registry (`v=MCPv1; k=ed25519; p=...`), served at `/.well-known/mcp-registry-auth`. Empty → 404. See [MCP Server](mcp.md#official-mcp-registry). |
 | `DJANGO_MCP_OPENAI_APPS_CHALLENGE` | (empty) | Domain-verification token from the OpenAI plugin portal (ChatGPT directory), served as plain text at `/.well-known/openai-apps-challenge`. Empty → 404. See [MCP Server](mcp.md#chatgpt-plugin-directory). |

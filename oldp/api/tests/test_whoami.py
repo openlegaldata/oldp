@@ -176,7 +176,9 @@ class RateLimitStatusTests(TestCase):
     CACHES=LOCMEM_CACHE,
     STORAGES=STORAGES,
     REST_FRAMEWORK=_rf(),
-    MCP_ANTHROPIC_ANON_RATE="30/hour",
+    MCP_TRUSTED_ANON_RATE="30/hour",
+    MCP_ANON_RATE="20/hour",
+    MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"],
     SITE_URL="https://example.org",
 )
 class MCPWhoAmITests(TestCase):
@@ -220,6 +222,7 @@ class MCPWhoAmITests(TestCase):
     def test_anonymous_other_client_has_own_bucket(self):
         data = self._call_whoami(REMOTE_ADDR="203.0.113.5")
         self.assertEqual(data["rate_limit"]["bucket"], "ip")
+        self.assertEqual(data["rate_limit"]["limit"], 20)
         self.assertNotIn("share one budget", data["upgrade"]["message"])
 
     def test_oauth_user(self):

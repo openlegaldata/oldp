@@ -3,7 +3,7 @@
 import logging
 from types import SimpleNamespace
 
-from django.test import TestCase
+from django.test import TestCase, override_settings
 
 from oldp.apps.mcp.monitoring import (
     _summarise_result,
@@ -278,8 +278,9 @@ class ThrottleLoggingTests(TestCase):
         self.assertTrue(any("mcp_throttle_hit" in line for line in cm.output))
 
 
-class AnthropicIPCachingTests(TestCase):
-    """Verify that the Anthropic IP check is memoised for perf."""
+@override_settings(MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"])
+class TrustedIPCachingTests(TestCase):
+    """Verify that the trusted-range check is memoised for perf."""
 
     def test_lru_cache_reuses_results(self):
         from oldp.apps.mcp.throttles import _ip_in_cidrs, is_trusted_anon_ip

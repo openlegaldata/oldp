@@ -36,7 +36,7 @@ The MCP server supports two modes:
 
 | Mode | How it works | Rate limit |
 |------|-------------|------------|
-| **Anonymous** | No login required | 500 requests/hour per IP address; all anonymous users of a trusted connector service (by default Claude, i.e. Anthropic's IP range) share one such budget |
+| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). Where the operator configured trusted connector ranges (`DJANGO_MCP_TRUSTED_ANON_CIDRS`, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (`DJANGO_MCP_TRUSTED_ANON_RATE`) |
 | **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (500 requests/hour by default, 1,000 after completing the profile), shared across REST API and MCP |
 
 These are the defaults; both rates are set per deployment with environment variables (see [Configuration](configuration.md#rest-api-rate-limits)).
@@ -97,6 +97,40 @@ The `openai/` fields only choose the format of the challenge and never grant
 access; batches keep the HTTP 401. ChatGPT also needs each tool's
 `securitySchemes` (see [Tool titles and annotations](#tool-titles-and-annotations)).
 
+### Trusted connector ranges
+
+Services such as Claude or ChatGPT relay the requests of many anonymous end
+users from a few addresses. Per IP address, those users would either share a
+handful of small budgets by accident or, with many egress addresses, get far
+more than intended. List the outbound ranges of such services in
+`DJANGO_MCP_TRUSTED_ANON_CIDRS` (comma-separated CIDRs, IPv4 or IPv6):
+
+```
+DJANGO_MCP_TRUSTED_ANON_CIDRS=160.79.104.0/21,153.61.208.0/20,203.0.113.0/24
+```
+
+Anonymous requests from these ranges then:
+
+- count into **one shared bucket** with the rate `DJANGO_MCP_TRUSTED_ANON_RATE`
+  (all ranges together; there is no separate budget per service), and
+- stay allowed to use the search tools when `DJANGO_MCP_SEARCH_REQUIRE_AUTH`
+  is on.
+
+No range is built in. Without the setting every anonymous client is treated
+per IP address (`DJANGO_MCP_ANON_RATE`). The services publish their ranges:
+
+| Service | Published ranges |
+|---------|------------------|
+| Claude (Anthropic) | "Outbound IP addresses" on <https://platform.claude.com/docs/en/api/ip-addresses> |
+| ChatGPT (OpenAI) | <https://openai.com/chatgpt-connectors.json>, described on <https://developers.openai.com/api/docs/guides/ip-addresses> |
+
+OpenAI's list is long (several hundred prefixes) and changes without notice,
+so regenerate the value from the JSON file regularly. An address that is
+missing from the list is not blocked; it just gets a per-IP budget.
+
+The ranges only decide which anonymous budget applies. They are not an
+authentication mechanism.
+
 ### Sign-in for search tools
 
 A deployment can also require an account for the tools that query
@@ -113,19 +147,11 @@ from the search index, add it to `SEARCH_TOOLS`.**
 | Anonymous, from a trusted connector range | Allowed, shared anonymous budget | Allowed |
 | Anonymous, from any other address | Sign-in challenge (as above: HTTP 401, or the tool error result for ChatGPT) | Allowed |
 
-Trusted connector ranges are set with `DJANGO_MCP_TRUSTED_ANON_CIDRS`
-(default: Anthropic's outbound range, so anonymous Claude users keep
-searching). These are the same ranges whose anonymous requests share one
-rate-limit bucket, so `DJANGO_MCP_ANTHROPIC_ANON_RATE` caps the anonymous
-search load they can cause in total. To treat another service the same way,
-add its published ranges:
-
-```
-DJANGO_MCP_TRUSTED_ANON_CIDRS=160.79.104.0/21,203.0.113.0/24
-```
-
-All trusted ranges share the one bucket; there is no separate budget per
-service.
+Trusted connector ranges are set with `DJANGO_MCP_TRUSTED_ANON_CIDRS`. These
+are the same ranges whose anonymous requests share one rate-limit bucket, so
+`DJANGO_MCP_TRUSTED_ANON_RATE` caps the anonymous search load they can cause
+in total. See [Trusted connector ranges](#trusted-connector-ranges) for where
+to find them.
 
 A request is recognised as coming from a trusted range by its client
 address, as the throttles see it. Behind a reverse proxy that appends to
@@ -351,7 +377,7 @@ Example response for an anonymous Claude connector user:
 ```
 
 - `tier`: `anonymous`, `registered` (default signed-in budget), `enriched` (profile-completion bonus) or `custom` (per-token limit set by an admin).
-- `bucket`: `shared` when all anonymous users of the connector share one budget (requests from Anthropic's IP range), `ip` for other anonymous clients, `user` for signed-in users (shared between MCP and the REST API).
+- `bucket`: `shared` when all anonymous users of the connector share one budget (requests from a trusted connector range), `ip` for other anonymous clients, `user` for signed-in users (shared between MCP and the REST API).
 - `used` / `remaining` count HTTP requests in the sliding window, including the `whoami` call itself. `retry_after_seconds` is set only when nothing is left.
 - `upgrade` suggests `sign_up` to anonymous callers and `complete_profile` to signed-in users without the bonus; it is `null` otherwise.
 

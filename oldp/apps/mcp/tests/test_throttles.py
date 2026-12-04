@@ -14,8 +14,13 @@ from oldp.apps.mcp.throttles import (
 User = get_user_model()
 
 
-class AnthropicIPDetectionTests(TestCase):
-    """Tests for Anthropic IP address detection."""
+@override_settings(MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"])
+class TrustedIPDetectionTests(TestCase):
+    """Tests for detecting addresses in the trusted connector ranges."""
+
+    def test_no_range_is_trusted_by_default(self):
+        with self.settings(MCP_TRUSTED_ANON_CIDRS=[]):
+            self.assertFalse(is_trusted_anon_ip("160.79.104.1"))
 
     def test_anthropic_ip_in_range(self):
         self.assertTrue(is_trusted_anon_ip("160.79.104.1"))
@@ -40,7 +45,8 @@ class AnthropicIPDetectionTests(TestCase):
             "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
             "LOCATION": "throttle-tests",
         }
-    }
+    },
+    MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"],
 )
 class MCPAnonThrottleTests(TestCase):
     """Tests for anonymous MCP request throttling."""
@@ -64,7 +70,7 @@ class MCPAnonThrottleTests(TestCase):
         request.user = None
         request.META["REMOTE_ADDR"] = "160.79.104.10"
         key = self.throttle.get_cache_key(request, None)
-        self.assertEqual(key, "throttle_mcp_anthropic_anon")
+        self.assertEqual(key, "throttle_mcp_trusted_anon")
 
     def test_per_ip_bucket_for_regular_ip(self):
         request = self.factory.get("/mcp")
@@ -76,9 +82,39 @@ class MCPAnonThrottleTests(TestCase):
     def test_get_rate_default(self):
         self.assertEqual(self.throttle.get_rate(), "500/hour")
 
-    @override_settings(MCP_ANTHROPIC_ANON_RATE="100/hour")
-    def test_get_rate_from_settings(self):
+    @override_settings(MCP_ANON_RATE="100/hour", MCP_TRUSTED_ANON_RATE="900/hour")
+    def test_rates_from_settings(self):
         self.assertEqual(self.throttle.get_rate(), "100/hour")
+        self.assertEqual(self.throttle.get_shared_rate(), "900/hour")
+        self.assertEqual(
+            self.throttle.rate_for_key(MCPAnonThrottle.shared_cache_key), "900/hour"
+        )
+        self.assertEqual(
+            self.throttle.rate_for_key("throttle_mcp_anon_8.8.8.8"), "100/hour"
+        )
+
+    def _allowed(self, ip, calls):
+        """Return the results of ``calls`` anonymous requests from ``ip``."""
+        results = []
+        for _ in range(calls):
+            request = self.factory.get("/mcp", REMOTE_ADDR=ip)
+            request.user = None
+            results.append(MCPAnonThrottle().allow_request(request, None))
+        return results
+
+    @override_settings(MCP_ANON_RATE="2/hour", MCP_TRUSTED_ANON_RATE="4/hour")
+    def test_per_ip_and_shared_bucket_use_their_own_rate(self):
+        self.assertEqual(self._allowed("8.8.8.8", 3), [True, True, False])
+        # Another address has its own per-IP budget.
+        self.assertEqual(self._allowed("8.8.4.4", 1), [True])
+        # Trusted addresses share one bucket with the shared rate.
+        self.assertEqual(self._allowed("160.79.104.10", 3), [True] * 3)
+        self.assertEqual(self._allowed("160.79.104.11", 2), [True, False])
+
+    @override_settings(MCP_ANON_RATE="4/hour", MCP_TRUSTED_ANON_RATE="2/hour")
+    def test_shared_rate_can_be_lower_than_per_ip_rate(self):
+        self.assertEqual(self._allowed("160.79.104.10", 3), [True, True, False])
+        self.assertEqual(self._allowed("8.8.8.8", 4), [True] * 4)
 
 
 @override_settings(

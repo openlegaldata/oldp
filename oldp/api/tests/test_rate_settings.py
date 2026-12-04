@@ -74,3 +74,43 @@ class NumProxiesSettingTest(SimpleTestCase):
 
     def test_env_var(self):
         self.assertEqual(_configured({"DJANGO_API_NUM_PROXIES": "1"})["NUM_PROXIES"], 1)
+
+
+class McpAnonRateSettingTest(SimpleTestCase):
+    """The per-IP and the shared anonymous MCP rate are separate settings."""
+
+    NAMES = ("DJANGO_MCP_ANON_RATE", "DJANGO_MCP_TRUSTED_ANON_RATE")
+
+    def _config(self, env):
+        clean = {k: v for k, v in os.environ.items() if k not in self.NAMES}
+        with mock.patch.dict(os.environ, {**clean, **env}, clear=True):
+
+            class Config(BaseConfiguration):
+                _DYNAMIC_SETTINGS_APPLIED = False
+
+            Config.setup()
+        return Config
+
+    def test_defaults(self):
+        config = self._config({})
+        self.assertEqual(config.MCP_ANON_RATE, "500/hour")
+        self.assertEqual(config.MCP_TRUSTED_ANON_RATE, "500/hour")
+
+    def test_env_vars_are_independent(self):
+        config = self._config(
+            {
+                "DJANGO_MCP_ANON_RATE": "200/hour",
+                "DJANGO_MCP_TRUSTED_ANON_RATE": "3000/hour",
+            }
+        )
+        self.assertEqual(config.MCP_ANON_RATE, "200/hour")
+        self.assertEqual(config.MCP_TRUSTED_ANON_RATE, "3000/hour")
+
+    def test_old_env_var_name_is_ignored(self):
+        config = self._config({"DJANGO_MCP_ANTHROPIC_ANON_RATE": "9/hour"})
+        self.assertEqual(config.MCP_TRUSTED_ANON_RATE, "500/hour")
+
+    def test_malformed_rate_is_rejected_at_startup(self):
+        for name in self.NAMES:
+            with self.subTest(name=name), self.assertRaises(ValueError):
+                self._config({name: "200/week"})
