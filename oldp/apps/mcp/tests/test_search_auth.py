@@ -8,6 +8,7 @@ import json
 import os
 from unittest import mock
 
+from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import RequestFactory, TestCase, override_settings
@@ -54,7 +55,7 @@ class SearchToolsListTests(TestCase):
         self.assertFalse(SEARCH_TOOLS & SIGN_IN_REQUIRED_TOOLS)
 
 
-@override_settings(CACHES=LOCMEM_CACHE)
+@override_settings(CACHES=LOCMEM_CACHE, MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"])
 class MCPSearchAuthEndpointTests(TestCase):
     """End-to-end through /mcp."""
 
@@ -205,12 +206,13 @@ class MCPSearchAuthEndpointTests(TestCase):
 
 
 class TrustedRangeTests(TestCase):
-    def test_default_is_the_anthropic_range(self):
-        self.assertTrue(is_trusted_anon_ip(ANTHROPIC_IP))
+    def test_no_range_is_trusted_by_default(self):
+        self.assertEqual(settings.MCP_TRUSTED_ANON_CIDRS, [])
+        self.assertFalse(is_trusted_anon_ip(ANTHROPIC_IP))
         self.assertFalse(is_trusted_anon_ip(OTHER_CONNECTOR_IP))
 
     @override_settings(MCP_TRUSTED_ANON_CIDRS=["203.0.113.0/24", "2001:db8::/32"])
-    def test_configured_ranges_replace_the_default(self):
+    def test_only_configured_ranges_are_trusted(self):
         self.assertTrue(is_trusted_anon_ip(OTHER_CONNECTOR_IP))
         self.assertTrue(is_trusted_anon_ip("2001:db8::1"))
         self.assertFalse(is_trusted_anon_ip(ANTHROPIC_IP))
@@ -249,7 +251,7 @@ def _configured(env):
 class MCPSearchSettingsTests(TestCase):
     def test_defaults(self):
         config = _configured({})
-        self.assertEqual(config.MCP_TRUSTED_ANON_CIDRS, ["160.79.104.0/21"])
+        self.assertEqual(config.MCP_TRUSTED_ANON_CIDRS, [])
         self.assertIs(config.MCP_SEARCH_REQUIRE_AUTH, False)
 
     def test_env_vars(self):

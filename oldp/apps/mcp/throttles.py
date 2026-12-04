@@ -1,8 +1,8 @@
 """MCP-specific rate throttle classes.
 
 Provides throttling for anonymous and authenticated MCP requests. Anonymous
-requests from trusted connector services (``MCP_TRUSTED_ANON_CIDRS``, by
-default Anthropic's infrastructure IPs) share a single bucket, because all
+requests from trusted connector services (``MCP_TRUSTED_ANON_CIDRS``, e.g.
+the outbound ranges of Claude or ChatGPT) share a single bucket, because all
 anonymous users of such a connector arrive from the same few addresses.
 Authenticated requests share the per-user REST API budget (see
 ``MCPUserThrottle``).
@@ -22,17 +22,13 @@ from oldp.api.throttling import TokenUserRateThrottle
 
 logger = logging.getLogger("oldp.mcp.throttle")
 
-# Anthropic's published outbound CIDR for MCP tool calls
-# https://docs.anthropic.com/en/api/ip-addresses
-# Fallback when the MCP_TRUSTED_ANON_CIDRS setting is missing.
-DEFAULT_TRUSTED_ANON_CIDRS = ("160.79.104.0/21",)
-
 
 def trusted_anon_cidrs() -> tuple[str, ...]:
-    """The configured ``MCP_TRUSTED_ANON_CIDRS`` as a hashable tuple."""
-    return tuple(
-        getattr(settings, "MCP_TRUSTED_ANON_CIDRS", DEFAULT_TRUSTED_ANON_CIDRS)
-    )
+    """The configured ``MCP_TRUSTED_ANON_CIDRS`` as a hashable tuple.
+
+    No range is built in: without the setting no address is trusted.
+    """
+    return tuple(getattr(settings, "MCP_TRUSTED_ANON_CIDRS", None) or ())
 
 
 @functools.lru_cache(maxsize=32)
@@ -74,8 +70,8 @@ def _ip_in_cidrs(ip_str: str, cidrs: tuple[str, ...]) -> bool:
 def is_trusted_anon_ip(ip_str: str) -> bool:
     """Return True if ``ip_str`` belongs to a trusted connector service.
 
-    Trusted ranges come from the ``MCP_TRUSTED_ANON_CIDRS`` setting (by
-    default Anthropic's outbound range).
+    Trusted ranges come from the ``MCP_TRUSTED_ANON_CIDRS`` setting, which
+    is empty by default.
     """
     return _ip_in_cidrs(ip_str, trusted_anon_cidrs())
 
@@ -96,12 +92,12 @@ class MCPAnonThrottle(SimpleRateThrottle):
     single bucket: all anonymous users of e.g. the Claude connector come from
     the same IP pool. Other anonymous clients get per-IP buckets.
 
-    The two kinds of bucket have their own rate: ``MCP_ANTHROPIC_ANON_RATE``
+    The two kinds of bucket have their own rate: ``MCP_TRUSTED_ANON_RATE``
     for the shared bucket and ``MCP_ANON_RATE`` for each per-IP bucket.
     """
 
     scope = "mcp_anon"
-    shared_cache_key = "throttle_mcp_anthropic_anon"
+    shared_cache_key = "throttle_mcp_trusted_anon"
 
     def get_cache_key(self, request, view):
         if request.user and request.user.is_authenticated:
@@ -121,7 +117,7 @@ class MCPAnonThrottle(SimpleRateThrottle):
 
     def get_shared_rate(self):
         """Return the rate of the shared trusted-connector bucket."""
-        return getattr(settings, "MCP_ANTHROPIC_ANON_RATE", "500/hour")
+        return getattr(settings, "MCP_TRUSTED_ANON_RATE", "500/hour")
 
     def rate_for_key(self, key):
         """Return the rate that applies to the bucket ``key``."""

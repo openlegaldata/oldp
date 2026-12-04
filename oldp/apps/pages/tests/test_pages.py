@@ -126,7 +126,7 @@ class PageVariablesTest(TestCase):
             "MCP {{ limits.mcp_anon.raw }} shared, "
             "{{ limits.mcp_anon_ip.raw }} per IP\n",
             REST_FRAMEWORK=self.REST,
-            MCP_ANTHROPIC_ANON_RATE="500/hour",
+            MCP_TRUSTED_ANON_RATE="500/hour",
             MCP_ANON_RATE="300/hour",
         )
         self.assertIn(

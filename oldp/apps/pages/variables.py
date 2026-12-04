@@ -117,7 +117,7 @@ def page_variables() -> dict[str, str]:
     # mcp_anon: the budget shared by anonymous users of a trusted connector
     # (e.g. Claude); mcp_anon_ip: the per-IP budget of other anonymous clients.
     variables.update(
-        rate_variables("mcp_anon", getattr(settings, "MCP_ANTHROPIC_ANON_RATE", None))
+        rate_variables("mcp_anon", getattr(settings, "MCP_TRUSTED_ANON_RATE", None))
     )
     variables.update(
         rate_variables("mcp_anon_ip", getattr(settings, "MCP_ANON_RATE", None))
