@@ -4,11 +4,17 @@ import os
 import shutil
 import tempfile
 
+from django.contrib.auth import get_user_model
 from django.core.management import call_command
 from django.test import TestCase, override_settings, tag
 
+from oldp.apps.annotations.models import AnnotationLabel, CaseAnnotation
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.models import Court
+from oldp.apps.homepage.management.commands.dump_api_data import (
+    build_dump_queryset,
+    iter_keyset,
+)
 from oldp.apps.laws.models import Law, LawBook
 
 
@@ -84,6 +90,30 @@ class DumpApiDataTestCase(TestCase):
             type="Urteil",
             content="",
             review_status="pending",
+        )
+
+        # A rejected case (e.g. after a privacy report) with a public
+        # annotation, next to an accepted case with one. Only the latter
+        # annotation may be dumped.
+        cls.rejected_case = Case.objects.create(
+            title="Rejected Case",
+            slug="rejected-case-dump",
+            court=Court.objects.filter(review_status="accepted").first(),
+            file_number="rejected-dump-1",
+            type="Urteil",
+            content="",
+            review_status="rejected",
+        )
+        owner = get_user_model().objects.create_user(username="dump-label-owner")
+        label = AnnotationLabel.objects.create(
+            name="Dump label", slug="dump-label", owner=owner, private=False
+        )
+        cls.accepted_case = Case.objects.filter(review_status="accepted").first()
+        cls.accepted_annotation = CaseAnnotation.objects.create(
+            belongs_to=cls.accepted_case, label=label, value_str="keep"
+        )
+        cls.rejected_annotation = CaseAnnotation.objects.create(
+            belongs_to=cls.rejected_case, label=label, value_str="drop"
         )
 
         # Older accepted LawBook revision (latest=False) plus a child Law,
@@ -165,6 +195,65 @@ class DumpApiDataTestCase(TestCase):
 
         case_ids = {r["id"] for r in self._read_jsonl_gz("cases.jsonl.gz")}
         self.assertNotIn(self.pending_case.pk, case_ids)
+        self.assertNotIn(self.rejected_case.pk, case_ids)
+        self.assertIn(self.accepted_case.pk, case_ids)
+
+    def test_dump_excludes_annotations_of_non_accepted_cases(self):
+        self._run_dump()
+
+        annotations = self._read_jsonl_gz("case_annotations.jsonl.gz")
+        ids = {r["id"] for r in annotations}
+        self.assertIn(self.accepted_annotation.pk, ids)
+        self.assertNotIn(self.rejected_annotation.pk, ids)
+        self.assertNotIn(self.rejected_case.pk, {r["belongs_to"] for r in annotations})
+
+    def test_dump_cases_carry_court_and_no_review_fields(self):
+        self._run_dump()
+
+        records = self._read_jsonl_gz("cases.jsonl.gz")
+        self.assertGreater(len(records), 0)
+        for rec in records:
+            self.assertNotIn("review_status", rec)
+            self.assertNotIn("review_note", rec)
+            self.assertIsInstance(rec["court"], dict)
+            self.assertIn("slug", rec["court"])
+
+    def test_case_serialization_needs_no_per_row_queries(self):
+        """One query for the cases, one for their courts: no deferred-field
+        or court lookups per row.
+        """
+        # Imported here: importing the viewset at module load closes an
+        # import cycle through the DRF renderer settings.
+        from oldp.apps.cases.api_views import CaseViewSet
+
+        qs, serializer_cls = build_dump_queryset(CaseViewSet)
+        with self.assertNumQueries(2):
+            rows = [serializer_cls(instance=c).data for c in iter_keyset(qs, 1000)]
+        self.assertGreater(len(rows), 1)
+
+    def test_dump_limit(self):
+        self._run_dump(limit=2)
+
+        self.assertEqual(len(self._read_jsonl_gz("cases.jsonl.gz")), 2)
+
+    def test_iter_keyset_batches_cover_all_rows_in_pk_order(self):
+        qs = Case.objects.all()
+        expected = list(qs.order_by("pk").values_list("pk", flat=True))
+        self.assertGreater(len(expected), 2)
+
+        # chunk_size smaller than, equal to and larger than the table.
+        for chunk_size in (1, 2, len(expected), len(expected) + 5):
+            got = [c.pk for c in iter_keyset(qs.order_by("-pk"), chunk_size)]
+            self.assertEqual(got, expected, f"chunk_size={chunk_size}")
+
+        self.assertEqual([c.pk for c in iter_keyset(qs, 2, limit=3)], expected[:3])
+
+    def test_iter_keyset_runs_one_query_per_batch(self):
+        qs = Case.objects.all()
+        total = qs.count()
+        # Full batches plus the final short (or empty) one.
+        with self.assertNumQueries(total // 2 + 1):
+            list(iter_keyset(qs, 2))
 
     def test_dump_records_are_pk_ordered(self):
         self._run_dump()
