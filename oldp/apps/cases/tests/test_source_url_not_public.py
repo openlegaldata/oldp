@@ -2,7 +2,8 @@
 
 The field holds the address the ingestor fetched a decision from. It must not
 appear in API responses (for anyone, staff and the creating token included),
-in MCP tool results or in the data dumps.
+in MCP tool results or in the data dumps. On the website the case page links
+to it for staff only.
 """
 
 import gzip
@@ -136,6 +137,46 @@ class CaseSourceUrlMCPTestCase(TestCase):
 
         filtered = tools.filter_cases(court_id=case.court_id)
         self.assertNotIn(MARKER, json.dumps(filtered, default=str))
+
+
+@override_settings(CACHES=NO_CACHE)
+class CaseSourceUrlPageTestCase(TestCase):
+    """The case page links to the source for staff only."""
+
+    fixtures = FIXTURES
+
+    def setUp(self):
+        self.case = _make_case()
+        self.url = self.case.get_absolute_url()
+
+    def test_anonymous_page_has_no_source_link(self):
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(MARKER, response.content.decode())
+
+    def test_logged_in_user_page_has_no_source_link(self):
+        self.client.force_login(User.objects.create_user("reader", password="x"))
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn(MARKER, response.content.decode())
+
+    def test_staff_page_keeps_source_link(self):
+        self.client.force_login(
+            User.objects.create_user("staff-page", password="x", is_staff=True)
+        )
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(f'href="{SOURCE_URL}"', response.content.decode())
+        self.assertIn("<label>Source: </label>", response.content.decode())
+
+    def test_staff_page_without_source_url_has_no_empty_link(self):
+        Case.objects.filter(pk=self.case.pk).update(source_url="")
+        self.client.force_login(
+            User.objects.create_user("staff-page2", password="x", is_staff=True)
+        )
+        response = self.client.get(self.url)
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn("<label>Source: </label>", response.content.decode())
 
 
 class CaseSourceUrlDumpTestCase(TestCase):

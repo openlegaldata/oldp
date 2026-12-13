@@ -40,12 +40,15 @@
                 <label>{% trans 'File number' %}: </label><div class="meta-value">{{ item.file_number }}</div>
             </div>
 
-            {% if user.is_staff or not item.source.private %}
+            {# source_url is internal (where the ingestor fetched the text): staff only. #}
+            {% if user.is_staff and item.source_url %}
                 <div class="meta-item-2c">
                     <label>{% trans 'Source' %}: </label>
                     <div class="meta-value"><a href="{{ item.source_url }}" target="_blank" class="">{% trans 'btn_go_to_source' %}</a></div>
                 </div>
+            {% endif %}
 
+            {% if user.is_staff or not item.source.private %}
                 <div class="meta-item-2c">
                     <label>{% trans 'Found at' %}: </label>
                     <div class="meta-value"><a href="{{ item.source.homepage }}" target="_blank">{{ item.source.name }}</a></div>
