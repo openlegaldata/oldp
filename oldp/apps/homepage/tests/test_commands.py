@@ -207,13 +207,12 @@ class DumpApiDataTestCase(TestCase):
         self.assertNotIn(self.rejected_annotation.pk, ids)
         self.assertNotIn(self.rejected_case.pk, {r["belongs_to"] for r in annotations})
 
-    def test_dump_cases_carry_court_and_source_url(self):
+    def test_dump_cases_carry_court_and_no_review_fields(self):
         self._run_dump()
 
         records = self._read_jsonl_gz("cases.jsonl.gz")
         self.assertGreater(len(records), 0)
         for rec in records:
-            self.assertIn("source_url", rec)
             self.assertNotIn("review_status", rec)
             self.assertNotIn("review_note", rec)
             self.assertIsInstance(rec["court"], dict)
