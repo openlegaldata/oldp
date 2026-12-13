@@ -49,8 +49,14 @@ The dump command guarantees the following properties:
 ### Always-accepted filter
 
 Records on `Case`, `Law`, `LawBook`, and `Court` always have
-`review_status == "accepted"`. Pending or declined records are never written
-to a dump and therefore never reach published artifacts.
+`review_status == "accepted"`. Pending or rejected records are never written
+to a dump and therefore never reach published artifacts. Records attached to
+a case (`case_annotations`, `case_markers`) are only written when their case
+is accepted.
+
+A dump is a point-in-time copy: a case that is rejected or redacted *after* a
+dump was taken stays in that dump and in everything published from it. Such
+artifacts have to be regenerated or cleaned separately.
 
 ### Stable ordering
 
@@ -71,6 +77,17 @@ For archival or law-revision-history use cases, pass
 `--include-lawbook-revisions` to export every historical revision and its
 laws. The active filter setting is recorded in `manifest.json`'s
 `filters.include_lawbook_revisions` field.
+
+### Bounded memory
+
+Rows are read in keyset batches (`WHERE pk > <last> ORDER BY pk LIMIT 1000`).
+Django has no server-side cursors on MySQL / MariaDB, so
+`QuerySet.iterator()` would buffer a whole table in the client.
+
+The row selection lives in three importable functions in
+`oldp/apps/homepage/management/commands/dump_api_data.py`
+(`iter_dump_resources`, `build_dump_queryset`, `iter_keyset`), so other
+export scripts can apply the same rules instead of copying them.
 
 ### Self-describing manifest
 

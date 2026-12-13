@@ -66,6 +66,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#always-accepted-filter">Always-accepted filter</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#stable-ordering">Stable ordering</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#latest-only-lawbooks">Latest-only LawBooks</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#bounded-memory">Bounded memory</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#self-describing-manifest">Self-describing manifest</a></li>
 </ul>
 </li>
@@ -183,8 +184,13 @@ serializer the public REST API uses, so the dump shape mirrors the API.</p>
 <section id="always-accepted-filter">
 <h3>Always-accepted filter<a class="headerlink" href="#always-accepted-filter" title="Link to this heading"></a></h3>
 <p>Records on <code class="docutils literal notranslate"><span class="pre">Case</span></code>, <code class="docutils literal notranslate"><span class="pre">Law</span></code>, <code class="docutils literal notranslate"><span class="pre">LawBook</span></code>, and <code class="docutils literal notranslate"><span class="pre">Court</span></code> always have
-<code class="docutils literal notranslate"><span class="pre">review_status</span> <span class="pre">==</span> <span class="pre">&quot;accepted&quot;</span></code>. Pending or declined records are never written
-to a dump and therefore never reach published artifacts.</p>
+<code class="docutils literal notranslate"><span class="pre">review_status</span> <span class="pre">==</span> <span class="pre">&quot;accepted&quot;</span></code>. Pending or rejected records are never written
+to a dump and therefore never reach published artifacts. Records attached to
+a case (<code class="docutils literal notranslate"><span class="pre">case_annotations</span></code>, <code class="docutils literal notranslate"><span class="pre">case_markers</span></code>) are only written when their case
+is accepted.</p>
+<p>A dump is a point-in-time copy: a case that is rejected or redacted <em>after</em> a
+dump was taken stays in that dump and in everything published from it. Such
+artifacts have to be regenerated or cleaned separately.</p>
 </section>
 <section id="stable-ordering">
 <h3>Stable ordering<a class="headerlink" href="#stable-ordering" title="Link to this heading"></a></h3>
@@ -204,6 +210,16 @@ dataset) actually want.</p>
 <code class="docutils literal notranslate"><span class="pre">--include-lawbook-revisions</span></code> to export every historical revision and its
 laws. The active filter setting is recorded in <code class="docutils literal notranslate"><span class="pre">manifest.json</span></code>’s
 <code class="docutils literal notranslate"><span class="pre">filters.include_lawbook_revisions</span></code> field.</p>
+</section>
+<section id="bounded-memory">
+<h3>Bounded memory<a class="headerlink" href="#bounded-memory" title="Link to this heading"></a></h3>
+<p>Rows are read in keyset batches (<code class="docutils literal notranslate"><span class="pre">WHERE</span> <span class="pre">pk</span> <span class="pre">&gt;</span> <span class="pre">&lt;last&gt;</span> <span class="pre">ORDER</span> <span class="pre">BY</span> <span class="pre">pk</span> <span class="pre">LIMIT</span> <span class="pre">1000</span></code>).
+Django has no server-side cursors on MySQL / MariaDB, so
+<code class="docutils literal notranslate"><span class="pre">QuerySet.iterator()</span></code> would buffer a whole table in the client.</p>
+<p>The row selection lives in three importable functions in
+<code class="docutils literal notranslate"><span class="pre">oldp/apps/homepage/management/commands/dump_api_data.py</span></code>
+(<code class="docutils literal notranslate"><span class="pre">iter_dump_resources</span></code>, <code class="docutils literal notranslate"><span class="pre">build_dump_queryset</span></code>, <code class="docutils literal notranslate"><span class="pre">iter_keyset</span></code>), so other
+export scripts can apply the same rules instead of copying them.</p>
 </section>
 <section id="self-describing-manifest">
 <h3>Self-describing manifest<a class="headerlink" href="#self-describing-manifest" title="Link to this heading"></a></h3>
