@@ -1046,10 +1046,14 @@ msgstr ""
 "Newsletter angefordert."
 
 #: oldp/apps/accounts/templates/accounts/email/newsletter_confirm_message.txt:5
+msgid "You agreed to:"
+msgstr "Du hast zugestimmt:"
+
+#: oldp/apps/accounts/templates/accounts/email/newsletter_confirm_message.txt:7
 msgid "Please confirm your subscription by opening the link below:"
 msgstr "Bitte bestätige dein Abonnement, indem du den folgenden Link öffnest:"
 
-#: oldp/apps/accounts/templates/accounts/email/newsletter_confirm_message.txt:9
+#: oldp/apps/accounts/templates/accounts/email/newsletter_confirm_message.txt:11
 msgid ""
 "If you did not request this, simply ignore this email — no newsletter will "
 "be sent without your confirmation."
@@ -1057,7 +1061,7 @@ msgstr ""
 "Falls du das nicht angefordert hast, ignoriere diese E-Mail einfach — ohne "
 "deine Bestätigung wird kein Newsletter versendet."
 
-#: oldp/apps/accounts/templates/accounts/email/newsletter_confirm_message.txt:11
+#: oldp/apps/accounts/templates/accounts/email/newsletter_confirm_message.txt:13
 msgid "Open Legal Data"
 msgstr "Open Legal Data"
 
