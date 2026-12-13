@@ -6,14 +6,14 @@ Provides review_status-based filtering and field visibility control.
 from django.db.models import Q
 
 
-def _own_token_ids(request, user) -> list[int]:
+def own_token_ids(request, user) -> list[int]:
     """Ids of ``user``'s API tokens, memoised on the request.
 
     ``filter_by_review_status`` runs several times per request (DRF calls
     ``get_queryset`` for the list, the filter backend and the paginator), so
     resolve this once and hang it off the request.
     """
-    cached = getattr(request, "_oldp_own_token_ids", None)
+    cached = getattr(request, "_oldpown_token_ids", None)
     if cached is not None:
         return cached
 
@@ -23,7 +23,7 @@ def _own_token_ids(request, user) -> list[int]:
 
     token_ids = list(APIToken.objects.filter(user=user).values_list("id", flat=True))
     try:
-        request._oldp_own_token_ids = token_ids
+        request._oldpown_token_ids = token_ids
     except AttributeError:  # pragma: no cover - exotic request objects
         pass
     return token_ids
@@ -62,7 +62,7 @@ def filter_by_review_status(qs, request):
         return qs
 
     if user.is_authenticated:
-        token_ids = _own_token_ids(request, user)
+        token_ids = own_token_ids(request, user)
         if not token_ids:
             # No tokens -> the OR branch can never match. Skip it rather than
             # emitting an empty IN ().
