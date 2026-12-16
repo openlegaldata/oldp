@@ -35,7 +35,7 @@ dependencies = [
 # HTML sanitizer for ingested case/law content (oldp.apps.lib.html_sanitizer).
 # Pinned to the 0.3.x line: nh3 is pre-1.0, so bound it to avoid breaking changes.
 "nh3>=0.3.0,<0.4",
-"msgpack>=0.3.0,<0.6",  # See spacy issue: https://github.com/explosion/spaCy/issues/2995
+"msgpack>=0.3.0,<1.3",  # See spacy issue: https://github.com/explosion/spaCy/issues/2995
 
 # Django
 "django==5.2.20",  # stable version as of Jan 2025 + security patch
