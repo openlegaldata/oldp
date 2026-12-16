@@ -413,7 +413,7 @@ CDN-cacheable.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_RATE</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">500/hour</span></code></p></td>
-<td><p>Anonymous MCP request rate limit of the one bucket that all requests from <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code> share. Same format and validation as <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANON_RATE</span></code>. Replaces <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANTHROPIC_ANON_RATE</span></code>, which is no longer read.</p></td>
+<td><p>Anonymous MCP request rate limit of the one bucket that all requests from <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code> share. Connection setup (<code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">tools/list</span></code> etc.) does not count, see <a class="reference internal" href="mcp.html#trusted-connector-ranges"><span class="std std-ref">MCP Server</span></a>. Same format and validation as <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANON_RATE</span></code>. Replaces <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANTHROPIC_ANON_RATE</span></code>, which is no longer read.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code></p></td>
 <td><p>(empty)</p></td>

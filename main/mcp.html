@@ -214,7 +214,7 @@
 <tbody>
 <tr class="row-even"><td><p><strong>Anonymous</strong></p></td>
 <td><p>No login required</p></td>
-<td><p>500 requests/hour per IP address (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANON_RATE</span></code>). Where the operator configured trusted connector ranges (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code>, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_RATE</span></code>)</p></td>
+<td><p>500 requests/hour per IP address (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANON_RATE</span></code>). Where the operator configured trusted connector ranges (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code>, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_RATE</span></code>), which connection setup does not count against</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Authenticated</strong></p></td>
 <td><p>OAuth 2.0 login with OLDP account (or API token)</p></td>
@@ -285,7 +285,11 @@ more than intended. List the outbound ranges of such services in
 <p>Anonymous requests from these ranges then:</p>
 <ul class="simple">
 <li><p>count into <strong>one shared bucket</strong> with the rate <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_RATE</span></code>
-(all ranges together; there is no separate budget per service), and</p></li>
+(all ranges together; there is no separate budget per service). Connection
+setup is exempt: <code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">server/discover</span></code>, <code class="docutils literal notranslate"><span class="pre">ping</span></code>, notifications and
+the <code class="docutils literal notranslate"><span class="pre">tools/list</span></code>, <code class="docutils literal notranslate"><span class="pre">resources/list</span></code>, <code class="docutils literal notranslate"><span class="pre">resources/templates/list</span></code> and
+<code class="docutils literal notranslate"><span class="pre">prompts/list</span></code> calls neither use the budget nor are rejected once it is used
+up, so new users can always connect, and</p></li>
 <li><p>stay allowed to use the search tools when <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SEARCH_REQUIRE_AUTH</span></code>
 is on.</p></li>
 </ul>
