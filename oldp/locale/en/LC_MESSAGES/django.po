@@ -2695,5 +2695,93 @@ msgstr ""
 msgid "German"
 msgstr ""
 
+msgid "Pending"
+msgstr ""
+
+msgid "Accepted"
+msgstr ""
+
+msgid "Rejected"
+msgstr ""
+
+msgid "Only in this document"
+msgstr ""
+
+msgid "In all documents"
+msgstr ""
+
+msgid "Which entry is meant?"
+msgstr ""
+
+msgid "Decision or provision"
+msgstr ""
+
+msgid "Other decision or provision"
+msgstr ""
+
+msgid "Link to a page on this website, file number, ECLI or provision, e.g. VI ZR 1244/20 or § 823 BGB"
+msgstr ""
+
+msgid "Comment (optional)"
+msgstr ""
+
+msgid "Please choose an entry or enter one."
+msgstr ""
+
+msgid "We found nothing for this. Please check your input."
+msgstr ""
+
+msgid "Several entries match. Please choose one."
+msgstr ""
+
+#, python-format
+msgid "Also cited in more than %(count)d other cases"
+msgstr ""
+
+msgid "Suggest a match"
+msgstr ""
+
+msgid "You already have many open suggestions. Please wait until we have reviewed them."
+msgstr ""
+
+msgid "Close"
+msgstr ""
+
+msgid "We could not match this provision to a law in our database."
+msgstr ""
+
+msgid "We could not match this decision to a case in our database."
+msgstr ""
+
+msgid "This citation refers to a journal or a law report. We cannot link these yet."
+msgstr ""
+
+msgid "Possible matches"
+msgstr ""
+
+msgid "Search here"
+msgstr ""
+
+msgid "Which decision or provision does this citation refer to?"
+msgstr ""
+
+msgid "Citation"
+msgstr ""
+
+msgid "Cited in"
+msgstr ""
+
+msgid "We check every suggestion before it appears on the website."
+msgstr ""
+
+msgid "Thank you for your suggestion"
+msgstr ""
+
+msgid "Suggested match"
+msgstr ""
+
+msgid "Back to the document"
+msgstr ""
+
 #~ msgid "empty_related_content"
 #~ msgstr "No related content found."

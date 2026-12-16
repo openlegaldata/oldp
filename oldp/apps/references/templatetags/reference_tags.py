@@ -2,6 +2,8 @@
 
 from django import template
 
+from oldp.apps.references.citation_text import citation_kind as _citation_kind
+
 register = template.Library()
 
 
@@ -33,3 +35,9 @@ def distinct_marker_pks(ref_group, content):
         if pk is not None:
             seen[pk] = None
     return list(seen)
+
+
+@register.filter
+def citation_kind(text):
+    """``"law"``, ``"case"`` or ``"reporter"``, see ``citation_text``."""
+    return _citation_kind(text or "")

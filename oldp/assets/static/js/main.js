@@ -38,8 +38,11 @@
         // redirect to marker location
         const parent = markers[0].parentElement;
         const refLink = parent.querySelector('.reference-link');
+        const unassigned = parent.querySelector('.reference-unassigned');
         if (refLink && refLink.href) {
           window.location.href = refLink.href;
+        } else if (unassigned) {
+          openCitationPopover(unassigned, link);
         }
       } else {
         // smooth-scroll to #references
@@ -62,6 +65,112 @@
         e.preventDefault();
         window.clickRefMarker(link);
       }
+    });
+
+    // Popover for citations without a target. They have no link on purpose:
+    // all URLs are built here, on click, so that crawlers do not follow them.
+    let citationPopover = null;
+
+    function closeCitationPopover(restoreFocus) {
+      if (!citationPopover) return;
+      citationPopover.element.remove();
+      citationPopover.button.setAttribute('aria-expanded', 'false');
+      if (restoreFocus) citationPopover.anchor.focus();
+      citationPopover = null;
+    }
+
+    // button: the entry in the references list, anchor: what was clicked
+    function openCitationPopover(button, anchor) {
+      const template = document.getElementById('citation-popover-template');
+      if (!template) return;
+      const wasOpenHere = citationPopover && citationPopover.anchor === anchor;
+      closeCitationPopover(false);
+      if (wasOpenHere) return;
+
+      const element = template.content.firstElementChild.cloneNode(true);
+      const citation = button.textContent.trim().replace(/\s+/g, ' ');
+      const kind = button.dataset.citationKind;
+      const baseUrl = '/references/' + button.dataset.referenceId + '/';
+      element.querySelector('.citation-popover-title').textContent = citation;
+      element.querySelectorAll('[data-kind]').forEach(function(el) {
+        el.hidden = el.dataset.kind !== kind;
+      });
+
+      element.addEventListener('click', function(e) {
+        const target = e.target.closest('[data-action]');
+        if (!target) return;
+        const query = encodeURIComponent(citation);
+        switch (target.dataset.action) {
+          case 'close': closeCitationPopover(true); break;
+          case 'search': window.location.href = target.dataset.url + '?q=' + query; break;
+          case 'suggest': window.location.href = baseUrl + 'suggest/'; break;
+        }
+      });
+
+      document.body.appendChild(element);
+      citationPopover = { element: element, button: button, anchor: anchor };
+      button.setAttribute('aria-expanded', 'true');
+      positionCitationPopover();
+      element.focus({ preventScroll: true });
+
+      fetch(baseUrl + 'info/')
+        .then(function(r) { return r.ok ? r.json() : Promise.reject(r.status); })
+        .then(function(info) {
+          const citing = element.querySelector('.citation-popover-citing');
+          citing.textContent = info.citing;
+          citing.hidden = !info.citing;
+          const list = element.querySelector('.citation-popover-matches ul');
+          info.matches.forEach(function(match) {
+            const link = document.createElement('a');
+            link.href = match.url;
+            link.textContent = match.title;
+            const li = document.createElement('li');
+            li.appendChild(link);
+            list.appendChild(li);
+          });
+          element.querySelector('.citation-popover-matches').hidden = !info.matches.length;
+          element.querySelector('[data-action="suggest"]').hidden = !info.can_suggest;
+          positionCitationPopover();
+        })
+        .catch(function() { /* the search works without the details */ });
+    }
+
+    function positionCitationPopover() {
+      if (!citationPopover) return;
+      const element = citationPopover.element;
+      const rect = citationPopover.anchor.getClientRects()[0];
+      if (!rect) return;
+      const margin = 8;
+      const maxLeft = document.documentElement.clientWidth - element.offsetWidth - margin;
+      const below = rect.bottom + element.offsetHeight + margin <= window.innerHeight;
+      const fitsAbove = rect.top - element.offsetHeight - margin >= 0;
+      const top = below || !fitsAbove ? rect.bottom + margin : rect.top - element.offsetHeight - margin;
+      element.style.left = window.scrollX + Math.max(margin, Math.min(rect.left, maxLeft)) + 'px';
+      element.style.top = window.scrollY + top + 'px';
+    }
+
+    document.addEventListener('click', function(e) {
+      const button = e.target.closest && e.target.closest('.reference-unassigned');
+      if (button) {
+        openCitationPopover(button, button);
+      } else if (citationPopover && !e.target.closest('.citation-popover, a.ref')) {
+        closeCitationPopover(false);
+      }
+    });
+    document.addEventListener('keydown', function(e) {
+      if (e.key === 'Escape') closeCitationPopover(true);
+    });
+    window.addEventListener('resize', positionCitationPopover);
+
+    // Show in the text which citations have no target
+    document.addEventListener('DOMContentLoaded', function() {
+      document.querySelectorAll('a.ref[data-marker-id]').forEach(function(link) {
+        const entries = document.querySelectorAll('.ref-marker-id-' + link.dataset.markerId);
+        if (entries.length === 1 && entries[0].parentElement.querySelector('.reference-unassigned')) {
+          link.classList.add('ref-unassigned');
+          link.setAttribute('role', 'button');
+        }
+      });
     });
 
     // Toggle entity markers on/off

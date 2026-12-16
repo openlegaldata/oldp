@@ -147,4 +147,5 @@ class CaseDetailCacheTestCase(TestCase):
                     self.assertIn("CITED 1/20", html)
                     self.assertIn("/law/b1/1", html)
                     # Unassigned: a search link built from the stored text.
-                    self.assertIn("/search/?q=unbekannt%201/99", html)
+                    self.assertIn(">unbekannt 1/99</button>", html)
+                    self.assertNotIn("/search/?q=unbekannt", html)

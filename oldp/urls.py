@@ -56,6 +56,7 @@ urlpatterns = [
     re_path(r"^accounts/", include("oldp.apps.accounts.urls")),
     re_path(r"^accounts/", include("allauth.urls")),
     re_path(r"^contact/", include("oldp.apps.contact.urls")),
+    re_path(r"^references/", include("oldp.apps.references.urls")),
     re_path(r"^search/autocomplete", autocomplete_view),
     re_path(
         r"^search/",

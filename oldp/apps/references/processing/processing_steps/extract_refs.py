@@ -672,6 +672,15 @@ class BaseExtractRefs(object):
                     pending_refs.append(ref)
                     ref_to_marker.append(marker)
 
+        # Citations the rules cannot resolve may have an accepted suggestion.
+        # Imported here: the service depends on modules that import this one.
+        if assign_references:
+            from oldp.apps.references.services.suggestions import (
+                apply_to_new_references,
+            )
+
+            apply_to_new_references(pending_refs, referenced_by)
+
         # Phase 4 — bulk_create Reference rows.
         saved_refs = Reference.objects.bulk_create(pending_refs) if pending_refs else []
 

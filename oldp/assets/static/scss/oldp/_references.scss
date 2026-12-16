@@ -1,0 +1,73 @@
+// Citations without a target: buttons that look like text, not like links
+
+.reference-unassigned {
+  display: inline;
+  padding: 0;
+  border: 0;
+  border-bottom: 1px dotted $gray-600;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+
+  &:hover, &[aria-expanded="true"] {
+    border-bottom-style: solid;
+  }
+}
+
+a.ref.ref-unassigned {
+  color: inherit;
+  border-bottom: 1px dotted $gray-600;
+
+  &:hover {
+    text-decoration: none;
+    border-bottom-style: solid;
+  }
+}
+
+.citation-popover {
+  position: absolute;
+  z-index: $zindex-popover;
+  width: 24rem;
+  max-width: calc(100vw - 1rem);
+  padding: 1rem;
+  border: 1px solid $gray-400;
+  border-radius: $border-radius;
+  background: $white;
+  box-shadow: 0 0.25rem 0.75rem rgba($black, 0.2);
+  font-size: 0.9rem;
+
+  &:focus {
+    outline: none;
+  }
+
+  p {
+    margin-bottom: 0.5rem;
+  }
+
+  ul {
+    padding-left: 1.2rem;
+    margin-bottom: 0.5rem;
+  }
+}
+
+.citation-popover-title {
+  font-weight: bold;
+  overflow-wrap: anywhere;
+}
+
+.citation-popover-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-top: 0.75rem;
+}
+
+.citation-suggestion {
+  max-width: 45rem;
+
+  legend {
+    font-size: 1rem;
+  }
+}

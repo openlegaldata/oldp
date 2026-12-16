@@ -2936,8 +2936,99 @@ msgstr "Englisch"
 msgid "German"
 msgstr "Deutsch"
 
-#~ msgid "Close"
-#~ msgstr "Schließen"
+msgid "Pending"
+msgstr "Offen"
+
+msgid "Accepted"
+msgstr "Angenommen"
+
+msgid "Rejected"
+msgstr "Abgelehnt"
+
+msgid "Only in this document"
+msgstr "Nur in diesem Dokument"
+
+msgid "In all documents"
+msgstr "In allen Dokumenten"
+
+msgid "Which entry is meant?"
+msgstr "Welcher Eintrag ist gemeint?"
+
+msgid "Decision or provision"
+msgstr "Entscheidung oder Vorschrift"
+
+msgid "Other decision or provision"
+msgstr "Andere Entscheidung oder Vorschrift"
+
+msgid "Link to a page on this website, file number, ECLI or provision, e.g. VI ZR 1244/20 or § 823 BGB"
+msgstr "Link zu einer Seite dieser Website, Aktenzeichen, ECLI oder Vorschrift, z. B. VI ZR 1244/20 oder § 823 BGB"
+
+msgid "Comment (optional)"
+msgstr "Anmerkung (optional)"
+
+msgid "Please choose an entry or enter one."
+msgstr "Bitte wählen Sie einen Eintrag aus oder geben Sie einen ein."
+
+msgid "We found nothing for this. Please check your input."
+msgstr "Dazu haben wir nichts gefunden. Bitte prüfen Sie Ihre Eingabe."
+
+msgid "Several entries match. Please choose one."
+msgstr "Mehrere Einträge passen. Bitte wählen Sie einen aus."
+
+#, python-format
+msgid "Also cited in more than %(count)d other cases"
+msgstr "Wird auch in mehr als %(count)d weiteren Entscheidungen zitiert"
+
+#, python-format
+msgid "Also cited in %(count)d other case"
+msgid_plural "Also cited in %(count)d other cases"
+msgstr[0] "Wird auch in einer weiteren Entscheidung zitiert"
+msgstr[1] "Wird auch in %(count)d weiteren Entscheidungen zitiert"
+
+msgid "Suggest a match"
+msgstr "Zuordnung vorschlagen"
+
+msgid "You already have many open suggestions. Please wait until we have reviewed them."
+msgstr "Sie haben bereits viele offene Vorschläge. Bitte warten Sie, bis wir diese geprüft haben."
+
+msgid "Close"
+msgstr "Schließen"
+
+msgid "We could not match this provision to a law in our database."
+msgstr "Diese Vorschrift konnten wir keinem Gesetz in unserer Datenbank zuordnen."
+
+msgid "We could not match this decision to a case in our database."
+msgstr "Diese Entscheidung konnten wir keinem Eintrag in unserer Datenbank zuordnen."
+
+msgid "This citation refers to a journal or a law report. We cannot link these yet."
+msgstr "Das ist eine Fundstelle in einer Zeitschrift oder Entscheidungssammlung. Solche Fundstellen können wir noch nicht verlinken."
+
+msgid "Possible matches"
+msgstr "Mögliche Treffer"
+
+msgid "Search here"
+msgstr "Hier suchen"
+
+msgid "Which decision or provision does this citation refer to?"
+msgstr "Auf welche Entscheidung oder Vorschrift bezieht sich dieses Zitat?"
+
+msgid "Citation"
+msgstr "Zitat"
+
+msgid "Cited in"
+msgstr "Zitiert in"
+
+msgid "We check every suggestion before it appears on the website."
+msgstr "Wir prüfen jeden Vorschlag, bevor er auf der Website erscheint."
+
+msgid "Thank you for your suggestion"
+msgstr "Vielen Dank für Ihren Vorschlag"
+
+msgid "Suggested match"
+msgstr "Vorgeschlagene Zuordnung"
+
+msgid "Back to the document"
+msgstr "Zurück zum Dokument"
 
 #~ msgid "about a Business plan."
 #~ msgstr "zu einem Business-Tarif."

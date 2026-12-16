@@ -51,6 +51,7 @@ def build_export_payload(user):
     from rest_framework.authtoken.models import Token
 
     from oldp.apps.accounts.models import APIToken
+    from oldp.apps.references.models import CitationSuggestion
 
     profile = getattr(user, "profile", None)
 
@@ -131,6 +132,23 @@ def build_export_payload(user):
             "created": legacy.created,
         }
 
+    citation_suggestions = [
+        {
+            "citation": s.citation,
+            "source": str(s.source),
+            "target": str(s.target),
+            "comment": s.comment,
+            "status": s.status,
+            "created": s.created_date,
+        }
+        for s in CitationSuggestion.objects.filter(created_by=user).select_related(
+            "source_case__court",
+            "source_law__book",
+            "target_case__court",
+            "target_law__book",
+        )
+    ]
+
     return {
         "export_generated_at": timezone.now(),
         "account": account,
@@ -139,6 +157,7 @@ def build_export_payload(user):
         "social_accounts": social_accounts,
         "api_tokens": api_tokens,
         "personal_token": personal_token,
+        "citation_suggestions": citation_suggestions,
         "content_submitted_via_api": _content_summary(user),
     }
 
@@ -156,6 +175,9 @@ gespeichert haben (DSGVO Art. 15/20).
 - content_submitted_via_api: Anzahl der von dir über die API eingereichten
   Inhalte (Urteile, Gesetze, Gerichte). Diese Inhalte sind öffentliche
   Rechtsdaten und bleiben auch nach einer Kontolöschung erhalten.
+- citation_suggestions: deine Vorschläge, welche Entscheidung oder Vorschrift
+  mit einem Zitat gemeint ist. Nach einer Kontolöschung bleiben sie ohne Bezug
+  zu deinem Konto erhalten.
 
 Fragen? Kontaktiere uns über das Kontaktformular auf der Website.
 
@@ -171,6 +193,9 @@ This ZIP contains the personal data we hold about your account (GDPR Art. 15/20)
 - content_submitted_via_api: counts of content you submitted via the API
   (cases, laws, courts). This content is public legal data and is retained even
   after account deletion.
+- citation_suggestions: your suggestions for which case or provision a citation
+  refers to. After account deletion they are kept without any link to your
+  account.
 
 Questions? Reach us via the contact form on the website.
 """

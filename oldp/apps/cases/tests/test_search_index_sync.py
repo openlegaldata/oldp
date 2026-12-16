@@ -23,7 +23,7 @@ from oldp.apps.courts.models import Court
 class CaseExactMatchesTestCase(SimpleTestCase):
     """``CaseIndex.exact_matches`` must carry the case's navigational
     handles (file number + ECLI) so a file-number lookup — including the
-    ``/search/?q=<file_number>&from=ref`` link rendered for an unresolved
+    ``/search/?q=<file_number>`` search offered for an unresolved
     case citation — ranks the cited case first. The body text does not
     reliably contain the case's own file number, so this is the only
     field that makes the lookup resolve.

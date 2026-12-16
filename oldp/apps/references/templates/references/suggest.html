@@ -1,0 +1,61 @@
+{% extends "layout.html" %}
+
+{% load i18n %}
+{% load widget_tweaks %}
+
+{% block content %}
+
+<section class="citation-suggestion">
+    <h2>{% trans 'Suggest a match' %}</h2>
+
+    <p>{% trans 'Which decision or provision does this citation refer to?' %}</p>
+
+    <dl>
+        <dt>{% trans 'Citation' %}</dt>
+        <dd>{{ citation }}</dd>
+        <dt>{% trans 'Cited in' %}</dt>
+        <dd><a href="{{ source.get_absolute_url }}">{{ source.get_title }}</a></dd>
+    </dl>
+
+    <form method="post" novalidate>
+        {% csrf_token %}
+
+        {% for error in form.non_field_errors %}
+        <div class="alert alert-danger" role="alert">{{ error }}</div>
+        {% endfor %}
+
+        {% if form.matches %}
+        <fieldset class="form-group">
+            <legend>{{ form.choice.label }}</legend>
+            {% for radio in form.choice %}
+            <div class="form-check">
+                {{ radio.tag }}
+                <label class="form-check-label" for="{{ radio.id_for_label }}">{{ radio.choice_label }}</label>
+            </div>
+            {% endfor %}
+        </fieldset>
+        {% endif %}
+
+        {% for field in form.visible_fields %}
+        {% if field.name != 'choice' %}
+        <div class="form-group">
+            <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+            {% if field.errors %}
+                {% render_field field class="form-control is-invalid" %}
+                {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+            {% else %}
+                {% render_field field class="form-control" %}
+            {% endif %}
+            {% if field.help_text %}<small class="form-text text-muted">{{ field.help_text }}</small>{% endif %}
+        </div>
+        {% endif %}
+        {% endfor %}
+
+        <p class="text-muted">{% trans 'We check every suggestion before it appears on the website.' %}</p>
+
+        <button type="submit" class="btn btn-primary">{% trans 'Submit' %}</button>
+        <a href="{{ source.get_absolute_url }}" class="btn btn-link">{% trans 'Cancel' %}</a>
+    </form>
+</section>
+
+{% endblock %}
