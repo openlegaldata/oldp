@@ -23,7 +23,7 @@ VENV_BIN=$(VENV_DIR)/bin
 VENV_PYTHON=$(VENV_BIN)/python
 VENV_PKG_MANAGER=$(VENV_BIN)/$(PYTHON_PKG_MANAGER)
 
-.PHONY: help venv clean-venv install lint lint-check test test-coverage docs build-image test-image up up-services restart logs migrate load-dummy-data load-dummy-users rebuild-index compile-locale
+.PHONY: help venv clean-venv install lock lint lint-check test test-coverage docs build-image test-image up up-services restart logs migrate load-dummy-data load-dummy-users rebuild-index compile-locale
 
 help:
 	@echo "Available commands:"
@@ -31,6 +31,7 @@ help:
 	@echo "  make venv              - Create virtual environment ($(VENV_DIR))"
 	@echo "  make clean-venv        - Remove virtual environment"
 	@echo "  make install           - Install project dependencies in venv"
+	@echo "  make lock              - Update uv.lock after changing dependencies in pyproject.toml"
 	@echo "  make lint              - Run linters (format + fix)"
 	@echo "  make lint-check        - Check linting without fixing"
 	@echo "  make test              - Run test suite"
@@ -78,11 +79,16 @@ install:
 	fi
 	@echo "Using package manager: $(PYTHON_PKG_MANAGER)"
 	@if [ "$(PYTHON_PKG_MANAGER)" = "uv" ]; then \
-		uv pip install --python $(VENV_PYTHON) -e ".[dev,search,processing,docs]"; \
+		UV_PROJECT_ENVIRONMENT=$(VENV_DIR) uv sync --locked --inexact --python $(VENV_PYTHON) \
+			--extra dev --extra search --extra processing --extra docs; \
 	else \
 		$(VENV_PKG_MANAGER) install -e ".[dev,search,processing,docs]"; \
 	fi
 	@echo "✅ Dependencies installed in virtual environment"
+
+lock:
+	@echo "--- 🔒 Updating uv.lock ---"
+	uv lock
 
 lint:
 	@echo "--- 🧹 Running linters ---"
