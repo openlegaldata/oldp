@@ -7,7 +7,7 @@ from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.db import DataError
 from django.test import TestCase, tag
-from django.utils import timezone
+from django.utils import timezone, translation
 
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.models import Court
@@ -145,6 +145,20 @@ class CasesModelsTestCase(TestCase):
         case = Case(title=title, file_number="ABC/123")
 
         self.assertEqual(13, len(case.get_short_title(10)), "Invalid title")
+
+    def test_get_case_type_falls_back_when_type_missing(self):
+        """A case without a decision type must not be titled "None"."""
+        # The German wording ("Entscheidung") lives in the locale files, which
+        # are not compiled in every test environment, so only "en" is checked.
+        with translation.override("en"):
+            for missing in (None, ""):
+                case = Case(file_number="ABC/123", type=missing)
+                self.assertEqual(case.get_case_type(), "Decision")
+                self.assertTrue(case.get_title().startswith("Decision vom "))
+
+            case = Case(file_number="ABC/123", type="Urteil")
+            self.assertEqual(case.get_case_type(), "Urteil")
+            self.assertTrue(case.get_title().startswith("Urteil vom "))
 
     def test_get_absolute_url(self):
         case = Case(title="Some titlr", file_number="ABC/123")

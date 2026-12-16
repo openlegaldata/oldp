@@ -52,7 +52,7 @@ Authorization: Token YOUR_API_TOKEN
 | `ecli` | string | No | European Case Law Identifier (normalised and checked, see [ECLI checks](#ecli-checks)) |
 | `abstract` | string | No | Case summary/abstract in HTML format |
 | `title` | string | No | Case title |
-| `source_url` | string | No | URL the case content was extracted from (PDF, HTML detail page, API endpoint, ZIP, etc.). Defaults to empty string if omitted. |
+| `source_url` | string | No | URL the case content was extracted from (PDF, HTML detail page, API endpoint, ZIP, etc.). Defaults to empty string if omitted. Write-only: it is stored for provenance and never returned by the API, the MCP server or the data dumps. |
 | `source` | object | No | Source information. If omitted, the default source is assigned. |
 | `source.name` | string | Yes (if `source` given) | Source name used for lookup. If no source with this name exists, a new one is created. |
 | `source.homepage` | string | No | Source homepage URL. Used only when creating a new source; ignored if the source already exists. |

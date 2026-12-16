@@ -414,8 +414,13 @@ class Case(
         else:
             return title
 
-    def get_case_type(self):
-        return self.type
+    def get_case_type(self) -> str:
+        """Decision type for display, with a generic fallback.
+
+        Some sources do not report a decision type, so ``type`` can be
+        ``None`` or empty. Use the ``type`` field for the raw value.
+        """
+        return self.type or str(_("Decision"))
 
     def get_date(self, date_format="%Y-%m-%d"):
         return self.date.strftime(date_format)

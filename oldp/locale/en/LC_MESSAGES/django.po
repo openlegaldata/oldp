@@ -1432,6 +1432,10 @@ msgstr ""
 msgid "Court chamber"
 msgstr ""
 
+#: oldp/apps/cases/models.py:423
+msgid "Decision"
+msgstr ""
+
 #: oldp/apps/cases/templates/cases/case.html:30
 #: oldp/apps/search/templates/search/facets.html:91
 msgid "Decision type"

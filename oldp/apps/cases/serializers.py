@@ -8,6 +8,14 @@ from oldp.apps.cases.search_indexes import CaseIndex
 from oldp.apps.courts.serializers import CourtMinimalSerializer
 from oldp.apps.search.api import SearchResultSerializer
 
+# Fields the API returns for a case. This tuple also defines what the data
+# dumps contain (``dump_api_data`` serializes with ``CaseSerializer``).
+#
+# ``source_url`` is deliberately absent: it is the address the ingestor
+# fetched the text from (a PDF, a ZIP, a portal's detail page). It is
+# accepted on ``POST /api/cases/`` and stored for provenance and debugging,
+# but it is internal and must not be returned by the API, the MCP server or
+# the dumps. ``test_source_url_not_public.py`` guards this.
 CASE_API_FIELDS = (
     "id",
     "slug",
@@ -19,7 +27,6 @@ CASE_API_FIELDS = (
     "type",
     "ecli",
     "content",
-    "source_url",
     "review_status",
 )
 
