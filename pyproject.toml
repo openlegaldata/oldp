@@ -159,6 +159,11 @@ all = [
 homepage = "https://openlegaldata.io"
 "Source Code" = "https://github.com/openlegaldata/oldp"
 
+[tool.uv]
+# There is no [build-system] table, so without this uv would treat oldp as a
+# virtual project and `uv sync` would install only its dependencies.
+package = true
+
 [tool.setuptools.packages.find]
 where = ["."]  # list of folders that contain the packages (["."] by default)
 include = ["oldp*"]  # package names should match these glob patterns (["*"] by default)
