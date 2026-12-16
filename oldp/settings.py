@@ -823,7 +823,8 @@ class BaseConfiguration(Configuration):
     # MCP rate limiting (env-configurable). Two anonymous rates:
     # - MCP_ANON_RATE: every anonymous client gets this budget per IP address.
     # - MCP_TRUSTED_ANON_RATE: one budget shared by all anonymous requests
-    #   from MCP_TRUSTED_ANON_CIDRS.
+    #   from MCP_TRUSTED_ANON_CIDRS. Connection setup (initialize, tools/list,
+    #   ...) does not count, see oldp.apps.mcp.throttles.
     MCP_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
     MCP_TRUSTED_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
     # IP ranges (CIDR) of trusted MCP connector services, i.e. services that
