@@ -36,7 +36,7 @@ The MCP server supports two modes:
 
 | Mode | How it works | Rate limit |
 |------|-------------|------------|
-| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). Where the operator configured trusted connector ranges (`DJANGO_MCP_TRUSTED_ANON_CIDRS`, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (`DJANGO_MCP_TRUSTED_ANON_RATE`) |
+| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). Where the operator configured trusted connector ranges (`DJANGO_MCP_TRUSTED_ANON_CIDRS`, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (`DJANGO_MCP_TRUSTED_ANON_RATE`), which connection setup does not count against |
 | **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (500 requests/hour by default, 1,000 after completing the profile), shared across REST API and MCP |
 
 These are the defaults; both rates are set per deployment with environment variables (see [Configuration](configuration.md#rest-api-rate-limits)).
@@ -112,7 +112,11 @@ DJANGO_MCP_TRUSTED_ANON_CIDRS=160.79.104.0/21,153.61.208.0/20,203.0.113.0/24
 Anonymous requests from these ranges then:
 
 - count into **one shared bucket** with the rate `DJANGO_MCP_TRUSTED_ANON_RATE`
-  (all ranges together; there is no separate budget per service), and
+  (all ranges together; there is no separate budget per service). Connection
+  setup is exempt: `initialize`, `server/discover`, `ping`, notifications and
+  the `tools/list`, `resources/list`, `resources/templates/list` and
+  `prompts/list` calls neither use the budget nor are rejected once it is used
+  up, so new users can always connect, and
 - stay allowed to use the search tools when `DJANGO_MCP_SEARCH_REQUIRE_AUTH`
   is on.
 

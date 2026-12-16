@@ -4,6 +4,8 @@ Provides throttling for anonymous and authenticated MCP requests. Anonymous
 requests from trusted connector services (``MCP_TRUSTED_ANON_CIDRS``, e.g.
 the outbound ranges of Claude or ChatGPT) share a single bucket, because all
 anonymous users of such a connector arrive from the same few addresses.
+Connection setup (``CONNECTION_SETUP_METHODS``) does not count against that
+shared bucket, so new users can always connect.
 Authenticated requests share the per-user REST API budget (see
 ``MCPUserThrottle``).
 
@@ -13,6 +15,7 @@ so operators can alert on abuse.
 
 import functools
 import ipaddress
+import json
 import logging
 
 from django.conf import settings
@@ -21,6 +24,46 @@ from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 from oldp.api.throttling import TokenUserRateThrottle
 
 logger = logging.getLogger("oldp.mcp.throttle")
+
+# JSON-RPC methods that clients send to connect and to list what the server
+# offers. They run no tool and read no legal data. Every notification
+# (``notifications/...``) belongs to this group as well.
+CONNECTION_SETUP_METHODS = frozenset(
+    {
+        "initialize",
+        "server/discover",
+        "ping",
+        "tools/list",
+        "resources/list",
+        "resources/templates/list",
+        "prompts/list",
+    }
+)
+
+
+def is_connection_setup_request(request) -> bool:
+    """Return True if ``request`` carries only MCP connection setup messages.
+
+    A batch qualifies only if all its messages do, so that a tool call cannot
+    be hidden behind an ``initialize``. Everything that is not recognised (a
+    body that is not JSON, an unknown method, an empty batch) returns False.
+    """
+    if request.method != "POST":
+        return False
+    try:
+        message = json.loads(request.body)
+    except Exception:  # not JSON, or the body stream is already consumed
+        return False
+    messages = message if isinstance(message, list) else [message]
+    return bool(messages) and all(_is_setup_message(item) for item in messages)
+
+
+def _is_setup_message(message) -> bool:
+    """Return True if a single JSON-RPC message belongs to connection setup."""
+    method = message.get("method") if isinstance(message, dict) else None
+    return isinstance(method, str) and (
+        method in CONNECTION_SETUP_METHODS or method.startswith("notifications/")
+    )
 
 
 def trusted_anon_cidrs() -> tuple[str, ...]:
@@ -94,6 +137,11 @@ class MCPAnonThrottle(SimpleRateThrottle):
 
     The two kinds of bucket have their own rate: ``MCP_TRUSTED_ANON_RATE``
     for the shared bucket and ``MCP_ANON_RATE`` for each per-IP bucket.
+
+    Connection setup (:func:`is_connection_setup_request`) neither counts
+    against the shared bucket nor is rejected when it is used up. Otherwise
+    the traffic of all other users decides whether someone can connect at
+    all. Per-IP buckets count every request.
     """
 
     scope = "mcp_anon"
@@ -133,6 +181,8 @@ class MCPAnonThrottle(SimpleRateThrottle):
         """
         key = self.get_cache_key(request, view)
         if key is None:
+            return True
+        if key == self.shared_cache_key and is_connection_setup_request(request):
             return True
         self.rate = self.rate_for_key(key)
         self.num_requests, self.duration = self.parse_rate(self.rate)
