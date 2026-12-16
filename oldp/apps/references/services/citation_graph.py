@@ -20,6 +20,7 @@ from django.db.models import Prefetch, QuerySet
 
 from oldp.apps.cases.mcp import exclude_future_dated_cases
 from oldp.apps.cases.models import Case
+from oldp.apps.laws.book_codes import find_book
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.references.models import (
     CaseReferenceMarker,
@@ -539,7 +540,10 @@ def resolve_law_section(book_code: str, section: str) -> tuple[Law | None, list[
     if not LawBook.objects.filter(
         code__iexact=book_code, review_status="accepted"
     ).exists():
-        return None, []
+        book = find_book(book_code)
+        if book is None:
+            return None, []
+        book_code = book.code
 
     laws_qs = Law.objects.filter(
         book__code__iexact=book_code, review_status="accepted"

@@ -214,11 +214,15 @@ class ReferenceTools(MCPToolset):
             if primary is None and not law_ids:
                 # Distinguish "book unknown" from "book exists but section
                 # missing" so callers get a precise hint.
+                from oldp.apps.laws.book_codes import find_book
                 from oldp.apps.laws.models import LawBook
 
-                if not LawBook.objects.filter(
-                    code__iexact=book_code, review_status="accepted"
-                ).exists():
+                if (
+                    not LawBook.objects.filter(
+                        code__iexact=book_code, review_status="accepted"
+                    ).exists()
+                    and find_book(book_code) is None
+                ):
                     from oldp.apps.laws.suggestions import suggest_book_codes
 
                     error = {"error": f"Law book '{book_code}' not found."}
