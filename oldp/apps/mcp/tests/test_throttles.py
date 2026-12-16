@@ -1,13 +1,17 @@
 """Unit tests for MCP throttle classes."""
 
+import json
+
 from django.contrib.auth import get_user_model
 from django.test import RequestFactory, TestCase, override_settings
+from rest_framework.test import APIClient
 
 from oldp.api.throttling import TokenUserRateThrottle
 from oldp.apps.accounts.models import APIToken
 from oldp.apps.mcp.throttles import (
     MCPAnonThrottle,
     MCPUserThrottle,
+    is_connection_setup_request,
     is_trusted_anon_ip,
 )
 
@@ -115,6 +119,131 @@ class MCPAnonThrottleTests(TestCase):
     def test_shared_rate_can_be_lower_than_per_ip_rate(self):
         self.assertEqual(self._allowed("160.79.104.10", 3), [True, True, False])
         self.assertEqual(self._allowed("8.8.8.8", 4), [True] * 4)
+
+    def _post(self, ip, message):
+        """Return whether an anonymous POST of ``message`` from ``ip`` passes."""
+        request = self.factory.post(
+            "/mcp",
+            data=json.dumps(message),
+            content_type="application/json",
+            REMOTE_ADDR=ip,
+        )
+        request.user = None
+        return MCPAnonThrottle().allow_request(request, None)
+
+    @override_settings(MCP_TRUSTED_ANON_RATE="2/hour")
+    def test_setup_does_not_count_against_shared_bucket(self):
+        for _ in range(5):
+            self.assertTrue(self._post("160.79.104.10", {"method": "initialize"}))
+        results = [
+            self._post("160.79.104.10", {"method": "tools/call"}) for _ in range(3)
+        ]
+        self.assertEqual(results, [True, True, False])
+
+    @override_settings(MCP_TRUSTED_ANON_RATE="1/hour")
+    def test_setup_passes_when_shared_bucket_is_used_up(self):
+        call = {"method": "tools/call"}
+        self.assertTrue(self._post("160.79.104.10", call))
+        self.assertFalse(self._post("160.79.104.10", call))
+        self.assertTrue(self._post("160.79.104.11", {"method": "initialize"}))
+        # A tool call in a batch with setup messages is still limited.
+        self.assertFalse(self._post("160.79.104.11", [{"method": "initialize"}, call]))
+
+    @override_settings(MCP_ANON_RATE="2/hour")
+    def test_setup_counts_against_per_ip_bucket(self):
+        results = [self._post("8.8.8.8", {"method": "initialize"}) for _ in range(3)]
+        self.assertEqual(results, [True, True, False])
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "throttle-tests-endpoint",
+        }
+    },
+    MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"],
+    MCP_TRUSTED_ANON_RATE="1/hour",
+)
+class ConnectionSetupEndpointTests(TestCase):
+    """The exemption of connection setup, end-to-end through /mcp."""
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.client = APIClient()
+
+    def _post(self, method, params):
+        return self.client.post(
+            "/mcp",
+            data={"jsonrpc": "2.0", "id": 1, "method": method, "params": params},
+            format="json",
+            HTTP_ACCEPT="application/json, text/event-stream",
+            REMOTE_ADDR="160.79.104.10",
+        )
+
+    def test_connect_while_shared_bucket_is_used_up(self):
+        call = ("tools/call", {"name": "whoami", "arguments": {}})
+        self.assertEqual(self._post(*call).status_code, 200)
+        self.assertEqual(self._post(*call).status_code, 429)
+
+        response = self._post(
+            "initialize",
+            {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "clientInfo": {"name": "test", "version": "1"},
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("serverInfo", json.loads(response.content)["result"])
+        self.assertEqual(self._post("tools/list", {}).status_code, 200)
+        self.assertEqual(self._post(*call).status_code, 429)
+
+
+class ConnectionSetupRequestTests(TestCase):
+    """Tests for recognising connection setup messages."""
+
+    def _is_setup(self, body, method="post"):
+        request = getattr(RequestFactory(), method)(
+            "/mcp", data=body, content_type="application/json"
+        )
+        return is_connection_setup_request(request)
+
+    def test_setup_methods(self):
+        for method in (
+            "initialize",
+            "server/discover",
+            "ping",
+            "tools/list",
+            "resources/list",
+            "resources/templates/list",
+            "prompts/list",
+            "notifications/initialized",
+        ):
+            with self.subTest(method=method):
+                self.assertTrue(self._is_setup(json.dumps({"method": method})))
+
+    def test_other_methods(self):
+        for method in ("tools/call", "resources/read", "prompts/get", "x", None, 1, []):
+            with self.subTest(method=method):
+                self.assertFalse(self._is_setup(json.dumps({"method": method})))
+
+    def test_batches(self):
+        setup = {"method": "initialize"}
+        self.assertTrue(self._is_setup(json.dumps([setup, {"method": "ping"}])))
+        self.assertFalse(self._is_setup(json.dumps([setup, {"method": "tools/call"}])))
+        self.assertFalse(self._is_setup("[]"))
+
+    def test_unrecognised_bodies(self):
+        for body in ("", "not json", "null", "1", '"initialize"', "[null]", "{}"):
+            with self.subTest(body=body):
+                self.assertFalse(self._is_setup(body))
+
+    def test_only_post(self):
+        body = json.dumps({"method": "initialize"})
+        self.assertFalse(self._is_setup(body, method="delete"))
 
 
 @override_settings(
