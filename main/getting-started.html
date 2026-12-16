@@ -145,6 +145,10 @@ For an overview of how the components fit together, see the
 <span class="n">make</span> <span class="n">install</span>
 </pre></div>
 </div>
+<p>With <a class="reference external" href="https://docs.astral.sh/uv/">uv</a> available, <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">install</span></code> installs the exact
+versions pinned in <code class="docutils literal notranslate"><span class="pre">uv.lock</span></code>. After changing dependencies in <code class="docutils literal notranslate"><span class="pre">pyproject.toml</span></code>, run
+<code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">lock</span></code> and commit the updated <code class="docutils literal notranslate"><span class="pre">uv.lock</span></code>, otherwise <code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">install</span></code> (and CI) fails.
+Without uv, pip is used and the lockfile is ignored.</p>
 <p>System packages (compiler, MySQL client, GDAL, pandoc, gettext) are listed in
 <code class="docutils literal notranslate"><span class="pre">apt_requirements.txt</span></code>:</p>
 <div class="highlight-default notranslate"><div class="highlight"><pre><span></span>apt-get install -y $(cat apt_requirements.txt)

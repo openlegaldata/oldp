@@ -18,6 +18,11 @@ make venv
 make install
 ```
 
+With [uv](https://docs.astral.sh/uv/) available, `make install` installs the exact
+versions pinned in `uv.lock`. After changing dependencies in `pyproject.toml`, run
+`make lock` and commit the updated `uv.lock`, otherwise `make install` (and CI) fails.
+Without uv, pip is used and the lockfile is ignored.
+
 System packages (compiler, MySQL client, GDAL, pandoc, gettext) are listed in
 `apt_requirements.txt`:
 
