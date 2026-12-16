@@ -35,7 +35,7 @@ dependencies = [
 # HTML sanitizer for ingested case/law content (oldp.apps.lib.html_sanitizer).
 # Pinned to the 0.3.x line: nh3 is pre-1.0, so bound it to avoid breaking changes.
 "nh3>=0.3.0,<0.4",
-"msgpack>=0.3.0,<0.6",  # See spacy issue: https://github.com/explosion/spaCy/issues/2995
+"msgpack>=1.2.3,<2",
 
 # Django
 "django==5.2.20",  # stable version as of Jan 2025 + security patch
@@ -86,13 +86,9 @@ dependencies = [
 # MCP (Model Context Protocol) server
 # https://github.com/gts360/django-mcp-server
 "django-mcp-server>=0.5.7",
-# Cap the MCP SDK to the 1.27.x line. Two independent breakages otherwise:
-# mcp 2.0 moved ``FastMCP`` out of ``mcp.server`` (django-mcp-server does
-# ``from mcp.server import FastMCP``) -> import error; and mcp 1.28+ changed the
-# OAuth Dynamic Client Registration surface so the DCR endpoint 404s (see
-# oldp.apps.mcp.tests.test_oauth_views). 1.27.x is the version dev runs and
-# tests pass on; revisit when adopting a newer MCP SDK.
-"mcp>=1.8.0,<1.28",
+# Stay on the MCP SDK 1.x line: mcp 2.0 moved ``FastMCP`` out of ``mcp.server``
+# and django-mcp-server does ``from mcp.server import FastMCP``.
+"mcp>=1.30.0,<2",
 
 # OAuth2 for MCP connector authentication
 # https://django-oauth-toolkit.readthedocs.io/
