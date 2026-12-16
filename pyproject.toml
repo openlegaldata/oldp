@@ -92,7 +92,7 @@ dependencies = [
 # OAuth Dynamic Client Registration surface so the DCR endpoint 404s (see
 # oldp.apps.mcp.tests.test_oauth_views). 1.27.x is the version dev runs and
 # tests pass on; revisit when adopting a newer MCP SDK.
-"mcp>=1.8.0,<1.28",
+"mcp>=1.8.0,<1.31",
 
 # OAuth2 for MCP connector authentication
 # https://django-oauth-toolkit.readthedocs.io/
