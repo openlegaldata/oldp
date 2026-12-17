@@ -642,30 +642,27 @@ def pre_save_law(sender, instance: Law, *args, **kwargs):
 @receiver(post_save, sender=LawBook)
 @receiver(post_delete, sender=LawBook)
 def invalidate_lawbook_cache(sender, instance, **kwargs):
-    """Invalidate cache when a lawbook is updated or deleted."""
-    from django.core.cache import cache
+    """Drop the cached pages of a law book when it is saved or deleted.
 
-    # Clear all cache entries for this lawbook slug
-    # The cache_per_user decorator uses view_cache_{path}_{user} format
-    # Note: delete_pattern is only available in Redis backend, not LocMemCache
-    if hasattr(cache, "delete_pattern"):
-        cache.delete_pattern(f"view_cache_*/laws/{instance.slug}/*")
-        logger.debug(f"Invalidated cache for lawbook: {instance.slug}")
-    # Silently skip cache invalidation when using LocMemCache (test environment)
+    Covers the book page, its section pages (all revisions share the slug)
+    and the law index pages, which list the latest revision of every book.
+    """
+    from oldp.apps.laws.cache import invalidate_law_pages
+
+    invalidate_law_pages(instance.slug, include_index=True)
 
 
 @receiver(post_save, sender=Law)
 @receiver(post_delete, sender=Law)
 def invalidate_law_cache(sender, instance, **kwargs):
-    """Invalidate cache when a law is updated or deleted."""
-    from django.core.cache import cache
+    """Drop the cached pages of a law's book when the law is saved or deleted.
 
-    # Clear cache for this specific law
-    # Note: delete_pattern is only available in Redis backend, not LocMemCache
-    if hasattr(cache, "delete_pattern"):
-        cache.delete_pattern(f"view_cache_*/laws/{instance.book.slug}/{instance.slug}*")
-        logger.debug(f"Invalidated cache for law: {instance.book.slug}/{instance.slug}")
-    # Silently skip cache invalidation when using LocMemCache (test environment)
+    The whole book is dropped, not only the section page: the book page lists
+    the section titles and neighbouring section pages link to it.
+    """
+    from oldp.apps.laws.cache import invalidate_law_pages
+
+    invalidate_law_pages(instance.book.slug)
 
 
 class RelatedLaw(RelatedContent):
