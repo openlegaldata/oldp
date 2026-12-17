@@ -86,23 +86,31 @@ drop table references_lawreferencemarker;
 
 ## Cache
 
+Page views decorated with `cache_per_role` (`oldp/utils/cache_per_user.py`) are cached under
+`view_cache_<host>_<language>_<method>_<full path>_<role>`, where role is `anon`, `auth` or `staff`.
+
 ```bash
 # run in production shell
 from django.core.cache import cache
 
-# Empty specific cache
-cache.delete('my_url')
+# Empty specific cache entry
+cache.delete("view_cache_de.openlegaldata.io_de_GET_/law/gg/_anon")
 
-# anonymous
-# "view_cache_%s_anonymous" % (request.get_full_path(), user)
+# List cached pages (django-redis only)
+list(cache.iter_keys("view_cache_*_/law/gg/*", itersize=5000))
 
-# Homepage
-cache.has_key("view_cache_/_anonymous")
-
+# Drop the cached pages of one law book (book page, sections, all revisions)
+from oldp.apps.laws.cache import invalidate_law_pages
+invalidate_law_pages("gg", include_index=True)
 
 # Empty all cache
 cache.clear()
 ```
+
+Saving or deleting a `LawBook` or `Law` drops the cached pages of its book automatically
+(`oldp/apps/laws/cache.py`); a `LawBook` change also drops the law index pages. This needs the
+django-redis backend; other backends skip it and the entries expire after `CACHE_TTL`. Bulk
+updates with `QuerySet.update()` send no signals, so call `invalidate_law_pages` yourself after them.
 
 ## Flatpages
 
