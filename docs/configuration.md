@@ -108,7 +108,15 @@ A single API token can get its own hourly limit in the admin (`APIToken.rate_lim
 | ------------- | ------------- | ------- |
 | `DJANGO_API_SEARCH_REQUIRE_AUTH` | `False` | Set to `True` to restrict the full-text search endpoints `/api/cases/search/` and `/api/laws/search/` to signed-in users (API token or session). Requests without credentials get `401` with code `search_authentication_required` and a message that says how to sign up and send a token. |
 
-Only these two REST endpoints are affected. All other API endpoints and the web search at `/search/` keep their own access rules. The search tools of the MCP server have a separate switch, `DJANGO_MCP_SEARCH_REQUIRE_AUTH` (see [MCP server](#mcp-server)); the two can be turned on independently. While the restriction is on, the anonymous response cache is skipped for the two endpoints, so results cached earlier are not served to anonymous callers.
+Only these two REST endpoints are affected. The citation graph endpoints have [their own switch](#rest-api-citation-access). All other API endpoints and the web search at `/search/` keep their own access rules. The search tools of the MCP server have a separate switch, `DJANGO_MCP_SEARCH_REQUIRE_AUTH` (see [MCP server](#mcp-server)); the two can be turned on independently. While the restriction is on, the anonymous response cache is skipped for the two endpoints, so results cached earlier are not served to anonymous callers.
+
+## REST API citation access
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_API_CITATIONS_REQUIRE_AUTH` | `False` | Set to `True` to restrict the citation graph endpoints to signed-in users (API token or session): `references/`, `citing_cases/` and `citing_laws/` below `/api/cases/<id>/` and `/api/laws/<id>/`, and the flat `/api/references/`. Requests without credentials get `401` with code `citations_authentication_required` and a message that says how to sign up and send a token. |
+
+Everything else stays as it is: the case and law endpoints themselves, `/api/citations/validate/`, the citations shown on the website, and the citation tools of the MCP server (see `DJANGO_MCP_SEARCH_REQUIRE_AUTH` below for those that query Elasticsearch). The switch is independent of `DJANGO_API_SEARCH_REQUIRE_AUTH`, so with only this one on, the search filters `cited_law_book`, `cited_law_section` and `cited_case` still work without an account. As with the search switch, results cached earlier are not served to anonymous callers.
 
 ## MCP server
 
