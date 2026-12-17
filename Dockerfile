@@ -53,12 +53,27 @@ ENV DATABASE_URL="sqlite:///dev.db"
 ENV DJANGO_SECRET_KEY=foobar12
 ENV PYTHONPATH=/oldp/
 
-# copy dependency settings
-ADD pyproject.toml ./
-RUN pip install -e ".[all]"
+# Install the exact versions from uv.lock. Keep the uv version pinned as well.
+COPY --from=ghcr.io/astral-sh/uv:0.13.5 /uv /usr/local/bin/uv
+
+# The environment lives outside /oldp so that bind-mounting a checkout over
+# /oldp (development) does not hide it.
+ENV UV_PROJECT_ENVIRONMENT=/opt/venv
+ENV UV_PYTHON=/usr/local/bin/python
+ENV UV_PYTHON_DOWNLOADS=never
+ENV UV_LINK_MODE=copy
+ENV UV_COMPILE_BYTECODE=1
+ENV PATH="/opt/venv/bin:${PATH}"
+
+# Dependencies first, so this layer stays cached until they change
+COPY pyproject.toml uv.lock ./
+RUN uv sync --locked --no-cache --extra all --no-install-project
 
 # copy remaining project code
 COPY . /oldp
+
+# Install oldp itself (editable)
+RUN uv sync --locked --no-cache --extra all
 
 RUN python manage.py compress --force
 RUN python manage.py render_html_pages
@@ -68,7 +83,7 @@ RUN python manage.py collectstatic --no-input
 RUN python manage.py compilemessages --l de --l en
 
 # oldp-de theme is installed from PyPI via pyproject.toml's [theme-de] extra
-# (already pulled in by `pip install -e ".[all]"` above). Dev can override
+# (already pulled in by `uv sync --extra all` above). Dev can override
 # the installed copy by bind-mounting the local repo to /oldp-de and setting
 # PYTHONPATH=/oldp-de/src — see docker-compose.de-dev.yaml.
 
