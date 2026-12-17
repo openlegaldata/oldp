@@ -1,3 +1,22 @@
+.references-tabs {
+  margin-bottom: 1rem;
+
+  .nav-item {
+    margin-bottom: 0;
+  }
+
+  // Bootstrap styles links, these are buttons
+  .nav-link {
+    background: none;
+    color: $link-color;
+
+    &.active {
+      background: $nav-tabs-link-active-bg;
+      color: $nav-tabs-link-active-color;
+    }
+  }
+}
+
 // Citations without a target: buttons that look like text, not like links
 
 .reference-unassigned {
@@ -29,6 +48,8 @@ a.ref.ref-unassigned {
 .citation-popover {
   position: absolute;
   z-index: $zindex-popover;
+  // Keeps clear of the sticky page header when scrolled into view
+  scroll-margin: 5rem 0.5rem 0.5rem;
   width: 24rem;
   max-width: calc(100vw - 1rem);
   padding: 1rem;
@@ -69,5 +90,12 @@ a.ref.ref-unassigned {
 
   legend {
     font-size: 1rem;
+  }
+
+  // Long titles wrap next to the radio button, not below it
+  .form-check {
+    display: flex;
+    align-items: baseline;
+    gap: 0.5rem;
   }
 }

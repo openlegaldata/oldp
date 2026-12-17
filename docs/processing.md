@@ -135,10 +135,11 @@ update by date includes them, and run `update_citing_counts` afterwards.
 
 ### In the web interface
 
+The references section has a tab for assigned and one for unassigned citations.
 Pages show an unassigned citation as a button without a link. A link to the
 search for each citation text would give crawlers millions of search pages to
 fetch. The button opens a popover with possible matches, a search, and a form to
-suggest a match.
+suggest a match. The last two lead through the login page.
 
 ### Suggested matches
 

@@ -41,3 +41,16 @@ def distinct_marker_pks(ref_group, content):
 def citation_kind(text):
     """``"law"``, ``"case"`` or ``"reporter"``, see ``citation_text``."""
     return _citation_kind(text or "")
+
+
+@register.simple_tag
+def split_by_assignment(grouped_references):
+    """Split reference groups into ``assigned`` and ``unassigned`` lists.
+
+    All references of a group have the same target, so the first one decides.
+    """
+    split = {"assigned": [], "unassigned": []}
+    for ref_group in grouped_references.values():
+        key = "assigned" if ref_group[0].is_assigned() else "unassigned"
+        split[key].append(ref_group)
+    return split

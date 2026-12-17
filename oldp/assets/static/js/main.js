@@ -45,7 +45,10 @@
           openCitationPopover(unassigned, link);
         }
       } else {
-        // smooth-scroll to #references
+        // smooth-scroll to #references, with the entries visible
+        if (markers.length) {
+          showReferencesTab(markers[0].closest('[role="tabpanel"]'));
+        }
         const refs = document.getElementById('references');
         if (refs) {
           refs.scrollIntoView({ behavior: 'smooth' });
@@ -65,6 +68,52 @@
         e.preventDefault();
         window.clickRefMarker(link);
       }
+    });
+
+    // URL of a login or signup page that returns to the page `next`
+    function withNext(url, next) {
+      return url + '?next=' + encodeURIComponent(next);
+    }
+
+    // Links to login and signup return to the current page. The page is added
+    // on click: a different login URL on each page would multiply the URLs that
+    // crawlers find.
+    document.addEventListener('click', function(e) {
+      const link = e.target.closest && e.target.closest('a[data-login-link]');
+      if (!link) return;
+      const here = window.location;
+      const next = here.pathname.startsWith('/accounts/')
+        ? new URLSearchParams(here.search).get('next')
+        : here.pathname + here.search + here.hash;
+      if (next) link.href = withNext(link.pathname, next);
+    });
+
+    // Tabs of the references list
+    function showReferencesTab(panel) {
+      if (!panel) return;
+      closeCitationPopover(false);
+      document.querySelectorAll('.references-tabs [role="tab"]').forEach(function(tab) {
+        const selected = tab.getAttribute('aria-controls') === panel.id;
+        tab.classList.toggle('active', selected);
+        tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+        tab.tabIndex = selected ? 0 : -1;
+        document.getElementById(tab.getAttribute('aria-controls')).hidden = !selected;
+      });
+    }
+
+    document.addEventListener('click', function(e) {
+      const tab = e.target.closest && e.target.closest('.references-tabs [role="tab"]');
+      if (tab) showReferencesTab(document.getElementById(tab.getAttribute('aria-controls')));
+    });
+    document.addEventListener('keydown', function(e) {
+      const tab = e.target.closest && e.target.closest('.references-tabs [role="tab"]');
+      if (!tab || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+      e.preventDefault();
+      // There are two tabs, so both arrow keys lead to the other one
+      const other = Array.from(document.querySelectorAll('.references-tabs [role="tab"]'))
+        .find(function(el) { return el !== tab; });
+      showReferencesTab(document.getElementById(other.getAttribute('aria-controls')));
+      other.focus();
     });
 
     // Popover for citations without a target. They have no link on purpose:
@@ -99,10 +148,12 @@
       element.addEventListener('click', function(e) {
         const target = e.target.closest('[data-action]');
         if (!target) return;
-        const query = encodeURIComponent(citation);
+        // Quoted, or the search also finds texts with the same numbers elsewhere
+        const query = encodeURIComponent('"' + citation.replace(/"/g, '') + '"');
         switch (target.dataset.action) {
           case 'close': closeCitationPopover(true); break;
-          case 'search': window.location.href = target.dataset.url + '?q=' + query; break;
+          // The login page sends users who are signed in straight on
+          case 'search': window.location.href = withNext(target.dataset.loginUrl, target.dataset.url + '?q=' + query); break;
           case 'suggest': window.location.href = baseUrl + 'suggest/'; break;
         }
       });
@@ -111,6 +162,7 @@
       citationPopover = { element: element, button: button, anchor: anchor };
       button.setAttribute('aria-expanded', 'true');
       positionCitationPopover();
+      element.scrollIntoView({ block: 'nearest' });
       element.focus({ preventScroll: true });
 
       fetch(baseUrl + 'info/')
@@ -130,7 +182,10 @@
           });
           element.querySelector('.citation-popover-matches').hidden = !info.matches.length;
           element.querySelector('[data-action="suggest"]').hidden = !info.can_suggest;
-          positionCitationPopover();
+          if (citationPopover && citationPopover.element === element) {
+            positionCitationPopover();
+            element.scrollIntoView({ block: 'nearest' });
+          }
         })
         .catch(function() { /* the search works without the details */ });
     }
@@ -143,7 +198,10 @@
       const margin = 8;
       const maxLeft = document.documentElement.clientWidth - element.offsetWidth - margin;
       const below = rect.bottom + element.offsetHeight + margin <= window.innerHeight;
-      const fitsAbove = rect.top - element.offsetHeight - margin >= 0;
+      // The page header stays at the top on larger screens
+      const header = document.querySelector('.bd-navbar');
+      const visibleTop = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+      const fitsAbove = rect.top - element.offsetHeight - margin >= visibleTop;
       const top = below || !fitsAbove ? rect.bottom + margin : rect.top - element.offsetHeight - margin;
       element.style.left = window.scrollX + Math.max(margin, Math.min(rect.left, maxLeft)) + 'px';
       element.style.top = window.scrollY + top + 'px';

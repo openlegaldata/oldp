@@ -2350,11 +2350,6 @@ msgstr ""
 msgid "This law is deprecated."
 msgstr "Dieser Paragraph ist weggefallen."
 
-#: oldp/apps/laws/templates/laws/references.html:20
-#: oldp/apps/references/templates/references.html:20
-msgid "not assigned"
-msgstr "nicht zugeordnet"
-
 #: oldp/apps/laws/templates/laws/references.html:29
 msgid "This document does not contain any references."
 msgstr "Dieses Dokument enthält keine Referenzen."
@@ -2984,6 +2979,25 @@ msgid "Also cited in %(count)d other case"
 msgid_plural "Also cited in %(count)d other cases"
 msgstr[0] "Wird auch in einer weiteren Entscheidung zitiert"
 msgstr[1] "Wird auch in %(count)d weiteren Entscheidungen zitiert"
+
+msgid "Assigned"
+msgstr "Zugeordnet"
+
+msgid "Not assigned"
+msgstr "Nicht zugeordnet"
+
+msgid "None of the references could be assigned yet."
+msgstr "Noch keine der Referenzen konnte zugeordnet werden."
+
+msgid "All references are assigned."
+msgstr "Alle Referenzen sind zugeordnet."
+
+msgid "You need to sign in to search or to suggest a match."
+msgstr "Zum Suchen und Vorschlagen müssen Sie sich anmelden."
+
+#, python-format
+msgid "No account yet? Then please <a href=\"%(signup_url)s\">sign up</a>. It is free."
+msgstr "Noch kein Konto? Dann <a href=\"%(signup_url)s\">registrieren Sie sich</a> kostenlos."
 
 msgid "Suggest a match"
 msgstr "Zuordnung vorschlagen"

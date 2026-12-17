@@ -2162,11 +2162,6 @@ msgstr ""
 msgid "This law is deprecated."
 msgstr ""
 
-#: oldp/apps/laws/templates/laws/references.html:20
-#: oldp/apps/references/templates/references.html:20
-msgid "not assigned"
-msgstr ""
-
 #: oldp/apps/laws/templates/laws/references.html:29
 msgid "This document does not contain any references."
 msgstr ""
@@ -2736,6 +2731,25 @@ msgstr ""
 
 #, python-format
 msgid "Also cited in more than %(count)d other cases"
+msgstr ""
+
+msgid "Assigned"
+msgstr ""
+
+msgid "Not assigned"
+msgstr ""
+
+msgid "None of the references could be assigned yet."
+msgstr ""
+
+msgid "All references are assigned."
+msgstr ""
+
+msgid "You need to sign in to search or to suggest a match."
+msgstr ""
+
+#, python-format
+msgid "No account yet? Then please <a href=\"%(signup_url)s\">sign up</a>. It is free."
 msgstr ""
 
 msgid "Suggest a match"

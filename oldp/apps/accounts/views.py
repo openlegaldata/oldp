@@ -1,6 +1,7 @@
 import time
 from datetime import timedelta
 
+from allauth.account.utils import get_next_redirect_url
 from django.contrib import messages
 from django.contrib.auth import get_user_model, logout
 from django.contrib.auth.decorators import login_required
@@ -175,16 +176,18 @@ def profile_enrichment_view(request):
     Shown to existing users with an incomplete profile (see the account
     adapter's login redirect). Both submitting and skipping mark the prompt as
     seen so it never shows again. Completing the profile grants the rate-limit
-    bonus; ticking the opt-in starts the double-opt-in flow.
+    bonus; ticking the opt-in starts the double-opt-in flow. Afterwards the user
+    continues to ``next``, or to the dashboard.
     """
     profile = request.user.profile
+    next_url = get_next_redirect_url(request)
 
     if request.method == "POST":
         # "Skip" just records that we asked, then sends them on their way.
         if "skip" in request.POST:
             profile.mark_enrichment_prompted()
             profile.save()
-            return redirect(reverse("account_profile"))
+            return redirect(next_url or reverse("account_profile"))
 
         form = ProfileEnrichmentForm(request.POST, instance=profile)
         if form.is_valid():
@@ -207,14 +210,14 @@ def profile_enrichment_view(request):
                 messages.success(request, _enriched_bonus_message())
             else:
                 messages.success(request, _("Thanks for updating your profile!"))
-            return redirect(reverse("account_profile"))
+            return redirect(next_url or reverse("account_profile"))
     else:
         form = ProfileEnrichmentForm(instance=profile)
 
     return render(
         request,
         "accounts/profile_enrichment.html",
-        {"title": _("Complete your profile"), "form": form},
+        {"title": _("Complete your profile"), "form": form, "next": next_url},
     )
 
 

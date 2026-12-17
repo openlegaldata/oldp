@@ -1,11 +1,14 @@
 import logging
 import smtplib
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 
 from allauth.account.adapter import DefaultAccountAdapter
+from allauth.account.utils import get_next_redirect_url
 from allauth.core import context as allauth_context
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
 from django.contrib import messages
+from django.contrib.auth import REDIRECT_FIELD_NAME
+from django.shortcuts import resolve_url
 from django.urls import reverse
 from django.utils.translation import gettext as _
 
@@ -18,6 +21,10 @@ EMAIL_SEND_FAILED_ATTR = "oldp_email_send_failed"
 # Query parameter for the verification-sent page, see
 # templates/account/verification_sent.html.
 SEND_FAILED_PARAM = "send_failed"
+# Session key of the page to return to after confirming the email address.
+NEXT_AFTER_CONFIRMATION_KEY = "oldp_next_after_email_confirmation"
+# Logins that belong to another application must not be interrupted.
+OAUTH_PATH_PREFIX = "/oauth/"
 CONFIRMATION_SENT_MESSAGE = "account/messages/email_confirmation_sent.txt"
 
 
@@ -27,10 +34,8 @@ class CustomAccountAdapter(DefaultAccountAdapter):
     def get_login_redirect_url(self, request):
         """Send users with an incomplete profile to the one-time enrichment prompt.
 
-        This only sets the *default* post-login destination. allauth still
-        honours an explicit ``next`` first, so the MCP/OAuth authorize flow is
-        unaffected — only a plain web login is redirected, and only once (the
-        prompt records that it was shown).
+        This only sets the *default* post-login destination. See
+        ``post_login`` for logins with an explicit ``next``.
         """
         default_url = super().get_login_redirect_url(request)
         user = getattr(request, "user", None)
@@ -38,6 +43,43 @@ class CustomAccountAdapter(DefaultAccountAdapter):
         if profile is not None and profile.is_enrichment_needed:
             return reverse("account_profile_enrichment")
         return default_url
+
+    def post_login(self, request, user, **kwargs):
+        """Return to the page the user came from, with fresh content.
+
+        The one-time enrichment prompt comes first and then continues to that
+        page. The MCP/OAuth authorize flow is never interrupted.
+
+        Public pages are cached in the browser for a short time, so without
+        ``Clear-Site-Data`` the user would return to the logged-out version.
+        """
+        response = super().post_login(request, user, **kwargs)
+        target = response.get("Location")
+        if target:
+            prompt_url = reverse("account_profile_enrichment")
+            path = urlsplit(target).path
+            profile = getattr(user, "profile", None)
+            if (
+                profile is not None
+                and profile.is_enrichment_needed
+                and path != prompt_url
+                and not path.startswith(OAUTH_PATH_PREFIX)
+            ):
+                query = urlencode({REDIRECT_FIELD_NAME: target})
+                response["Location"] = f"{prompt_url}?{query}"
+            response["Clear-Site-Data"] = '"cache"'
+        return response
+
+    def get_email_verification_redirect_url(self, email_address):
+        """Keep the page the user came from before signing up."""
+        url = super().get_email_verification_redirect_url(email_address)
+        target = self.request.session.pop(NEXT_AFTER_CONFIRMATION_KEY, None)
+        if not target:
+            return url
+        if self.request.user.is_authenticated:
+            return target
+        query = urlencode({REDIRECT_FIELD_NAME: target})
+        return f"{resolve_url(url)}?{query}"
 
     def confirm_email(self, request, email_address):
         """Refuse to confirm an address that another account already holds.
@@ -138,7 +180,14 @@ class CustomAccountAdapter(DefaultAccountAdapter):
         )
 
     def respond_email_verification_sent(self, request, user):
-        """Show the "could not send" variant of the page if sending failed."""
+        """Show the "could not send" variant of the page if sending failed.
+
+        The confirmation link in the email has no ``next``, so the page to
+        return to is kept in the session.
+        """
+        target = get_next_redirect_url(request)
+        if target:
+            request.session[NEXT_AFTER_CONFIRMATION_KEY] = target
         response = super().respond_email_verification_sent(request, user)
         if getattr(request, EMAIL_SEND_FAILED_ATTR, False) and response.has_header(
             "Location"

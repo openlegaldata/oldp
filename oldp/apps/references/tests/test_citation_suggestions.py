@@ -1,6 +1,7 @@
 """Tests for unassigned citations in the UI and for suggested matches."""
 
 import datetime
+import re
 
 from django.contrib.admin.sites import site
 from django.contrib.auth import get_user_model
@@ -133,6 +134,25 @@ class CasePageTestCase(CitationTestCase):
             f'<a href="{self.target.get_absolute_url()}" class="reference-link">', html
         )
         self.assertNotIn("data-reference-id", html)
+
+    def _selected_tab(self):
+        html = self.client.get(self.source.get_absolute_url()).content.decode()
+        return re.search(
+            r'aria-controls="references-(\w+)" aria-selected="true"', html
+        ).group(1)
+
+    def test_unassigned_tab_is_open_without_assigned_references(self):
+        self.assertEqual(self._selected_tab(), "unassigned")
+
+    def test_tabs(self):
+        assigned = self.cite(self.source, "8 Z 8/23")
+        Reference.objects.filter(pk=assigned.pk).update(case=self.target)
+        self.assertEqual(self._selected_tab(), "assigned")
+        html = self.client.get(self.source.get_absolute_url()).content.decode()
+        _, first, second = re.split(r'<div id="references-\w+"', html)
+        self.assertIn(self.target.get_absolute_url(), first)
+        self.assertNotIn("data-reference-id", first)
+        self.assertIn(f'data-reference-id="{self.ref.pk}"', second)
 
 
 class CitationInfoTestCase(CitationTestCase):

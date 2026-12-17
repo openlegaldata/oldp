@@ -11,6 +11,10 @@
 <section>
 <h2>{% trans "Sign In" %}</h2>
 
+{% if signup_url %}
+<p>{% blocktrans %}No account yet? Then please <a href="{{ signup_url }}">sign up</a>. It is free.{% endblocktrans %}</p>
+{% endif %}
+
 {% get_providers as socialaccount_providers %}
 {% if socialaccount_providers %}
   {% include "account/snippets/social_buttons.html" %}

@@ -15,6 +15,7 @@
     <form method="post" action="{% url 'account_profile_enrichment' %}">
         {% csrf_token %}
         {{ form|crispy }}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
         <div class="form-actions d-flex align-items-center" style="gap: .5rem;">
             <button class="btn btn-primary" type="submit">{% trans "Save" %}</button>
             <button class="btn btn-link text-muted" type="submit" name="skip" value="1">

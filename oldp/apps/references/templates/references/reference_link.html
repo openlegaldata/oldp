@@ -1,4 +1,4 @@
-{% load i18n %}{% load reference_tags %}
+{% load reference_tags %}
 {% comment %}
 An unassigned citation is a button, not a link: a link to the search would give
 crawlers millions of search pages to fetch. main.js opens the popover.
@@ -9,4 +9,3 @@ crawlers millions of search pages to fetch. main.js opens the popover.
 <button type="button" class="reference-unassigned" data-reference-id="{{ ref.pk }}" data-citation-kind="{{ ref.to|citation_kind }}" aria-haspopup="dialog" aria-expanded="false">{{ ref.get_title }}</button>
 {% endif %}
 <span class="badge badge-secondary">{{ ref_group|length }}x</span>
-{% if not ref.is_assigned %}<span class="text-muted">({% trans 'not assigned' %})</span>{% endif %}

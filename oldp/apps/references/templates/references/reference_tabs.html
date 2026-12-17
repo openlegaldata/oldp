@@ -1,0 +1,29 @@
+{% load i18n %}{% load reference_tags %}
+{% comment %}
+Two tabs: assigned references first, then unassigned ones. The unassigned tab is
+open if there is nothing else to show. main.js switches between them.
+{% endcomment %}
+{% split_by_assignment item.get_grouped_references as groups %}
+<ul class="nav nav-tabs references-tabs" role="tablist">
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link{% if groups.assigned %} active{% endif %}" role="tab" id="references-tab-assigned" aria-controls="references-assigned" aria-selected="{{ groups.assigned|yesno:'true,false' }}"{% if not groups.assigned %} tabindex="-1"{% endif %}>{% trans 'Assigned' %} <span class="badge badge-secondary">{{ groups.assigned|length }}</span></button>
+    </li>
+    <li class="nav-item" role="presentation">
+        <button type="button" class="nav-link{% if not groups.assigned %} active{% endif %}" role="tab" id="references-tab-unassigned" aria-controls="references-unassigned" aria-selected="{{ groups.assigned|yesno:'false,true' }}"{% if groups.assigned %} tabindex="-1"{% endif %}>{% trans 'Not assigned' %} <span class="badge badge-secondary">{{ groups.unassigned|length }}</span></button>
+    </li>
+</ul>
+<div id="references-assigned" role="tabpanel" aria-labelledby="references-tab-assigned"{% if not groups.assigned %} hidden{% endif %}>
+    {% if groups.assigned %}
+    {% include 'references/reference_list.html' with ref_groups=groups.assigned %}
+    {% else %}
+    <p>{% trans 'None of the references could be assigned yet.' %}</p>
+    {% endif %}
+</div>
+<div id="references-unassigned" role="tabpanel" aria-labelledby="references-tab-unassigned"{% if groups.assigned %} hidden{% endif %}>
+    {% if groups.unassigned %}
+    {% include 'references/reference_list.html' with ref_groups=groups.unassigned %}
+    {% include 'references/citation_popover.html' %}
+    {% else %}
+    <p>{% trans 'All references are assigned.' %}</p>
+    {% endif %}
+</div>

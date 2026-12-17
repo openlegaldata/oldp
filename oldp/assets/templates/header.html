@@ -52,8 +52,8 @@
 
                         <li><a class="dropdown-item" href="{% url 'account_logout' %}">{% trans 'Sign Out' %}</a></li>
                     {% else %}
-                        <li><a class="dropdown-item" href="{% url 'account_login' %}">{% trans 'Login' %}</a></li>
-                        <li><a class="dropdown-item" href="{% url 'account_signup' %}">{% trans 'Sign Up' %}</a></li>
+                        <li><a class="dropdown-item" href="{% url 'account_login' %}" data-login-link>{% trans 'Login' %}</a></li>
+                        <li><a class="dropdown-item" href="{% url 'account_signup' %}" data-login-link>{% trans 'Sign Up' %}</a></li>
                     {% endif %}
 
                 </ul>
