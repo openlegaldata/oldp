@@ -87,7 +87,11 @@
 <li class="toctree-l3"><a class="reference internal" href="#examples">Examples</a></li>
 </ul>
 </li>
-<li class="toctree-l2"><a class="reference internal" href="#unassigned-citations">Unassigned citations</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#unassigned-citations">Unassigned citations</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#in-the-web-interface">In the web interface</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#suggested-matches">Suggested matches</a></li>
+</ul>
+</li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="django.html">Django - Notes &amp; Useful commands</a></li>
@@ -256,6 +260,26 @@ python<span class="w"> </span>manage.py<span class="w"> </span>resolve_unassigne
 <p>The search index and the citing counts are derived from references. Add
 <code class="docutils literal notranslate"><span class="pre">--mark-updated</span></code> to set <code class="docutils literal notranslate"><span class="pre">updated_date</span></code> on the changed cases, so that an index
 update by date includes them, and run <code class="docutils literal notranslate"><span class="pre">update_citing_counts</span></code> afterwards.</p>
+<section id="in-the-web-interface">
+<h3>In the web interface<a class="headerlink" href="#in-the-web-interface" title="Link to this heading"></a></h3>
+<p>The references section has a tab for assigned and one for unassigned citations.
+Pages show an unassigned citation as a button without a link. A link to the
+search for each citation text would give crawlers millions of search pages to
+fetch. The button opens a popover with possible matches, a search, and a form to
+suggest a match. The last two lead through the login page.</p>
+</section>
+<section id="suggested-matches">
+<h3>Suggested matches<a class="headerlink" href="#suggested-matches" title="Link to this heading"></a></h3>
+<p>Logged-in users can suggest which case or law a citation means. Staff review
+the suggestions in the admin under “Citation suggestions”:</p>
+<ul class="simple">
+<li><p><strong>Link only in this document</strong> is the normal choice.</p></li>
+<li><p><strong>Link in all documents</strong> is for citations that cannot mean anything else.
+Several courts can use the same file number, so check the court first.</p></li>
+</ul>
+<p>Accepted suggestions are stored by citation text (<code class="docutils literal notranslate"><span class="pre">CitationSuggestion</span></code>) and are
+applied again whenever a document is reprocessed.</p>
+</section>
 </section>
 </section>
 
