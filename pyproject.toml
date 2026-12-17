@@ -159,6 +159,11 @@ homepage = "https://openlegaldata.io"
 # There is no [build-system] table, so without this uv would treat oldp as a
 # virtual project and `uv sync` would install only its dependencies.
 package = true
+# elasticsearch 7.17.12 (the newest client haystack supports) requires
+# urllib3<2, but the security fixes are only in urllib3 2.x. Remove this
+# override once the Elasticsearch client allows urllib3 2.
+# Only uv applies it (make install, Docker image); pip ignores it.
+override-dependencies = ["urllib3>=2.8.0,<3"]
 
 [tool.setuptools.packages.find]
 where = ["."]  # list of folders that contain the packages (["."] by default)
