@@ -75,11 +75,10 @@ class CaseIndex(indexes.SearchIndex, indexes.Indexable):
         contain the case's own file number, and ``title`` is not the
         ``query_string`` default field — so without populating this field a
         file-number lookup matches nothing on-point. That lookup is a real
-        path: an *unresolved* case citation renders a link to
-        ``/search/?q=<file_number>&from=ref`` (see
-        ``Reference.get_absolute_url``), and users paste Aktenzeichen
-        directly. The search backend boosts an exact ``match_phrase`` on this
-        field, so listing the file number (raw + whitespace-free) and the
+        path: the popover of an *unresolved* case citation offers a search for
+        the file number, and users paste Aktenzeichen directly. The search
+        backend boosts an exact ``match_phrase`` on this field, so listing the
+        file number (raw + whitespace-free) and the
         ECLI here makes the cited case rank #1.
         """
         forms = []

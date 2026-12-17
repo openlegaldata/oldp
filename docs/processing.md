@@ -132,3 +132,23 @@ python manage.py resolve_unassigned_references --min-case-id 120000   # resume
 The search index and the citing counts are derived from references. Add
 `--mark-updated` to set `updated_date` on the changed cases, so that an index
 update by date includes them, and run `update_citing_counts` afterwards.
+
+### In the web interface
+
+The references section has a tab for assigned and one for unassigned citations.
+Pages show an unassigned citation as a button without a link. A link to the
+search for each citation text would give crawlers millions of search pages to
+fetch. The button opens a popover with possible matches, a search, and a form to
+suggest a match. The last two lead through the login page.
+
+### Suggested matches
+
+Logged-in users can suggest which case or law a citation means. Staff review
+the suggestions in the admin under "Citation suggestions":
+
+- **Link only in this document** is the normal choice.
+- **Link in all documents** is for citations that cannot mean anything else.
+  Several courts can use the same file number, so check the court first.
+
+Accepted suggestions are stored by citation text (`CitationSuggestion`) and are
+applied again whenever a document is reprocessed.

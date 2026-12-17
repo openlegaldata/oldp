@@ -5,6 +5,8 @@ Crawl-delay: 60
 
 Disallow: /imprint
 Disallow: /api
+Disallow: /references/
+Disallow: /accounts/
 
 User-agent: AhrefsBot
 Disallow: /

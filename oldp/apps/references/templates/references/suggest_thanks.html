@@ -1,0 +1,22 @@
+{% extends "layout.html" %}
+
+{% load i18n %}
+
+{% block content %}
+
+<section class="citation-suggestion">
+    <h2>{% trans 'Thank you for your suggestion' %}</h2>
+
+    <dl>
+        <dt>{% trans 'Citation' %}</dt>
+        <dd>{{ citation }}</dd>
+        <dt>{% trans 'Suggested match' %}</dt>
+        <dd><a href="{{ target.get_absolute_url }}">{{ target.get_title }}</a></dd>
+    </dl>
+
+    <p>{% trans 'We check every suggestion before it appears on the website.' %}</p>
+
+    <a href="{{ source.get_absolute_url }}" class="btn btn-primary">{% trans 'Back to the document' %}</a>
+</section>
+
+{% endblock %}

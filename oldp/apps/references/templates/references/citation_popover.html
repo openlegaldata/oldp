@@ -1,0 +1,23 @@
+{% load i18n %}
+{# Filled in and shown by main.js for unassigned citations. #}
+<template id="citation-popover-template">
+    <div class="citation-popover" role="dialog" tabindex="-1" aria-labelledby="citation-popover-title">
+        <button type="button" class="close" data-action="close" aria-label="{% trans 'Close' %}"><span aria-hidden="true">&times;</span></button>
+        <p class="citation-popover-title" id="citation-popover-title"></p>
+        <p data-kind="law">{% trans 'We could not match this provision to a law in our database.' %}</p>
+        <p data-kind="case">{% trans 'We could not match this decision to a case in our database.' %}</p>
+        <p data-kind="reporter">{% trans 'This citation refers to a journal or a law report. We cannot link these yet.' %}</p>
+        <div class="citation-popover-matches" hidden>
+            <p>{% trans 'Possible matches' %}</p>
+            <ul></ul>
+        </div>
+        <p class="citation-popover-citing text-muted" hidden></p>
+        {% if not user.is_authenticated %}
+        <p class="text-muted">{% trans 'You need to sign in to search or to suggest a match.' %}</p>
+        {% endif %}
+        <div class="citation-popover-actions">
+            <button type="button" class="btn btn-sm btn-primary" data-action="search" data-url="{% url 'haystack_search' %}" data-login-url="{% url 'account_login' %}">{% trans 'Search here' %}</button>
+            <button type="button" class="btn btn-sm btn-outline-primary" data-action="suggest" hidden>{% trans 'Suggest a match' %}</button>
+        </div>
+    </div>
+</template>

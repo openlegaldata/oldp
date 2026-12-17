@@ -76,4 +76,4 @@ class ReferencesModelsTestCase(TestCase):
 
         url = r1.get_absolute_url()
         self.assertIn("/search/", url)
-        self.assertIn("from=ref", url)
+        self.assertNotIn("from=ref", url)

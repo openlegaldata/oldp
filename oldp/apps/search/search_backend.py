@@ -178,7 +178,7 @@ class SearchBackend(Elasticsearch7SearchBackend):
             #    (``LawIndex.prepare_exact_matches``); for cases the
             #    ``file_number`` + ECLI (``CaseIndex.prepare_exact_matches``).
             #    These are exactly the strings a user (or the unresolved-
-            #    citation ``from=ref`` link) types to navigate to one doc.
+            #    citation search) types to navigate to one doc.
             #  * It is a ``should`` *alternative*, not a score-only boost on
             #    top of ``query_string``: the body text frequently does NOT
             #    contain the doc's own handle (a law section rarely repeats

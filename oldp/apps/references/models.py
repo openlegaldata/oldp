@@ -2,14 +2,17 @@ import hashlib
 import logging
 import re
 
+from django.conf import settings
 from django.db import models
 from django.db.models.signals import pre_delete
 from django.dispatch import receiver
 from django.urls import reverse
+from django.utils.translation import gettext_lazy as _
 
 from oldp.apps.cases.models import Case
 from oldp.apps.laws.models import Law
 from oldp.apps.lib.markers import BaseMarker
+from oldp.apps.references.citation_text import citation_hash, normalize_citation
 from oldp.apps.search.templatetags.search import search_url
 
 logger = logging.getLogger(__name__)
@@ -74,6 +77,10 @@ class Reference(models.Model):
     def get_absolute_url(self):
         """Returns Url to law or case item (if exist) otherwise return search Url.
 
+        Pages must not link to the search Url of unassigned references: there
+        are millions of different ones, and crawlers follow them all. The
+        references list renders a button for those instead.
+
         :return:
         """
         if self.law is not None:
@@ -83,7 +90,7 @@ class Reference(models.Model):
         else:
             # ``to`` is set to the marker text on extraction, so the marker
             # lookup (up to two queries per reference) is only a fallback.
-            return search_url(self.to or self.get_marker().text) + "&from=ref"
+            return search_url(self.to or self.get_marker().text)
 
     def get_target(self):
         if self.has_law_target():
@@ -344,3 +351,104 @@ class ReferenceFromLaw(ReferenceFromContent):
 
     class Meta:
         db_table = "references_lawreferencemarker_references"
+
+
+class CitationSuggestion(models.Model):
+    """A user's proposal for the target of an unassigned citation.
+
+    Keyed on the citation text instead of a ``Reference`` row: extraction
+    deletes and recreates the references of a document, an accepted suggestion
+    has to survive that. See ``oldp.apps.references.services.suggestions``.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", _("Pending")
+        ACCEPTED = "accepted", _("Accepted")
+        REJECTED = "rejected", _("Rejected")
+
+    class Scope(models.TextChoices):
+        DOCUMENT = "document", _("Only in this document")
+        EVERYWHERE = "everywhere", _("In all documents")
+
+    citation = models.CharField(
+        max_length=1000, help_text="Citation text with normalized spaces"
+    )
+    citation_hash = models.CharField(max_length=32, db_index=True, editable=False)
+    source_case = models.ForeignKey(
+        Case,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="citation_suggestions",
+        help_text="Case that contains the citation",
+    )
+    source_law = models.ForeignKey(
+        Law,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="citation_suggestions",
+        help_text="Law that contains the citation",
+    )
+    target_case = models.ForeignKey(
+        Case,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+        help_text="Suggested case",
+    )
+    target_law = models.ForeignKey(
+        Law,
+        null=True,
+        blank=True,
+        on_delete=models.CASCADE,
+        related_name="+",
+        help_text="Suggested law",
+    )
+    comment = models.CharField(max_length=500, blank=True)
+    status = models.CharField(
+        max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True
+    )
+    scope = models.CharField(
+        max_length=10,
+        choices=Scope.choices,
+        default=Scope.DOCUMENT,
+        help_text="Where an accepted suggestion applies",
+    )
+    # Accepted links outlive the account that suggested them.
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="citation_suggestions",
+    )
+    created_date = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="+",
+    )
+    reviewed_date = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_date"]
+
+    def __str__(self):
+        return f"{self.citation} -> {self.target}"
+
+    def save(self, *args, **kwargs):
+        self.citation = normalize_citation(self.citation)
+        self.citation_hash = citation_hash(self.citation)
+        super().save(*args, **kwargs)
+
+    @property
+    def source(self):
+        return self.source_case or self.source_law
+
+    @property
+    def target(self):
+        return self.target_case or self.target_law
