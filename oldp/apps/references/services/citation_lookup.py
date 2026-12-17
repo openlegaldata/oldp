@@ -19,6 +19,7 @@ from __future__ import annotations
 import re
 
 from oldp.apps.cases.models import Case
+from oldp.apps.laws.book_codes import find_book
 from oldp.apps.laws.models import Law, LawBook
 
 # ECLI has a fixed shape (`ECLI:DE:BGH:2023:…`); refex doesn't parse
@@ -175,11 +176,7 @@ def _validate_law_reference(citation: str) -> dict:
     book_code = parsed.book or ""
     section = parsed.number or ""
 
-    book = LawBook.objects.filter(
-        code__iexact=book_code,
-        latest=True,
-        review_status="accepted",
-    ).first()
+    book = find_book(book_code)
     if not book:
         from oldp.apps.laws.suggestions import suggest_book_codes
 

@@ -101,3 +101,34 @@ This can be also done via the Django shell (`./manage.py shell`):
 from oldp.apps.cases.models import Case
 Case.objects.filter(court__pk__gt=1, review_status="pending").update(review_status="accepted")
 ```
+
+## Unassigned citations
+
+A citation whose target is not found is kept as an unassigned `Reference`. How
+targets are looked up:
+
+- **Laws:** by the cited book code, then by the codes the book may be stored
+  under (`oldp/apps/laws/book_codes.py`): `SGB V` is stored as `SGB 5`, `AO` as
+  `AO 1977`, `BauGB` as `BBauG`. Add further abbreviations to
+  `BOOK_CODE_ALIASES`, but only unambiguous ones: `SchulG` exists in several
+  federal states. The REST and MCP citation lookups use the same rules.
+- **Cases:** by court and file number. If the court is missing or unknown, the
+  decision date stated right before the file number decides ("Urteil vom
+  9. August 2022 - VI ZR 1244/20"). It must match exactly, and only one
+  published case may have that file number and date.
+
+Citations are resolved when a case is processed. To retry the unassigned ones
+later:
+
+```bash
+# After importing cases or law books: only cases that cite something new
+python manage.py resolve_unassigned_references --imported-since 2026-12-01
+
+# After changing the rules above: all cases (try --dry-run first)
+python manage.py resolve_unassigned_references --dry-run --limit 5000
+python manage.py resolve_unassigned_references --min-case-id 120000   # resume
+```
+
+The search index and the citing counts are derived from references. Add
+`--mark-updated` to set `updated_date` on the changed cases, so that an index
+update by date includes them, and run `update_citing_counts` afterwards.

@@ -1,3 +1,4 @@
+import datetime
 import logging
 import re
 from dataclasses import replace
@@ -11,8 +12,10 @@ from refex.citations import CaseCitation, Citation, LawCitation
 from refex.document import Document, map_span_to_raw
 
 from oldp.apps.cases.models import Case
+from oldp.apps.laws.book_codes import book_code_candidates
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.processing.errors import ProcessingError
+from oldp.apps.references.cited_date import cited_date_before
 from oldp.apps.references.models import Reference, ReferenceMarker
 
 logger = logging.getLogger(__name__)
@@ -83,47 +86,11 @@ class BaseExtractRefs(object):
             return slugify(f"artikel {number}")
         return slugify(number)
 
-    def assign_law_ref(self, citation: LawCitation, ref: Reference) -> Reference:
-        """Resolve a ``LawCitation`` to a ``Law`` row and attach it to ``ref``.
-
-        Lookup keys are built with Django's ``slugify`` (so umlauts,
-        non-ASCII chars, and multi-word codes like ``ÄApprO 2002`` map
-        to their stored slug ``aappro-2002`` rather than failing
-        silently). ``book__latest=True`` constrains the candidate set to
-        the most recent revision of each LawBook, otherwise multiple
-        revisions all carry a Law with the same ``slug`` and ``.first()``
-        becomes order-dependent.
-
-        If the unit-aware slug doesn't match (e.g. refex labels a cite
-        as ``article`` but the corresponding Law row stores its slug
-        without the ``"artikel-"`` prefix), fall back to the bare
-        slugified number, and then to the ``"art-N"`` short form, to
-        keep behavior tolerant of fixture inconsistencies in the corpus.
-        The EUR-Lex provider in oldp-ingestor stamps sections as
-        ``"Art. N"`` (slugified to ``"art-N"``) rather than the
-        ``"Artikel N"`` form used by Grundgesetz fixtures.
-        """
-        if not citation.book or not citation.number:
-            raise ProcessingError("Reference data is not set")
-
-        book_slug = slugify(citation.book)
-        section_slug = self._build_section_slug(citation)
-
-        section_slugs = [section_slug]
-        if citation.unit == "article":
-            # Stored Law may use the bare number ("1"), the short
-            # ``"art-N"`` form, or some other prefix — try the common
-            # variants in order so we don't have to monkey-patch the
-            # ingestor to a single convention.
-            for variant in (
-                slugify(citation.number),
-                slugify(f"art {citation.number}"),
-            ):
-                if variant and variant not in section_slugs:
-                    section_slugs.append(variant)
-
+    @staticmethod
+    def _find_law(book_code: str, section_slugs: List[str]) -> Law | None:
+        """Section of the latest revision of ``book_code``, or ``None``."""
         first = Law.objects.filter(
-            book__slug=book_slug,
+            book__slug=slugify(book_code),
             slug__in=section_slugs,
             book__latest=True,
         ).first()
@@ -139,8 +106,7 @@ class BaseExtractRefs(object):
             book_ids = list(
                 LawBook.objects.filter(latest=True)
                 .filter(
-                    models.Q(code__iexact=citation.book)
-                    | models.Q(title__iexact=citation.book)
+                    models.Q(code__iexact=book_code) | models.Q(title__iexact=book_code)
                 )
                 .values_list("pk", flat=True)
             )
@@ -167,7 +133,7 @@ class BaseExtractRefs(object):
             target_book_id = (
                 LawBook.objects.filter(
                     latest=True,
-                    code__iregex=rf"^{re.escape(citation.book)} \d{{4}}$",
+                    code__iregex=rf"^{re.escape(book_code)} \d{{4}}$",
                 )
                 .order_by("-revision_date")
                 .values_list("pk", flat=True)
@@ -178,6 +144,63 @@ class BaseExtractRefs(object):
                     book_id=target_book_id,
                     slug__in=section_slugs,
                 ).first()
+
+        return first
+
+    def assign_law_ref(
+        self,
+        citation: LawCitation,
+        ref: Reference,
+        on_date: datetime.date | None = None,
+    ) -> Reference:
+        """Resolve a ``LawCitation`` to a ``Law`` row and attach it to ``ref``.
+
+        Lookup keys are built with Django's ``slugify`` (so umlauts,
+        non-ASCII chars, and multi-word codes like ``ÄApprO 2002`` map
+        to their stored slug ``aappro-2002`` rather than failing
+        silently). ``book__latest=True`` constrains the candidate set to
+        the most recent revision of each LawBook, otherwise multiple
+        revisions all carry a Law with the same ``slug`` and ``.first()``
+        becomes order-dependent.
+
+        If the unit-aware slug doesn't match (e.g. refex labels a cite
+        as ``article`` but the corresponding Law row stores its slug
+        without the ``"artikel-"`` prefix), fall back to the bare
+        slugified number, and then to the ``"art-N"`` short form, to
+        keep behavior tolerant of fixture inconsistencies in the corpus.
+        The EUR-Lex provider in oldp-ingestor stamps sections as
+        ``"Art. N"`` (slugified to ``"art-N"``) rather than the
+        ``"Artikel N"`` form used by Grundgesetz fixtures.
+
+        The book is looked up under every code it may be stored as, see
+        :func:`~oldp.apps.laws.book_codes.book_code_candidates` ("SGB V" is
+        stored as "SGB 5", "BauGB" as "BBauG"). ``on_date`` is the date of the
+        citing document.
+        """
+        if not citation.book or not citation.number:
+            raise ProcessingError("Reference data is not set")
+
+        book_slug = slugify(citation.book)
+        section_slug = self._build_section_slug(citation)
+
+        section_slugs = [section_slug]
+        if citation.unit == "article":
+            # Stored Law may use the bare number ("1"), the short
+            # ``"art-N"`` form, or some other prefix — try the common
+            # variants in order so we don't have to monkey-patch the
+            # ingestor to a single convention.
+            for variant in (
+                slugify(citation.number),
+                slugify(f"art {citation.number}"),
+            ):
+                if variant and variant not in section_slugs:
+                    section_slugs.append(variant)
+
+        first = None
+        for book_code in book_code_candidates(citation.book, on_date):
+            first = self._find_law(book_code, section_slugs)
+            if first is not None:
+                break
 
         if first is None:
             raise ProcessingError(
@@ -193,7 +216,13 @@ class BaseExtractRefs(object):
         ref.law_section_slug = first.slug or ""
         return ref
 
-    def assign_case_ref(self, citation: CaseCitation, ref: Reference) -> Reference:
+    def assign_case_ref(
+        self,
+        citation: CaseCitation,
+        ref: Reference,
+        cited_date: datetime.date | None = None,
+        citing_case: Case | None = None,
+    ) -> Reference:
         r"""Resolve a ``CaseCitation`` to a ``Case`` row and attach it to ``ref``.
 
         Refex's ``citation.court`` is sometimes the short cite-form
@@ -208,9 +237,37 @@ class BaseExtractRefs(object):
         normalise the comparison by padding both sides of the aliases
         value with newlines (``\\n…\\n``) and then doing an exact-line
         ``icontains`` against ``\\n<court>\\n``.
+
+        ``cited_date`` is the decision date stated in front of the file number.
+        It picks the right decision when a court issued several under one file
+        number, and it stands in for the court when that is missing or not
+        recognised: see :meth:`_find_case_by_date`. ``citing_case`` is never a
+        match by date: many decisions state their own date and file number at
+        the top.
         """
-        if not citation.court or not citation.file_number:
+        if not citation.file_number:
             raise ProcessingError("Reference data is not set")
+
+        first = self._find_case_by_court(citation, cited_date)
+        if first is None and cited_date is not None:
+            first = self._find_case_by_date(
+                citation.file_number, cited_date, citing_case
+            )
+        if first is None:
+            raise ProcessingError(
+                "Cannot find ref target with court=%s; file_number=%s; for citation=%s"
+                % (citation.court, citation.file_number, citation)
+            )
+        ref.case = first
+        return ref
+
+    @staticmethod
+    def _find_case_by_court(
+        citation: CaseCitation, cited_date: datetime.date | None
+    ) -> Case | None:
+        """Case with the cited court and file number, or ``None``."""
+        if not citation.court:
+            return None
 
         line_target = f"\n{citation.court}\n"
         candidates = Case.objects.annotate(
@@ -226,14 +283,33 @@ class BaseExtractRefs(object):
             file_number=citation.file_number,
         )
 
-        first = candidates.first()
-        if first is None:
-            raise ProcessingError(
-                "Cannot find ref target with court=%s; file_number=%s; for citation=%s"
-                % (citation.court, citation.file_number, citation)
-            )
-        ref.case = first
-        return ref
+        if cited_date is not None:
+            same_date = candidates.filter(date=cited_date).first()
+            if same_date is not None:
+                return same_date
+        return candidates.first()
+
+    @staticmethod
+    def _find_case_by_date(
+        file_number: str, cited_date: datetime.date, citing_case: Case | None
+    ) -> Case | None:
+        """The only accepted case with this file number and date, or ``None``.
+
+        Two courts can decide under the same file number on the same day, so
+        more than one hit counts as no match: a missing link is better than a
+        wrong one.
+        """
+        normalized = re.sub(r"\s+", " ", file_number).strip()
+        cases = list(
+            Case.objects.filter(
+                file_number__in={file_number, normalized},
+                date=cited_date,
+                review_status="accepted",
+            )[:2]
+        )
+        if len(cases) != 1 or cases[0] == citing_case:
+            return None
+        return cases[0]
 
     @staticmethod
     def _group_by_span(citations: List[Citation]):
@@ -364,7 +440,11 @@ class BaseExtractRefs(object):
     _LOOKUP_FAILED = object()
 
     def _assign_law_cached(
-        self, citation: LawCitation, ref: Reference, cache: dict
+        self,
+        citation: LawCitation,
+        ref: Reference,
+        cache: dict,
+        on_date: datetime.date | None = None,
     ) -> Reference:
         """Cached wrapper around :meth:`assign_law_ref`.
 
@@ -388,7 +468,7 @@ class BaseExtractRefs(object):
             ref.law, ref.law_book_slug, ref.law_section_slug = cached
             return ref
         try:
-            ref = self.assign_law_ref(citation, ref)
+            ref = self.assign_law_ref(citation, ref, on_date)
         except ProcessingError:
             cache[key] = self._LOOKUP_FAILED
             raise
@@ -396,7 +476,12 @@ class BaseExtractRefs(object):
         return ref
 
     def _assign_case_cached(
-        self, citation: CaseCitation, ref: Reference, cache: dict
+        self,
+        citation: CaseCitation,
+        ref: Reference,
+        cache: dict,
+        cited_date: datetime.date | None = None,
+        citing_case: Case | None = None,
     ) -> Reference:
         """Cached wrapper around :meth:`assign_case_ref`.
 
@@ -404,9 +489,9 @@ class BaseExtractRefs(object):
         per call but still touches ``cases_case`` + the ``Court``
         alias scan; for cases that cite the same precedent multiple
         times we save those repeat scans by keying the cache on the
-        cite-side ``(court, file_number)``.
+        cite-side ``(court, file_number, date)``.
         """
-        key = (citation.court or "", citation.file_number or "")
+        key = (citation.court or "", citation.file_number or "", cited_date)
         if key in cache:
             cached = cache[key]
             if cached is self._LOOKUP_FAILED:
@@ -417,7 +502,7 @@ class BaseExtractRefs(object):
             ref.case = cached
             return ref
         try:
-            ref = self.assign_case_ref(citation, ref)
+            ref = self.assign_case_ref(citation, ref, cited_date, citing_case)
         except ProcessingError:
             cache[key] = self._LOOKUP_FAILED
             raise
@@ -475,6 +560,7 @@ class BaseExtractRefs(object):
         # about Law/Case rows changing under us between calls.
         law_cache: dict = {}
         case_cache: dict = {}
+        on_date = getattr(referenced_by, "date", None)
 
         # Phase 1 — build markers in memory + remember the citation
         # group attached to each so we can build References after the
@@ -552,11 +638,19 @@ class BaseExtractRefs(object):
                         try:
                             if isinstance(sub_citation, LawCitation):
                                 ref = self._assign_law_cached(
-                                    sub_citation, ref, law_cache
+                                    sub_citation, ref, law_cache, on_date
                                 )
                             elif isinstance(sub_citation, CaseCitation):
                                 ref = self._assign_case_cached(
-                                    sub_citation, ref, case_cache
+                                    sub_citation,
+                                    ref,
+                                    case_cache,
+                                    cited_date_before(
+                                        document.text[: sub_citation.span.start]
+                                    ),
+                                    referenced_by
+                                    if isinstance(referenced_by, Case)
+                                    else None,
                                 )
                             else:
                                 raise ProcessingError(

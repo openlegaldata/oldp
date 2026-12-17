@@ -165,6 +165,7 @@ class Reference(models.Model):
         elif self.has_case_target():
             hash_this = "case/%i" % self.case_id
         else:
+            # Same scheme as ``citation_text.unassigned_hash``.
             hash_this = "unassigend/" + self.to
 
         m.update(hash_this.encode("utf-8"))

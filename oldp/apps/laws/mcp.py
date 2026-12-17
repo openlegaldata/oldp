@@ -6,6 +6,7 @@ import re
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from mcp_server import MCPToolset
 
+from oldp.apps.laws.book_codes import find_book
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.monitoring import log_tool_call
 from oldp.apps.mcp.utils import (
@@ -237,7 +238,10 @@ class LawTools(MCPToolset):
         snippet fields and pagination via ``next_offset``).
 
         Args:
-            book_code: Law book code (e.g. "BGB", "StGB", "GG").
+            book_code: Law book code (e.g. "BGB", "StGB", "GG"). The common
+                abbreviation works even if the book is stored under another
+                code ("AO", "SGB V", "BauGB"); the response names the stored
+                one.
             section: Section identifier. Accepts bare numbers ("823",
                 "20", "16a") or prefixed forms ("§ 823", "§823",
                 "Art. 14", "Art 14", "Artikel 1"). The prefix spelling
@@ -263,11 +267,7 @@ class LawTools(MCPToolset):
                 .first()
             )
         elif book_code and section:
-            book = LawBook.objects.filter(
-                code__iexact=book_code,
-                latest=True,
-                review_status="accepted",
-            ).first()
+            book = find_book(book_code)
             if not book:
                 return _book_not_found(book_code)
             law = _find_section(book, section)
