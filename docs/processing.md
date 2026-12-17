@@ -109,9 +109,13 @@ targets are looked up:
 
 - **Laws:** by the cited book code, then by the codes the book may be stored
   under (`oldp/apps/laws/book_codes.py`): `SGB V` is stored as `SGB 5`, `AO` as
-  `AO 1977`, `BauGB` as `BBauG`. Add further abbreviations to
+  `AO 1977`, `BauGB` as `BBauG`. Add further abbreviations and names to
   `BOOK_CODE_ALIASES`, but only unambiguous ones: `SchulG` exists in several
   federal states. The REST and MCP citation lookups use the same rules.
+  Two kinds of match are refused, because a missing link is better than a wrong
+  one: a law whose code names a later year than the citing decision (`GKG 2004`
+  for a decision of 2001; an older law of that name is used if there is one),
+  and a stored `§` for a citation with `Art.`.
 - **Cases:** by court and file number. If the court is missing or unknown, the
   decision date stated right before the file number decides ("Urteil vom
   9. August 2022 - VI ZR 1244/20"). It must match exactly, and only one

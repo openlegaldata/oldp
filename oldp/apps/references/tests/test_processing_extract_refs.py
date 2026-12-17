@@ -1,3 +1,5 @@
+import datetime
+
 from django.test import TestCase, TransactionTestCase, tag
 from refex.citations import LawCitation, Span
 
@@ -349,6 +351,60 @@ class AssignLawRefTestCase(TestCase):
             "Year-suffix fallback returned the older revision; ordering by "
             "revision_date desc is missing.",
         )
+
+    def _resolve(self, text, book, number, unit="paragraph", on_date=None):
+        citation = LawCitation(
+            span=Span(0, len(text), text), book=book, number=number, unit=unit
+        )
+        return self.resolver.assign_law_ref(citation, Reference(to=text), on_date)
+
+    def test_year_suffix_respects_the_citing_date(self):
+        """A law from after the decision is never the target."""
+        for year, revision in (("2012", "2017-01-18"), ("2024", "2024-07-20")):
+            book = self._make_book(
+                code=f"KapMuG {year}", slug=f"kapmug-{year}", revision_date=revision
+            )
+            self._make_law(book=book, section="§ 1", slug="1")
+
+        for on_date, expected in (
+            (datetime.date(2019, 11, 27), "KapMuG 2012"),
+            (datetime.date(2025, 1, 1), "KapMuG 2024"),
+            (None, "KapMuG 2024"),
+        ):
+            ref = self._resolve("§ 1 KapMuG", "KapMuG", "1", on_date=on_date)
+            self.assertEqual(ref.law.book.code, expected)
+
+        with self.assertRaises(ProcessingError):
+            self._resolve(
+                "§ 1 KapMuG", "KapMuG", "1", on_date=datetime.date(2011, 1, 1)
+            )
+
+    def test_same_title_respects_the_citing_date(self):
+        for year, revision in (("2004", "2020-01-01"), ("2021", "2025-01-01")):
+            book = LawBook.objects.create(
+                code=f"TKG {year}",
+                title="Telekommunikationsgesetz",
+                slug=f"tkg-{year}",
+                revision_date=revision,
+            )
+            self._make_law(book=book, section="§ 21", slug="21")
+
+        ref = self._resolve(
+            "§ 21 Telekommunikationsgesetz",
+            "Telekommunikationsgesetz",
+            "21",
+            on_date=datetime.date(2010, 1, 1),
+        )
+        self.assertEqual(ref.law.book.code, "TKG 2004")
+
+    def test_article_does_not_match_a_paragraph(self):
+        """Article 6 "EUV" is not "§ 6" of another book stored as "EUV"."""
+        book = self._make_book(code="EUV", slug="euv", revision_date="2024-01-01")
+        self._make_law(book=book, section="§ 6", slug="6")
+
+        self.assertEqual(self._resolve("§ 6 EUV", "EUV", "6").law.section, "§ 6")
+        with self.assertRaises(ProcessingError):
+            self._resolve("Art. 6 EUV", "EUV", "6", unit="article")
 
     def test_year_suffix_does_not_match_unrelated_prefixes(self):
         """``code__iregex=^<book> YYYY$`` must not match unrelated

@@ -31,7 +31,7 @@ from refex.orchestrator import CitationExtractor
 
 from oldp.apps.cases.cache import invalidate_case_cache
 from oldp.apps.cases.models import Case
-from oldp.apps.laws.book_codes import BOOK_CODE_ALIASES
+from oldp.apps.laws.book_codes import BOOK_CODE_ALIASES, strip_year
 from oldp.apps.laws.models import LawBook
 from oldp.apps.processing.errors import ProcessingError
 from oldp.apps.references.citation_text import spacing_variants, unassigned_hash
@@ -168,7 +168,11 @@ class Command(BaseCommand):
             code__in=LawBook.objects.filter(created_date__lt=start).values("code")
         )
         for code in new_books.values_list("code", flat=True).distinct():
-            names = [code] + [a for a, c in BOOK_CODE_ALIASES.items() if c == code]
+            # Citations leave out the year suffix ("FeV" for "FeV 2010").
+            base = strip_year(code)
+            names = [base] + [
+                a for a, c in BOOK_CODE_ALIASES.items() if strip_year(c) == base
+            ]
             for name in names:
                 citing.update(
                     unassigned.filter(reference__to__icontains=name).values_list(

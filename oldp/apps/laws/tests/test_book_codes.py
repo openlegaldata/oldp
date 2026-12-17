@@ -4,7 +4,12 @@ import datetime
 
 from django.test import SimpleTestCase, TestCase
 
-from oldp.apps.laws.book_codes import book_code_candidates, find_book
+from oldp.apps.laws.book_codes import (
+    BOOK_CODE_ALIASES,
+    book_code_candidates,
+    find_book,
+    is_later_law,
+)
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.references.services.citation_graph import resolve_law_section
 from oldp.apps.references.services.citation_lookup import validate_citation
@@ -22,10 +27,33 @@ class BookCodeCandidatesTestCase(SimpleTestCase):
         self.assertEqual(book_code_candidates("SGB\xa0V"), ["SGB V", "SGB 5"])
 
     def test_written_out_sgb_book(self):
-        self.assertIn("SGB 5", book_code_candidates("Fünftes Buch Sozialgesetzbuch"))
+        for name in ("Fünftes Buch Sozialgesetzbuch", "Sozialgesetzbuch Fünftes Buch"):
+            self.assertIn("SGB 5", book_code_candidates(name))
 
     def test_alias(self):
         self.assertIn("BBauG", book_code_candidates("BauGB"))
+        self.assertIn("UhVorschG", book_code_candidates("UVG"))
+
+    def test_written_out_name(self):
+        self.assertIn("MarkenG", book_code_candidates("Markengesetzes"))
+        self.assertIn("BGB", book_code_candidates("Bürgerlichen Gesetzbuches"))
+        self.assertIn("ZPO", book_code_candidates("Zivilprozeßordnung"))
+        self.assertIn("Waffengesetz", book_code_candidates("Waffengesetzes"))
+
+    def test_alias_keys_can_be_reached(self):
+        for key, code in BOOK_CODE_ALIASES.items():
+            self.assertIn(code, book_code_candidates(key))
+
+    def test_egbgb_is_not_resolved(self):
+        self.assertEqual(book_code_candidates("EGBGB"), ["EGBGB"])
+
+    def test_is_later_law(self):
+        date = datetime.date(2001, 5, 1)
+        self.assertTrue(is_later_law("GKG 2004", "GKG", date))
+        self.assertFalse(is_later_law("GKG 2004", "GKG 2004", date))
+        self.assertFalse(is_later_law("GKG 2004", "GKG", None))
+        self.assertFalse(is_later_law("AO 1977", "AO", date))
+        self.assertFalse(is_later_law("BGB", "BGB", date))
 
     def test_sgb_ix_depends_on_the_citing_date(self):
         before = datetime.date(2017, 12, 31)
@@ -75,6 +103,11 @@ class FindBookTestCase(TestCase):
 
     def test_newest_year_wins(self):
         self.assertEqual(find_book("UWG"), self.uwg)
+
+    def test_no_law_from_after_the_citing_document(self):
+        self.assertEqual(find_book("UWG", datetime.date(2010, 1, 1)), self.uwg)
+        self.assertEqual(find_book("UWG", datetime.date(2001, 1, 1)).code, "UWG 1909")
+        self.assertIsNone(find_book("UWG", datetime.date(1900, 1, 1)))
 
     def test_pending_or_unknown_book(self):
         self.assertIsNone(find_book("GKG"))

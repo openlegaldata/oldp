@@ -12,7 +12,7 @@ from refex.citations import CaseCitation, Citation, LawCitation
 from refex.document import Document, map_span_to_raw
 
 from oldp.apps.cases.models import Case
-from oldp.apps.laws.book_codes import book_code_candidates
+from oldp.apps.laws.book_codes import book_code_candidates, is_later_law
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.processing.errors import ProcessingError
 from oldp.apps.references.cited_date import cited_date_before
@@ -87,15 +87,40 @@ class BaseExtractRefs(object):
         return slugify(number)
 
     @staticmethod
-    def _find_law(book_code: str, section_slugs: List[str]) -> Law | None:
-        """Section of the latest revision of ``book_code``, or ``None``."""
-        first = Law.objects.filter(
-            book__slug=slugify(book_code),
-            slug__in=section_slugs,
-            book__latest=True,
-        ).first()
+    def _find_law(
+        book_code: str,
+        section_slugs: List[str],
+        cited_book: str,
+        on_date: datetime.date | None = None,
+        article: bool = False,
+    ) -> Law | None:
+        """Section of the latest revision of ``book_code``, or ``None``.
 
-        if first is None:
+        Args:
+            book_code: Code the book may be stored under.
+            section_slugs: Slugs the section may have.
+            cited_book: Law book as cited, see
+                :func:`~oldp.apps.laws.book_codes.is_later_law`.
+            on_date: Date of the citing document. Books that name a later year
+                are not considered.
+            article: The citation says "Art.", so a stored "§" is another
+                provision: "Art. 6 EUV" is not "§ 6" of the railway accident
+                regulation stored as "EUV".
+        """
+        laws = Law.objects.filter(slug__in=section_slugs)
+        if article:
+            laws = laws.exclude(section__startswith="§")
+
+        first = (
+            laws.filter(book__slug=slugify(book_code), book__latest=True)
+            .select_related("book")
+            .first()
+        )
+        if first is not None and not is_later_law(first.book.code, cited_book, on_date):
+            return first
+
+        latest_books = LawBook.objects.filter(latest=True).order_by("-revision_date")
+        for books in (
             # Slug lookup missed — refex may emit the verbose book name
             # ("Grundgesetz") while ``LawBook.slug`` carries the short
             # code ("gg"). Refex's bundled ``law_book_codes.txt`` keeps
@@ -103,49 +128,29 @@ class BaseExtractRefs(object):
             # codes. Fall back to matching ``LawBook.code`` /
             # ``LawBook.title`` case-insensitively so verbose-name cites
             # still resolve.
-            book_ids = list(
-                LawBook.objects.filter(latest=True)
-                .filter(
-                    models.Q(code__iexact=book_code) | models.Q(title__iexact=book_code)
-                )
-                .values_list("pk", flat=True)
-            )
-            if book_ids:
-                first = Law.objects.filter(
-                    book_id__in=book_ids,
-                    slug__in=section_slugs,
-                ).first()
+            latest_books.filter(
+                models.Q(code__iexact=book_code) | models.Q(title__iexact=book_code)
+            ),
+            # Year-suffix fallback: gesetze-im-internet.de tells laws of
+            # the same name apart by a year suffix ("EnWG 2005",
+            # "AufenthG 2004", "GKG 2004", "BNatSchG 2009" …). Cases cite
+            # the bare form ("§ N EnWG"), so the exact-equality lookups
+            # above always miss for these books.
+            latest_books.filter(code__iregex=rf"^{re.escape(book_code)} \d{{4}}$"),
+        ):
+            # Several laws of one name can share ``latest=True`` ("BLV 2009"
+            # and "BLV 2026", "TKG 2004" and "TKG 2021"). Take the newest one
+            # that is not from after the citing document, and look up the
+            # section only there: an older law has other sections.
+            for book_id, code in books.values_list("pk", "code"):
+                if is_later_law(code, cited_book, on_date):
+                    continue
+                first = laws.filter(book_id=book_id).first()
+                if first is not None:
+                    return first
+                break
 
-        if first is None:
-            # Year-suffix fallback: gesetze-im-internet.de disambiguates
-            # historical revisions of a code by stamping a year suffix
-            # ("EnWG 2005", "AufenthG 2004", "GKG 2004", "BNatSchG 2009"
-            # …). Cases cite the bare current form ("§ N EnWG"), so the
-            # exact-equality lookups above always miss for these books.
-            # Try ``code = "<book> YYYY"`` as a last resort. Pick the
-            # most recent ``revision_date`` when multiple year-stamped
-            # revisions share ``latest=True`` — which they should not,
-            # but it happens in production (e.g. ``BLV 2026`` +
-            # ``BLV 2009`` both flagged latest). We resolve to one book
-            # first and then look up the section inside it; doing the
-            # join in a single query would lose the revision_date
-            # ordering once we materialise the Law row.
-            target_book_id = (
-                LawBook.objects.filter(
-                    latest=True,
-                    code__iregex=rf"^{re.escape(book_code)} \d{{4}}$",
-                )
-                .order_by("-revision_date")
-                .values_list("pk", flat=True)
-                .first()
-            )
-            if target_book_id is not None:
-                first = Law.objects.filter(
-                    book_id=target_book_id,
-                    slug__in=section_slugs,
-                ).first()
-
-        return first
+        return None
 
     def assign_law_ref(
         self,
@@ -175,7 +180,7 @@ class BaseExtractRefs(object):
         The book is looked up under every code it may be stored as, see
         :func:`~oldp.apps.laws.book_codes.book_code_candidates` ("SGB V" is
         stored as "SGB 5", "BauGB" as "BBauG"). ``on_date`` is the date of the
-        citing document.
+        citing document: a law from a later year is never the target.
         """
         if not citation.book or not citation.number:
             raise ProcessingError("Reference data is not set")
@@ -198,7 +203,13 @@ class BaseExtractRefs(object):
 
         first = None
         for book_code in book_code_candidates(citation.book, on_date):
-            first = self._find_law(book_code, section_slugs)
+            first = self._find_law(
+                book_code,
+                section_slugs,
+                citation.book,
+                on_date,
+                article=citation.unit == "article",
+            )
             if first is not None:
                 break
 

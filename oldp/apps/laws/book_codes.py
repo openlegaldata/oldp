@@ -52,47 +52,115 @@ _ORDINALS = {
 }
 
 _SGB_ROMAN_RE = re.compile(r"^sgb[ -]?([ivx]+)$")
-_SGB_WRITTEN_RE = re.compile(r"^(\w+) buch (?:des )?sozialgesetzbuch(?:s|es)?$")
+_SGB_WRITTEN_RE = re.compile(
+    r"^(?:(\w+) buch (?:des )?sozialgesetzbuch(?:s|es)?|sozialgesetzbuch (\w+) buch)$"
+)
+
+#: "Markengesetzes" -> "Markengesetz", "Strafgesetzbuch(e)s" -> "Strafgesetzbuch"
+_GENITIVE_RE = re.compile(r"(gesetz(?:buch)?)e?s$", re.IGNORECASE)
+
+#: Year that tells apart several laws of the same name ("GKG 2004").
+_YEAR_SUFFIX_RE = re.compile(r" ([0-9]{4})$")
 
 #: SGB IX was replaced as a whole (and renumbered) by the BTHG on this date.
 #: The old and the new text are stored as separate books.
 SGB_IX_REFORM = datetime.date(2018, 1, 1)
 
-#: Cited abbreviation (lower case) -> stored code, for federal law whose stored
-#: code cannot be derived from the cited one. Only unambiguous abbreviations
-#: belong here: "LBG" or "SchulG" exist in several federal states and must stay
-#: unresolved unless the state is known.
+#: Cited abbreviation or name -> stored code, for federal law whose stored code
+#: cannot be derived from the cited one. Keys are lower case, with "ss" for "ß"
+#: and without a genitive ending. A code without its year suffix ("FeV" for
+#: "FeV 2010") leaves the choice between several laws to the lookup.
+#:
+#: Only unambiguous names belong here: "LBG" or "SchulG" exist in several
+#: federal states and must stay unresolved unless the state is known. "HWG" is
+#: both the Heilmittelwerbegesetz and the water act of Hesse. "EGBGB" is missing
+#: because the stored book has only the "§" sections of some of its articles, so
+#: a citation would link to the wrong provision.
 BOOK_CODE_ALIASES = {
+    # Abbreviations
+    "alg ii-v": "AlgIIV 2008",
     "asylg": "AsylVfG 1992",
-    "aufenthaltsgesetz": "AufenthG 2004",
-    "aufenthaltsgesetzes": "AufenthG 2004",
     "baugb": "BBauG",
-    "bürgerlichen gesetzbuchs": "BGB",
-    "bürgerlichen gesetzbuches": "BGB",
     "ds-gvo": "DSGVO",
     "efzg": "EntgFG",
-    "egbgb": "BGBEG",
     "eggvg": "GVGEG",
     "eghgb": "HGBEG",
     "egstgb": "StGBEG",
+    "egvvg": "VVGEG",
     "egzpo": "ZPOEG",
-    "grundgesetz": "GG",
-    "grundgesetzes": "GG",
+    "heizkv": "HeizkostenV",
     "hpflg": "HaftPflG",
     "jbeitrg": "JBeitrO",
+    "kug": "KunstUrhG",
     "kwg": "KredWG",
+    "lwvg": "LwVfG",
+    "schkg": "BeratungsG",
     "stag": "RuStAG",
     "stbo": "StBerG",
+    "uvg": "UhVorschG",
+    "versg": "VersammlG",
     "weg": "WoEigG",
+    "wpflg": "WehrPflG",
     "wpo": "WiPrO",
+    "zdg": "ErsDiG",
     "ärzte-zv": "ZO-Ärzte",
     "zahnärzte-zv": "ZO-Zahnärzte",
+    # Names that differ from the stored title
+    "arzneimittelgesetz": "AMG",
+    "asylverfahrensgesetz": "AsylVfG 1992",
+    "aufenthaltsgesetz": "AufenthG",
+    "baugesetzbuch": "BBauG",
+    "baunutzungsverordnung": "BauNVO",
+    "beamtenrechtsrahmengesetz": "BRRG",
+    "beamtenstatusgesetz": "BeamtStG",
+    "bundeslaufbahnverordnung": "BLV",
+    "bundesversorgungsgesetz": "BVG",
+    "bundesvertriebenengesetz": "BVFG",
+    "bürgerlichen gesetzbuch": "BGB",
+    "fahrerlaubnis-verordnung": "FeV",
+    "fahrerlaubnisverordnung": "FeV",
+    "gmbh-gesetz": "GmbHG",
+    "grundgesetz": "GG",
+    "handwerksordnung": "HwO",
+    "infektionsschutzgesetz": "IfSG",
+    "krankenhausentgeltgesetz": "KHEntgG",
+    "krankenhausfinanzierungsgesetz": "KHG",
+    "markengesetz": "MarkenG",
+    "rechtsanwaltsvergütungsgesetz": "RVG",
+    "soldatengesetz": "SG",
+    "strafprozessordnung": "StPO",
+    "versicherungsvertragsgesetz": "VVG",
+    "wasserhaushaltsgesetz": "WHG",
+    "zivilprozessordnung": "ZPO",
 }
 
 
 def normalize_book_code(code: str) -> str:
     """Collapse whitespace, including the no-break spaces common in judgments."""
     return re.sub(r"\s+", " ", code or "").strip()
+
+
+def strip_year(code: str) -> str:
+    """Stored code without its year suffix: ``"GKG 2004"`` -> ``"GKG"``."""
+    return _YEAR_SUFFIX_RE.sub("", code)
+
+
+def is_later_law(code: str, cited: str, on_date: datetime.date | None) -> bool:
+    """Whether the stored ``code`` names a law from after ``on_date``.
+
+    A decision of 2001 that cites the "GKG" does not mean the "GKG 2004", whose
+    sections are numbered differently. Never true if the citation itself states
+    the year, if the date is unknown, or for codes without a year suffix.
+
+    Args:
+        code: Stored law book code.
+        cited: Law book code as cited.
+        on_date: Date of the citing document.
+    """
+    match = _YEAR_SUFFIX_RE.search(code)
+    if match is None or on_date is None or match.group(1) in cited:
+        return False
+    return int(match.group(1)) > on_date.year
 
 
 def book_code_candidates(code: str, on_date: datetime.date | None = None) -> list[str]:
@@ -119,15 +187,19 @@ def book_code_candidates(code: str, on_date: datetime.date | None = None) -> lis
     if match := _SGB_ROMAN_RE.match(key):
         number = _ROMAN.get(match.group(1))
     elif match := _SGB_WRITTEN_RE.match(key):
-        number = _ORDINALS.get(match.group(1))
+        number = _ORDINALS.get(match.group(1) or match.group(2))
 
     if number == 9 and (on_date is None or on_date >= SGB_IX_REFORM):
         candidates.append("SGB 9 2018")
     elif number is not None:
         candidates.append(f"SGB {number}")
 
-    if key in BOOK_CODE_ALIASES:
-        candidates.append(BOOK_CODE_ALIASES[key])
+    base_form = _GENITIVE_RE.sub(r"\1", normalized)
+    if base_form != normalized:
+        candidates.append(base_form)  # may be the stored title
+    alias = BOOK_CODE_ALIASES.get(base_form.lower().replace("ß", "ss"))
+    if alias is not None:
+        candidates.append(alias)
 
     return candidates
 
@@ -136,11 +208,12 @@ def find_book(code: str, on_date: datetime.date | None = None, queryset=None):
     """The latest accepted revision of the law book cited as ``code``.
 
     Tries every candidate code as it is, then with a year suffix ("UWG" is
-    stored as "UWG 2004"; the newest one wins if there are several).
+    stored as "UWG 2004"; the newest one wins if there are several). Laws from
+    after ``on_date`` are left out, see :func:`is_later_law`.
 
     Args:
         code: Law book code as cited.
-        on_date: Date of the citing document, see :func:`book_code_candidates`.
+        on_date: Date of the citing document.
         queryset: ``LawBook`` queryset to search. Defaults to the latest
             accepted revisions.
 
@@ -158,9 +231,9 @@ def find_book(code: str, on_date: datetime.date | None = None, queryset=None):
         lambda c: Q(code__iregex=rf"^{re.escape(c)} [0-9]{{4}}$"),
     ):
         for candidate in candidates:
-            book = (
-                queryset.filter(condition(candidate)).order_by("-revision_date").first()
-            )
-            if book is not None:
-                return book
+            for book in queryset.filter(condition(candidate)).order_by(
+                "-revision_date"
+            ):
+                if not is_later_law(book.code, code, on_date):
+                    return book
     return None
