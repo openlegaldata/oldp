@@ -87,6 +87,7 @@
 <li class="toctree-l3"><a class="reference internal" href="#examples">Examples</a></li>
 </ul>
 </li>
+<li class="toctree-l2"><a class="reference internal" href="#unassigned-citations">Unassigned citations</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="django.html">Django - Notes &amp; Useful commands</a></li>
@@ -226,6 +227,35 @@ batch run.</p>
 </pre></div>
 </div>
 </section>
+</section>
+<section id="unassigned-citations">
+<h2>Unassigned citations<a class="headerlink" href="#unassigned-citations" title="Link to this heading"></a></h2>
+<p>A citation whose target is not found is kept as an unassigned <code class="docutils literal notranslate"><span class="pre">Reference</span></code>. How
+targets are looked up:</p>
+<ul class="simple">
+<li><p><strong>Laws:</strong> by the cited book code, then by the codes the book may be stored
+under (<code class="docutils literal notranslate"><span class="pre">oldp/apps/laws/book_codes.py</span></code>): <code class="docutils literal notranslate"><span class="pre">SGB</span> <span class="pre">V</span></code> is stored as <code class="docutils literal notranslate"><span class="pre">SGB</span> <span class="pre">5</span></code>, <code class="docutils literal notranslate"><span class="pre">AO</span></code> as
+<code class="docutils literal notranslate"><span class="pre">AO</span> <span class="pre">1977</span></code>, <code class="docutils literal notranslate"><span class="pre">BauGB</span></code> as <code class="docutils literal notranslate"><span class="pre">BBauG</span></code>. Add further abbreviations to
+<code class="docutils literal notranslate"><span class="pre">BOOK_CODE_ALIASES</span></code>, but only unambiguous ones: <code class="docutils literal notranslate"><span class="pre">SchulG</span></code> exists in several
+federal states. The REST and MCP citation lookups use the same rules.</p></li>
+<li><p><strong>Cases:</strong> by court and file number. If the court is missing or unknown, the
+decision date stated right before the file number decides (“Urteil vom
+9. August 2022 - VI ZR 1244/20”). It must match exactly, and only one
+published case may have that file number and date.</p></li>
+</ul>
+<p>Citations are resolved when a case is processed. To retry the unassigned ones
+later:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># After importing cases or law books: only cases that cite something new</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>resolve_unassigned_references<span class="w"> </span>--imported-since<span class="w"> </span><span class="m">2026</span>-12-01
+
+<span class="c1"># After changing the rules above: all cases (try --dry-run first)</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>resolve_unassigned_references<span class="w"> </span>--dry-run<span class="w"> </span>--limit<span class="w"> </span><span class="m">5000</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>resolve_unassigned_references<span class="w"> </span>--min-case-id<span class="w"> </span><span class="m">120000</span><span class="w">   </span><span class="c1"># resume</span>
+</pre></div>
+</div>
+<p>The search index and the citing counts are derived from references. Add
+<code class="docutils literal notranslate"><span class="pre">--mark-updated</span></code> to set <code class="docutils literal notranslate"><span class="pre">updated_date</span></code> on the changed cases, so that an index
+update by date includes them, and run <code class="docutils literal notranslate"><span class="pre">update_citing_counts</span></code> afterwards.</p>
 </section>
 </section>
 
