@@ -28,6 +28,7 @@ from rest_framework.response import Response
 
 from oldp.apps.references.filters import ReferenceFilter
 from oldp.apps.references.models import Reference
+from oldp.apps.references.permissions import CitationAccessPermission
 from oldp.apps.references.serializers import (
     CitationValidationResponseSerializer,
     ReferenceSerializer,
@@ -54,9 +55,13 @@ class ReferenceViewSet(
     - slug-based access without a prior id round-trip
       (``?cited_by_law__book__slug=bgb&cited_by_law__slug=823``);
     - aggregate / analytical queries over the full reference table.
+
+    Open to everyone by default; a deployment can restrict it, together with
+    the nested actions, to signed-in users (setting
+    `API_CITATIONS_REQUIRE_AUTH`).
     """
 
-    permission_classes = [AllowAny]
+    permission_classes = [CitationAccessPermission]
     queryset = (
         Reference.objects.select_related("case", "case__court", "law", "law__book")
         .prefetch_related(

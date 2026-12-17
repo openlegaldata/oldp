@@ -290,6 +290,26 @@ payload shapes match across the two **agent-facing** surfaces. The
 (or `?cited_case=<id>`) renders the same Elasticsearch-backed result
 set with facets and pagination.
 
+### Access
+
+A deployment can restrict the nested actions and the flat
+`/api/references/` to signed-in users (see
+[Configuration](../configuration.md#rest-api-citation-access)), so send your
+[API token](#authentication) with every request, as in the examples below. A
+request without credentials is then answered with `401`:
+
+```json
+{
+  "message": "The citation API is only available to signed-in users. Create a free account at https://de.openlegaldata.io/accounts/signup/, create an API token at https://de.openlegaldata.io/accounts/api/ and send it with your request in the header \"Authorization: Token <your token>\".",
+  "code": "citations_authentication_required"
+}
+```
+
+`/api/citations/validate/` is not affected. To get the whole citation graph,
+download the
+[legal-citation-graph-germany](https://huggingface.co/datasets/openlegaldata/legal-citation-graph-germany)
+dataset instead of walking through these endpoints.
+
 ### Nested actions on cases & laws
 
 Map 1:1 to the natural questions about a single case or law section.
