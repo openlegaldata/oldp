@@ -105,3 +105,8 @@ docker run -e DATABASE_URL="sqlite:///db/db.sqlite" -it oldp python manage.py ru
 
 
 ```
+
+The image installs the exact versions pinned in `uv.lock` into `/opt/venv`. The build
+fails if `uv.lock` is out of date with `pyproject.toml`; run `make lock` to update it.
+To add a package to a running container, use `uv pip install --python /opt/venv <package>`
+(plain `pip` installs outside that environment).
