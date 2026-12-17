@@ -8,4 +8,4 @@ crawlers millions of search pages to fetch. main.js opens the popover.
 {% else %}
 <button type="button" class="reference-unassigned" data-reference-id="{{ ref.pk }}" data-citation-kind="{{ ref.to|citation_kind }}" aria-haspopup="dialog" aria-expanded="false">{{ ref.get_title }}</button>
 {% endif %}
-<span class="badge badge-secondary">{{ ref_group|length }}x</span>
+{% if ref_group|length > 1 %}<span class="badge badge-secondary">{{ ref_group|length }}x</span>{% endif %}

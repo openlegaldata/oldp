@@ -155,6 +155,22 @@ class CasePageTestCase(CitationTestCase):
         self.assertIn(f'data-reference-id="{self.ref.pk}"', second)
 
 
+class ReferenceCountTestCase(CitationTestCase):
+    def counts(self):
+        cache.clear()
+        html = self.client.get(self.source.get_absolute_url()).content.decode()
+        return re.findall(r'class="badge badge-secondary">(\d+x)<', html)
+
+    def test_count_is_shown_for_repeated_citations_only(self):
+        self.assertEqual(self.counts(), [])
+        self.cite(self.source, "VI\xa0ZR 1244/20")
+        self.assertEqual(self.counts(), ["2x"])
+
+    def test_spacing_does_not_split_the_count(self):
+        self.cite(self.source, "VI ZR 1244/20")
+        self.assertEqual(self.counts(), ["2x"])
+
+
 class CitationInfoTestCase(CitationTestCase):
     def test_matches_and_citing_count(self):
         self.cite(self.case("8 Z 2/23"), "VI\xa0ZR 1244/20", refs=2)

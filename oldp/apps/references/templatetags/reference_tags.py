@@ -3,6 +3,7 @@
 from django import template
 
 from oldp.apps.references.citation_text import citation_kind as _citation_kind
+from oldp.apps.references.citation_text import normalize_citation
 
 register = template.Library()
 
@@ -48,9 +49,14 @@ def split_by_assignment(grouped_references):
     """Split reference groups into ``assigned`` and ``unassigned`` lists.
 
     All references of a group have the same target, so the first one decides.
+    Unassigned citations that differ only in spacing (normal or no-break spaces)
+    become one group.
     """
-    split = {"assigned": [], "unassigned": []}
+    assigned, unassigned = [], {}
     for ref_group in grouped_references.values():
-        key = "assigned" if ref_group[0].is_assigned() else "unassigned"
-        split[key].append(ref_group)
-    return split
+        if ref_group[0].is_assigned():
+            assigned.append(ref_group)
+        else:
+            text = normalize_citation(ref_group[0].to or "")
+            unassigned.setdefault(text, []).extend(ref_group)
+    return {"assigned": assigned, "unassigned": list(unassigned.values())}
