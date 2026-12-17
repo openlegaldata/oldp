@@ -213,11 +213,34 @@ class SuggestViewTestCase(CitationTestCase):
             ("https://example.com/law/bgb/823", self.law),
             ("§ 823 BGB", self.law),
             ("VI ZR 1244/20", self.target),
+            # Looser spellings
+            (f"example.com{self.target.get_absolute_url()}?x=1", self.target),
+            ("823 BGB", self.law),
+            ("bgb 823", self.law),
+            ("BGB § 823", self.law),
+            ("§ 823 bgb", self.law),
+            ("AAA VI ZR 1244/20", self.target),
+            ("AAA, Urteil vom 9. März 2021 - VI ZR 1244/20", self.target),
         ):
             with self.subTest(typed=typed):
+                CitationSuggestion.objects.all().delete()
                 self.client.post(self.suggest_url(), {"target": typed})
-                # The second suggestion replaces the first.
                 self.assertEqual(CitationSuggestion.objects.get().target, target)
+
+    def test_second_suggestion_replaces_the_first(self):
+        self.client.force_login(self.user)
+        for typed, target in (
+            ("§ 823 BGB", self.law),
+            ("VI ZR 1244/20", self.target),
+        ):
+            self.client.post(self.suggest_url(), {"target": typed})
+            self.assertEqual(CitationSuggestion.objects.get().target, target)
+
+    def test_part_of_a_file_number_does_not_match(self):
+        self.case("4 W 69/26")
+        for typed in ("14 W 69/26", "III 4 W 69/26", "3 4 W 69/26"):
+            with self.subTest(typed=typed):
+                self.assertEqual(suggestions.find_targets(typed), [])
 
     def test_ambiguous_target_has_to_be_chosen(self):
         self.case("1 K 10/20", court=0)

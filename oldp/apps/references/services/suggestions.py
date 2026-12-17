@@ -7,13 +7,13 @@ choose that. Newly extracted references pick up accepted suggestions through
 """
 
 import re
-from urllib.parse import urlsplit
 
 from django.db.models import Q
 from django.utils import timezone
 
 from oldp.apps.cases.cache import invalidate_case_cache
 from oldp.apps.cases.models import Case
+from oldp.apps.laws.book_codes import find_book
 from oldp.apps.laws.models import Law
 from oldp.apps.references.citation_text import (
     CASE,
@@ -35,8 +35,19 @@ from oldp.apps.references.services.citation_lookup import validate_citation
 #: Most entries offered for one citation.
 MAX_MATCHES = 5
 
-_CASE_PATH_RE = re.compile(r"^/case/([-A-Za-z0-9_]+)/?$")
-_LAW_PATH_RE = re.compile(r"^/law/([-a-z0-9_]+)/([-a-z0-9_]+)/?$")
+_CASE_PATH_RE = re.compile(r"(?:^|/)case/([-A-Za-z0-9_]+)/?(?:[?#]|$)")
+_LAW_PATH_RE = re.compile(r"(?:^|/)law/([-a-z0-9_]+)/([-a-z0-9_]+)/?(?:[?#]|$)")
+
+# "823 BGB", "BGB 823", "BGB § 823", "GG Artikel 87a"
+_SECTION = r"(?P<prefix>§+|art(?:ikel|\.)?)?\s*(?P<number>\d+\s?[a-z]?)"
+_CODE = r"(?P<code>[a-zäöü][\wäöüß.-]*(?:\s[ivx]+)?)"
+_LOOSE_LAW_RES = (
+    re.compile(rf"^{_SECTION}\s+{_CODE}$", re.IGNORECASE),
+    re.compile(rf"^{_CODE}\s*{_SECTION}$", re.IGNORECASE),
+)
+
+# A number directly before the rest is part of the file number ("4 W 69/26").
+_NUMBER_RE = re.compile(r"^(?:\d+|[IVXLC]+)[a-z]?$")
 
 
 def _published_cases():
@@ -71,17 +82,55 @@ def find_matches(text: str) -> list[Case | Law]:
     return []
 
 
+def _law_spellings(text: str) -> list[str]:
+    """Usual forms of a loosely written provision ("823 BGB" -> "§ 823 BGB")."""
+    for pattern in _LOOSE_LAW_RES:
+        if match := pattern.match(text):
+            book = find_book(match["code"])
+            if book is None:
+                continue
+            number, code = match["number"].replace(" ", ""), book.code
+            prefix = (match["prefix"] or "").lower()
+            paragraph, article = f"§ {number} {code}", f"Art. {number} {code}"
+            if prefix.startswith("art"):
+                return [article]
+            return [paragraph] if prefix else [paragraph, article]
+    return []
+
+
+def _find_by_trailing_file_number(text: str) -> list[Case]:
+    """Cases for a file number after other words ("BGH, Urteil vom ... - VI ZR 1/22")."""
+    words = text.split()
+    for start in range(1, len(words)):
+        rest = " ".join(words[start:])
+        if "/" not in rest:
+            break
+        if _NUMBER_RE.match(words[start - 1]):
+            continue
+        if matches := find_matches(rest):
+            return matches
+    return []
+
+
 def find_targets(value: str) -> list[Case | Law]:
-    """Like :func:`find_matches`, but also accepts a link to a page here."""
-    value = value.strip()
-    path = urlsplit(value).path if "/case/" in value or "/law/" in value else ""
-    if match := _CASE_PATH_RE.match(path):
+    """Published cases or laws for what a user typed.
+
+    Accepts everything :func:`find_matches` does, links to a page here, and
+    looser spellings: "823 BGB", "BGB § 823", "BGH, VI ZR 1/22".
+    """
+    value = normalize_citation(value)
+    if match := _CASE_PATH_RE.search(value):
         return list(_published_cases().filter(slug=match.group(1)))
-    if match := _LAW_PATH_RE.match(path):
+    if match := _LAW_PATH_RE.search(value):
         return list(
             _published_laws().filter(book__slug=match.group(1), slug=match.group(2))
         )
-    return find_matches(value)
+    if matches := find_matches(value):
+        return matches
+    for spelling in _law_spellings(value):
+        if matches := find_matches(spelling):
+            return matches
+    return _find_by_trailing_file_number(value)
 
 
 def _set_target(ref: Reference, target: Case | Law) -> None:
