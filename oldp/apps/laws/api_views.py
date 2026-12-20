@@ -11,7 +11,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.generics import GenericAPIView
 from rest_framework.mixins import ListModelMixin
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.viewsets import ViewSetMixin
 
@@ -32,6 +32,11 @@ from oldp.apps.laws.serializers import (
     LawSerializer,
 )
 from oldp.apps.laws.services import LawBookCreator, LawCreator
+from oldp.apps.references.permissions import (
+    CITATION_ACTIONS,
+    CitationAccessPermission,
+    citation_request_requires_login,
+)
 from oldp.apps.references.serializers import (
     ForwardReferencesResponseSerializer,
 )
@@ -84,6 +89,8 @@ class LawViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
         action = getattr(self, "action", None)
         if action in ["create", "update", "partial_update", "destroy"]:
             return [IsAuthenticated(), HasTokenPermission()]
+        if action in CITATION_ACTIONS:
+            return [CitationAccessPermission(), HasTokenPermission()]
         return [HasTokenPermission()]
 
     def get_serializer_class(self):
@@ -110,7 +117,14 @@ class LawViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
             raise PermissionDenied("Only staff users can update laws.")
         return super().partial_update(request, *args, **kwargs)
 
-    @method_decorator(cache_page_for_anonymous(settings.CACHE_TTL))
+    # No anonymous cache for the citation actions while they need a login:
+    # cache_page would answer with an earlier anonymous result before the
+    # permission check runs.
+    @method_decorator(
+        cache_page_for_anonymous(
+            settings.CACHE_TTL, bypass=citation_request_requires_login
+        )
+    )
     @method_decorator(vary_on_headers("Authorization", "Accept-Language", "Host"))
     def dispatch(self, *args, **kwargs):
         return super().dispatch(*args, **kwargs)
@@ -223,7 +237,7 @@ class LawViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
     # tools.
 
     @swagger_auto_schema(responses={200: ForwardReferencesResponseSerializer})
-    @action(detail=True, methods=["get"], permission_classes=[AllowAny])
+    @action(detail=True, methods=["get"], permission_classes=[CitationAccessPermission])
     def references(self, request, pk=None):
         """Forward references emitted by this law (laws + cases it cites).
 
@@ -238,7 +252,7 @@ class LawViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["get"],
-        permission_classes=[AllowAny],
+        permission_classes=[CitationAccessPermission],
         serializer_class=CaseListSerializer,
     )
     def citing_cases(self, request, pk=None):
@@ -286,7 +300,7 @@ class LawViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["get"],
-        permission_classes=[AllowAny],
+        permission_classes=[CitationAccessPermission],
         serializer_class=LawListSerializer,
     )
     def citing_laws(self, request, pk=None):

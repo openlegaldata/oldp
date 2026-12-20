@@ -730,6 +730,15 @@ class BaseConfiguration(Configuration):
     # Env: DJANGO_API_SEARCH_REQUIRE_AUTH.
     API_SEARCH_REQUIRE_AUTH = values.BooleanValue(False)
 
+    # Restrict the citation graph endpoints of the REST API to signed-in users:
+    # references/, citing_cases/ and citing_laws/ below /api/cases/<id>/ and
+    # /api/laws/<id>/, and the flat /api/references/. Off by default. When on,
+    # a request without credentials gets a 401 that asks the caller to sign in
+    # (see oldp.apps.references.permissions.CitationAccessPermission).
+    # /api/citations/validate/, the website and the MCP tools are not affected.
+    # Env: DJANGO_API_CITATIONS_REQUIRE_AUTH.
+    API_CITATIONS_REQUIRE_AUTH = values.BooleanValue(False)
+
     SWAGGER_SETTINGS = {
         "SECURITY_DEFINITIONS": {
             "api_key": {"type": "apiKey", "in": "header", "name": "Authorization"}

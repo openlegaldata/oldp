@@ -12,13 +12,12 @@ import logging
 import re
 
 from django.conf import settings
-from django.urls import reverse
 from haystack.query import SearchQuerySet
 from rest_framework import serializers
-from rest_framework.exceptions import NotAuthenticated, ValidationError
+from rest_framework.exceptions import ValidationError
 from rest_framework.filters import BaseFilterBackend
-from rest_framework.permissions import BasePermission
 
+from oldp.api.permissions import SignInPermission
 from oldp.apps.search.exceptions import (
     SearchBackendTimeout,
     SearchBackendUnavailable,
@@ -351,34 +350,17 @@ def search_requires_login(request=None) -> bool:
     return bool(getattr(settings, "API_SEARCH_REQUIRE_AUTH", False))
 
 
-class SearchAccessPermission(BasePermission):
+class SearchAccessPermission(SignInPermission):
     """Lets everyone search, or only signed-in users if the deployment says so.
 
-    With ``API_SEARCH_REQUIRE_AUTH`` off (the default) every request passes.
-    With it on, a request without credentials is rejected with a message that
-    says how to sign in. The exception is raised here rather than returning
-    ``False`` because DRF drops a permission's ``message`` for unauthenticated
-    requests and answers with its generic "credentials were not provided".
+    See ``API_SEARCH_REQUIRE_AUTH``.
     """
 
     code = "search_authentication_required"
+    subject = "The search API is"
 
-    def has_permission(self, request, view):
-        if not search_requires_login():
-            return True
-        if request.user and request.user.is_authenticated:
-            return True
-        raise NotAuthenticated(detail=self._message(), code=self.code)
-
-    @staticmethod
-    def _message() -> str:
-        site = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
-        return (
-            "The search API is only available to signed-in users. Create a "
-            f"free account at {site}{reverse('account_signup')}, create an API "
-            f"token at {site}{reverse('account_api')} and send it with your "
-            'request in the header "Authorization: Token <your token>".'
-        )
+    def sign_in_required(self) -> bool:
+        return search_requires_login()
 
 
 class SearchViewMixin:

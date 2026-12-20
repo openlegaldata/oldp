@@ -10,7 +10,7 @@ from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.filters import OrderingFilter
 from rest_framework.mixins import ListModelMixin
-from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 
 from oldp.api import SmallResultsSetPagination
@@ -32,6 +32,11 @@ from oldp.apps.cases.serializers import (
 )
 from oldp.apps.cases.services import CaseCreator
 from oldp.apps.laws.serializers import LawListSerializer
+from oldp.apps.references.permissions import (
+    CITATION_ACTIONS,
+    CitationAccessPermission,
+    citation_request_requires_login,
+)
 from oldp.apps.references.serializers import (
     ForwardReferencesResponseSerializer,
 )
@@ -98,6 +103,8 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
         action = getattr(self, "action", None)
         if action in ["create", "update", "partial_update", "destroy"]:
             return [IsAuthenticated(), HasTokenPermission()]
+        if action in CITATION_ACTIONS:
+            return [CitationAccessPermission(), HasTokenPermission()]
         return [HasTokenPermission()]
 
     def get_serializer_class(self):
@@ -123,7 +130,14 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
             raise PermissionDenied("Only staff users can update case review status.")
         return super().partial_update(request, *args, **kwargs)
 
-    @method_decorator(cache_page_for_anonymous(settings.CACHE_TTL))
+    # No anonymous cache for the citation actions while they need a login:
+    # cache_page would answer with an earlier anonymous result before the
+    # permission check runs.
+    @method_decorator(
+        cache_page_for_anonymous(
+            settings.CACHE_TTL, bypass=citation_request_requires_login
+        )
+    )
     @method_decorator(vary_on_headers("Authorization", "Accept-Language", "Host"))
     def dispatch(self, *args, **kwargs):
         return super().dispatch(*args, **kwargs)
@@ -267,7 +281,7 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
     # detail object, calls the service, and paginates.
 
     @swagger_auto_schema(responses={200: ForwardReferencesResponseSerializer})
-    @action(detail=True, methods=["get"], permission_classes=[AllowAny])
+    @action(detail=True, methods=["get"], permission_classes=[CitationAccessPermission])
     def references(self, request, pk=None):
         """Forward references emitted by this case (laws + cases it cites)."""
         case = self.get_object()
@@ -277,7 +291,7 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["get"],
-        permission_classes=[AllowAny],
+        permission_classes=[CitationAccessPermission],
         serializer_class=CaseListSerializer,
     )
     def citing_cases(self, request, pk=None):
@@ -316,7 +330,7 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
     @action(
         detail=True,
         methods=["get"],
-        permission_classes=[AllowAny],
+        permission_classes=[CitationAccessPermission],
         serializer_class=LawListSerializer,
     )
     def citing_laws(self, request, pk=None):
