@@ -36,12 +36,12 @@ The MCP server supports two modes:
 
 | Mode | How it works | Rate limit |
 |------|-------------|------------|
-| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). Where the operator configured trusted connector ranges (`DJANGO_MCP_TRUSTED_ANON_CIDRS`, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (`DJANGO_MCP_TRUSTED_ANON_RATE`), which connection setup does not count against |
+| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). Where the operator configured trusted connector ranges (`DJANGO_MCP_TRUSTED_ANON_CIDRS`, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (`DJANGO_MCP_TRUSTED_ANON_RATE`), which connection setup does not count against. Connection setup (`initialize`, `ping`, `tools/list`, ...) never uses up the budget for tool calls: per IP address and per signed-in user it has a bucket of its own (`DJANGO_MCP_SETUP_RATE`, 5,000/hour) |
 | **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (500 requests/hour by default, 1,000 after completing the profile), shared across REST API and MCP |
 
 These are the defaults; both rates are set per deployment with environment variables (see [Configuration](configuration.md#rest-api-rate-limits)).
 
-Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it, custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.
+Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it (except MCP connection setup, see above), custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.
 
 The `whoami` tool (and `GET /api/whoami/` on the REST side) reports this from inside a conversation: whether the connection is signed in, the rate-limit tier, and how much of the budget is left. See [Account](#account).
 

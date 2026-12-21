@@ -150,9 +150,44 @@ class MCPAnonThrottleTests(TestCase):
         self.assertFalse(self._post("160.79.104.11", [{"method": "initialize"}, call]))
 
     @override_settings(MCP_ANON_RATE="2/hour")
-    def test_setup_counts_against_per_ip_bucket(self):
-        results = [self._post("8.8.8.8", {"method": "initialize"}) for _ in range(3)]
+    def test_setup_does_not_use_up_the_per_ip_budget(self):
+        """A client that pings all the time can still call tools."""
+        for method in ("ping", "initialize", "tools/list", "ping", "ping"):
+            self.assertTrue(self._post("8.8.8.8", {"method": method}))
+        results = [self._post("8.8.8.8", {"method": "tools/call"}) for _ in range(3)]
         self.assertEqual(results, [True, True, False])
+        # Setup still works when the budget for tool calls is used up.
+        self.assertTrue(self._post("8.8.8.8", {"method": "ping"}))
+
+    @override_settings(MCP_SETUP_RATE="3/hour")
+    def test_setup_has_its_own_limit_per_ip(self):
+        results = [self._post("8.8.8.8", {"method": "ping"}) for _ in range(4)]
+        self.assertEqual(results, [True, True, True, False])
+        self.assertTrue(self._post("8.8.4.4", {"method": "ping"}))
+        # A used-up setup bucket does not block tool calls.
+        self.assertTrue(self._post("8.8.8.8", {"method": "tools/call"}))
+
+    @override_settings(MCP_ANON_RATE="1/hour")
+    def test_tool_call_in_a_batch_with_setup_counts_as_a_tool_call(self):
+        batch = [{"method": "ping"}, {"method": "tools/call"}]
+        self.assertEqual(
+            [self._post("8.8.8.8", batch) for _ in range(2)], [True, False]
+        )
+
+    @override_settings(MCP_SETUP_RATE="1/hour")
+    def test_rejected_setup_reports_a_wait_time(self):
+        throttle = MCPAnonThrottle()
+        request = self.factory.post(
+            "/mcp",
+            data=json.dumps({"method": "ping"}),
+            content_type="application/json",
+            REMOTE_ADDR="8.8.8.8",
+        )
+        request.user = None
+        self.assertTrue(throttle.allow_request(request, None))
+        self.assertFalse(throttle.allow_request(request, None))
+        self.assertGreater(throttle.wait(), 0)
+        self.assertEqual(throttle.describe_bucket(throttle.key), "setup")
 
 
 @override_settings(
@@ -263,6 +298,39 @@ class MCPUserThrottleTests(TestCase):
         cache.clear()
         self.factory = RequestFactory()
         self.throttle = MCPUserThrottle()
+
+    def _post_as(self, user, method, auth=None):
+        request = self.factory.post(
+            "/mcp",
+            data=json.dumps({"method": method}),
+            content_type="application/json",
+        )
+        request.user = user
+        request.auth = auth
+        return MCPUserThrottle().allow_request(request, None)
+
+    @override_settings(REST_FRAMEWORK={"DEFAULT_THROTTLE_RATES": {"user": "2/hour"}})
+    def test_setup_does_not_use_up_the_user_budget(self):
+        user = User.objects.create_user(username="mcp-ping-user")
+        for _ in range(5):
+            self.assertTrue(self._post_as(user, "ping"))
+        results = [self._post_as(user, "tools/call") for _ in range(3)]
+        self.assertEqual(results, [True, True, False])
+        self.assertTrue(self._post_as(user, "ping"))
+
+    @override_settings(MCP_SETUP_RATE="2/hour")
+    def test_setup_has_its_own_limit_per_user(self):
+        user = User.objects.create_user(username="mcp-ping-loop-user")
+        other = User.objects.create_user(username="mcp-other-user")
+        results = [self._post_as(user, "ping") for _ in range(3)]
+        self.assertEqual(results, [True, True, False])
+        self.assertTrue(self._post_as(other, "ping"))
+        self.assertTrue(self._post_as(user, "tools/call"))
+
+    def test_account_with_rate_zero_is_blocked_for_setup_too(self):
+        user = User.objects.create_user(username="mcp-zero-user")
+        token = APIToken.objects.create(user=user, name="zero", rate_limit=0)
+        self.assertFalse(self._post_as(user, "ping", auth=token))
 
     def test_returns_none_for_anonymous(self):
         request = self.factory.get("/mcp")
