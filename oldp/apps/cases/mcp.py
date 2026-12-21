@@ -155,6 +155,11 @@ class CaseTools(MCPToolset):
         snippets. Does NOT return full case text - use get_case to retrieve
         complete content.
 
+        Every word of the query must occur in a case, so a few precise terms
+        work better than a long list. If nothing contains all of them, the
+        search is repeated for cases that contain most of the words; the
+        response then has ``relaxed: true`` and a ``message``.
+
         The citation filters compose with ``query`` so you can answer
         "cases citing § 823 BGB that mention 'Mietrecht'" in one call —
         pass ``query="Mietrecht"`` together with ``cited_law_book="bgb"``
@@ -202,61 +207,82 @@ class CaseTools(MCPToolset):
 
         try:
             from oldp.apps.search.api import SearchQueryBuilder
+            from oldp.apps.search.relaxed import (
+                RELAXED_MESSAGE,
+                relaxed_query_text,
+                relaxed_text_query,
+            )
             from oldp.apps.search.utils import (
                 apply_citation_filter,
                 narrow_to_model,
                 prepare_search_query,
             )
 
-            builder = SearchQueryBuilder()
-            builder.filter_models([Case])
-            builder.filter_review_status("accepted")
-            builder.apply_highlight()
-            builder.apply_date_range(start_date, end_date)
-            sqs = builder.build().auto_query(prepare_search_query(query))
+            def build_sqs(with_text):
+                """The search with all filters; ``with_text`` adds the query text."""
+                builder = SearchQueryBuilder()
+                builder.filter_models([Case])
+                builder.filter_review_status("accepted")
+                builder.apply_highlight()
+                builder.apply_date_range(start_date, end_date)
+                sqs = builder.build()
+                if with_text:
+                    sqs = sqs.auto_query(prepare_search_query(query))
 
-            # Constrain to the Case index. The custom SearchBackend silently
-            # drops the .models() filter applied via filter_models above, so
-            # without this guard a query that also matches Law text (e.g.
-            # "Schadensersatz") would leak Law results. Filter-context narrow
-            # (not .filter) also stops the navigational match_phrase boost from
-            # surfacing a Law doc in this Case-only search — see
-            # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
-            sqs = narrow_to_model(sqs, "Case")
+                # Constrain to the Case index. The custom SearchBackend silently
+                # drops the .models() filter applied via filter_models above, so
+                # without this guard a query that also matches Law text (e.g.
+                # "Schadensersatz") would leak Law results. Filter-context narrow
+                # (not .filter) also stops the navigational match_phrase boost from
+                # surfacing a Law doc in this Case-only search — see
+                # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
+                sqs = narrow_to_model(sqs, "Case")
 
-            # Hide cases with bogus future dates. Applied as a filter-context
-            # narrow (NOT a scoring .filter) so it does not pollute the
-            # exact_matches boost / break file-number ranking — see
-            # narrow_exclude_future_dated_cases.
-            sqs = narrow_exclude_future_dated_cases(sqs)
+                # Hide cases with bogus future dates. Applied as a filter-context
+                # narrow (NOT a scoring .filter) so it does not pollute the
+                # exact_matches boost / break file-number ranking — see
+                # narrow_exclude_future_dated_cases.
+                sqs = narrow_exclude_future_dated_cases(sqs)
 
-            if court_code:
-                sqs = sqs.filter(court_exact=court_code)
-            if decision_type:
-                sqs = sqs.filter(decision_type_exact=decision_type)
+                if court_code:
+                    sqs = sqs.filter(court_exact=court_code)
+                if decision_type:
+                    sqs = sqs.filter(decision_type_exact=decision_type)
 
-            # Citation filter (law section OR case id). The clamp on
-            # ``facet_model_name_exact="Case"`` applied inside the helper
-            # is redundant here (we applied it above) but harmless.
-            sqs = apply_citation_filter(
-                sqs,
-                {
-                    "cited_law_book": cited_law_book,
-                    "cited_law_section": cited_law_section,
-                    "cited_case": str(cited_case_id) if cited_case_id else "",
-                },
-            )
+                # Citation filter (law section OR case id). The clamp on
+                # ``facet_model_name_exact="Case"`` applied inside the helper
+                # is redundant here (we applied it above) but harmless.
+                sqs = apply_citation_filter(
+                    sqs,
+                    {
+                        "cited_law_book": cited_law_book,
+                        "cited_law_section": cited_law_section,
+                        "cited_case": str(cited_case_id) if cited_case_id else "",
+                    },
+                )
 
-            # Optional ordering. Default leaves ES relevance scoring.
-            if sort == "date":
-                sqs = sqs.order_by("-date")
-            elif sort == "most_cited":
-                sqs = sqs.order_by("-citing_cases_count")
+                # Optional ordering. Default leaves ES relevance scoring.
+                if sort == "date":
+                    sqs = sqs.order_by("-date")
+                elif sort == "most_cited":
+                    sqs = sqs.order_by("-citing_cases_count")
+                return sqs
 
             # Materialise the limited slice first. If it's empty we skip the
             # total-count round-trip entirely; otherwise we ask ES for the
             # total once.
+            sqs = build_sqs(with_text=True)
             sliced = list(sqs[:limit])
+            total = None
+            relaxed = False
+            if not sliced and (relaxed_text := relaxed_query_text(query)):
+                # Nothing contains every term: search once more for documents
+                # that contain most of them, and say so in the response.
+                sqs = build_sqs(with_text=False)
+                with relaxed_text_query(relaxed_text):
+                    sliced = list(sqs[:limit])
+                    total = sqs.count() if sliced else 0
+                relaxed = bool(sliced)
             if not sliced:
                 return with_limit_meta(
                     {
@@ -318,9 +344,14 @@ class CaseTools(MCPToolset):
             for item in results:
                 item["file_number"] = file_numbers.get(item["id"])
 
-            total = sqs.count()
+            if total is None:
+                total = sqs.count()
+            response = {"total": total, "sort": sort, "results": results}
+            if relaxed:
+                response["relaxed"] = True
+                response["message"] = RELAXED_MESSAGE
             return with_limit_meta(
-                {"total": total, "sort": sort, "results": results},
+                response,
                 requested=requested_limit,
                 applied=limit,
                 was_clamped=limit_was_clamped,

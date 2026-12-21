@@ -345,6 +345,11 @@ class LawTools(MCPToolset):
         return full text - use get_law_section to retrieve the complete
         content of a specific section.
 
+        Every word of the query must occur in a section. If nothing contains
+        all of them, the search is repeated for sections that contain most
+        of the words; the response then has ``relaxed: true`` and a
+        ``message``.
+
         Args:
             query: Search query text (supports Lucene syntax).
             book_code: Optional filter by law book code, any case (e.g.
@@ -359,22 +364,14 @@ class LawTools(MCPToolset):
 
         try:
             from oldp.apps.search.api import SearchQueryBuilder
+            from oldp.apps.search.relaxed import (
+                RELAXED_MESSAGE,
+                relaxed_query_text,
+                relaxed_text_query,
+            )
             from oldp.apps.search.utils import narrow_to_model, prepare_search_query
 
-            builder = SearchQueryBuilder()
-            builder.filter_models([Law])
-            builder.filter_review_status("accepted")
-            builder.apply_highlight()
-            sqs = builder.build().auto_query(prepare_search_query(query))
-
-            # Constrain to the Law index. The custom SearchBackend silently
-            # drops the .models() filter applied via filter_models above, so
-            # without this guard the query also matches Case documents.
-            # Filter-context narrow (not .filter) keeps a navigational lookup
-            # ("bgb 123") eligible for the exact-match boost — see
-            # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
-            sqs = narrow_to_model(sqs, "Law")
-
+            stored_codes = []
             if book_code:
                 # ``book_code_exact`` is a keyword field holding the code as
                 # stored ("BranntwMonG"), so match it with the stored
@@ -383,12 +380,43 @@ class LawTools(MCPToolset):
                 stored_codes = _stored_book_codes(book_code)
                 if not stored_codes:
                     return _book_not_found(book_code)
-                sqs = sqs.filter(book_code_exact__in=stored_codes)
+
+            def build_sqs(with_text):
+                """The search with all filters; ``with_text`` adds the query text."""
+                builder = SearchQueryBuilder()
+                builder.filter_models([Law])
+                builder.filter_review_status("accepted")
+                builder.apply_highlight()
+                sqs = builder.build()
+                if with_text:
+                    sqs = sqs.auto_query(prepare_search_query(query))
+
+                # Constrain to the Law index. The custom SearchBackend silently
+                # drops the .models() filter applied via filter_models above, so
+                # without this guard the query also matches Case documents.
+                # Filter-context narrow (not .filter) keeps a navigational lookup
+                # ("bgb 123") eligible for the exact-match boost — see
+                # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
+                sqs = narrow_to_model(sqs, "Law")
+                if stored_codes:
+                    sqs = sqs.filter(book_code_exact__in=stored_codes)
+                return sqs
 
             # Materialise the limited slice first so we can return results
             # without triggering a second ES round-trip when the caller
             # doesn't need a total.
+            sqs = build_sqs(with_text=True)
             sliced = list(sqs[:limit])
+            total = None
+            relaxed = False
+            if not sliced and (relaxed_text := relaxed_query_text(query)):
+                # Nothing contains every term: search once more for sections
+                # that contain most of them, and say so in the response.
+                sqs = build_sqs(with_text=False)
+                with relaxed_text_query(relaxed_text):
+                    sliced = list(sqs[:limit])
+                    total = sqs.count() if sliced else 0
+                relaxed = bool(sliced)
             results = []
             for result in sliced:
                 snippets = []
@@ -426,9 +454,14 @@ class LawTools(MCPToolset):
                 )
 
             # Single ES count round-trip, only if we got results.
-            total = sqs.count()
+            if total is None:
+                total = sqs.count()
+            response = {"total": total, "results": results}
+            if relaxed:
+                response["relaxed"] = True
+                response["message"] = RELAXED_MESSAGE
             return with_limit_meta(
-                {"total": total, "results": results},
+                response,
                 requested=requested_limit,
                 applied=limit,
                 was_clamped=limit_was_clamped,

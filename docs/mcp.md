@@ -192,6 +192,21 @@ The REST API has its own switch, `DJANGO_API_SEARCH_REQUIRE_AUTH` (see
 See [Search](searching.md) for the full filter matrix and combined-search
 examples across all three surfaces.
 
+#### Searches without a hit
+
+`search_cases` and `search_laws` require every word of the query and every
+quoted phrase as written. If that finds nothing, the search is repeated once
+in a relaxed form: the words are searched singly and most of them must occur
+(Elasticsearch `minimum_should_match` `2<70%`: 2 of 3 words, 3 of 5, 7 of
+10). The filters (court, dates, book, citation) stay required. The response
+then carries `relaxed: true` and a `message` saying that the hits do not
+contain every term.
+
+A query is not relaxed if it has fewer than three words and no quoted phrase,
+or if it uses search syntax (field queries, wildcards, `OR`, `NOT`,
+exclusions). The web search and the REST search are unchanged. See
+`oldp/apps/search/relaxed.py`.
+
 `filter_cases` returns the newest cases first with `total` and `has_more`.
 Each of its database queries runs under a time limit
 (`DJANGO_MCP_DB_STATEMENT_TIMEOUT`, default 3 seconds; MariaDB
