@@ -63,20 +63,21 @@ Only accepted content is listed: the sitemaps query as an anonymous user.
 
 - **Queryset:** accepted cases, ordered by pk, loading only `slug` and `updated_date`.
 - **Priority:** 1.0
-- **Change frequency:** daily
+- **Change frequency:** not set. Decisions rarely change after publication;
+  `lastmod` (the case's `updated_date`) tells crawlers when one did.
 
 ### CourtSitemap (`oldp/apps/courts/sitemaps.py`)
 
 - **Queryset:** accepted courts, ordered by pk.
 - **Priority:** 0.6
-- **Change frequency:** default (not set)
+- **Change frequency:** not set
 
 ### LawSitemap (`oldp/apps/laws/sitemaps.py`)
 
 - **Queryset:** accepted laws where `book__latest=True`, ordered by pk, loading
   only the law slug, book slug and `updated_date`.
 - **Priority:** 0.9
-- **Change frequency:** default (not set)
+- **Change frequency:** not set
 
 ## robots.txt integration
 
