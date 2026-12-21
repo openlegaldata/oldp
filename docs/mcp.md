@@ -192,6 +192,31 @@ The REST API has its own switch, `DJANGO_API_SEARCH_REQUIRE_AUTH` (see
 See [Search](searching.md) for the full filter matrix and combined-search
 examples across all three surfaces.
 
+#### Match mode (`search_cases`, `search_laws`)
+
+`match_mode="all"` (default) requires every word of the query and every
+quoted phrase as written. Nothing is relaxed on its own: a search without a
+hit returns an empty result, and its `message` points to `match_mode="most"`
+when that could help.
+
+`match_mode="most"` searches the words singly, and most of them must occur
+(Elasticsearch `minimum_should_match` `2<70%`: 2 of 3 words, 3 of 5, 7 of
+10). Quotes are ignored; the filters (court, dates, book, citation) stay
+required. Documents with all words still rank first. It is meant for the long
+keyword lists that language-model clients send.
+
+`"most"` is not applied, and the search stays strict, if the query has fewer
+than three words and no quoted phrase, contains a file number (`VI ZR
+123/22`: a lookup of one decision), or uses search syntax (field queries,
+wildcards, `OR`, `NOT`, exclusions). The response always echoes the applied
+`match_mode`, with a `match_mode_note` when `"most"` was asked for but not
+applied. Any other value is an error.
+
+The threshold is fixed on purpose: the tools expose the intent ("all" or
+"most"), not Elasticsearch parameters, so the backend can change without
+breaking clients. The web search, the REST search and `search_legal` have no
+such mode and are built as before. See `oldp/apps/search/relaxed.py`.
+
 `filter_cases` returns the newest cases first with `total` and `has_more`.
 Each of its database queries runs under a time limit
 (`DJANGO_MCP_DB_STATEMENT_TIMEOUT`, default 3 seconds; MariaDB

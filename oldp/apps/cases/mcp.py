@@ -148,12 +148,16 @@ class CaseTools(MCPToolset):
         cited_case_id: int = 0,
         sort: str = "relevance",
         limit: int = 10,
+        match_mode: str = "all",
     ) -> dict:
         """Full-text search for German court cases via Elasticsearch.
 
         Returns matching cases (with ``file_number``) and highlighted
         snippets. Does NOT return full case text - use get_case to retrieve
         complete content.
+
+        Every word of the query must occur in a case, so a few precise terms
+        work better than a long list (see ``match_mode``).
 
         The citation filters compose with ``query`` so you can answer
         "cases citing § 823 BGB that mention 'Mietrecht'" in one call —
@@ -190,6 +194,13 @@ class CaseTools(MCPToolset):
             limit: Maximum results (default 10, max 50). Values above 50 are
                 clamped; the response then includes ``limit_clamped: true``
                 and the original ``requested_limit``.
+            match_mode: "all" (default): every word and every quoted phrase
+                must occur. "most": the words are searched singly and most
+                of them must occur (2 of 3, 3 of 5, 7 of 10); quotes are
+                ignored and filters stay required. Use it for a long
+                keyword list that found nothing. It needs at least three
+                words and is not applied to queries with search syntax or a
+                file number. The response echoes the applied ``match_mode``.
         """
         if sort not in SEARCH_SORTS:
             return {
@@ -197,75 +208,101 @@ class CaseTools(MCPToolset):
                     f"Invalid sort '{sort}'. Use one of: {', '.join(SEARCH_SORTS)}."
                 ),
             }
+        from oldp.apps.search.relaxed import invalid_match_mode_error
+
+        if error := invalid_match_mode_error(match_mode):
+            return error
         requested_limit = limit
         limit, limit_was_clamped = clamp_limit(limit, maximum=50)
 
         try:
             from oldp.apps.search.api import SearchQueryBuilder
+            from oldp.apps.search.relaxed import (
+                match_mode_meta,
+                relaxed_text_query,
+                text_for_match_mode,
+                zero_hit_hint,
+            )
             from oldp.apps.search.utils import (
                 apply_citation_filter,
                 narrow_to_model,
                 prepare_search_query,
             )
 
-            builder = SearchQueryBuilder()
-            builder.filter_models([Case])
-            builder.filter_review_status("accepted")
-            builder.apply_highlight()
-            builder.apply_date_range(start_date, end_date)
-            sqs = builder.build().auto_query(prepare_search_query(query))
+            def build_sqs(with_text):
+                """The search with all filters; ``with_text`` adds the query text."""
+                builder = SearchQueryBuilder()
+                builder.filter_models([Case])
+                builder.filter_review_status("accepted")
+                builder.apply_highlight()
+                builder.apply_date_range(start_date, end_date)
+                sqs = builder.build()
+                if with_text:
+                    sqs = sqs.auto_query(prepare_search_query(query))
 
-            # Constrain to the Case index. The custom SearchBackend silently
-            # drops the .models() filter applied via filter_models above, so
-            # without this guard a query that also matches Law text (e.g.
-            # "Schadensersatz") would leak Law results. Filter-context narrow
-            # (not .filter) also stops the navigational match_phrase boost from
-            # surfacing a Law doc in this Case-only search — see
-            # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
-            sqs = narrow_to_model(sqs, "Case")
+                # Constrain to the Case index. The custom SearchBackend silently
+                # drops the .models() filter applied via filter_models above, so
+                # without this guard a query that also matches Law text (e.g.
+                # "Schadensersatz") would leak Law results. Filter-context narrow
+                # (not .filter) also stops the navigational match_phrase boost from
+                # surfacing a Law doc in this Case-only search — see
+                # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
+                sqs = narrow_to_model(sqs, "Case")
 
-            # Hide cases with bogus future dates. Applied as a filter-context
-            # narrow (NOT a scoring .filter) so it does not pollute the
-            # exact_matches boost / break file-number ranking — see
-            # narrow_exclude_future_dated_cases.
-            sqs = narrow_exclude_future_dated_cases(sqs)
+                # Hide cases with bogus future dates. Applied as a filter-context
+                # narrow (NOT a scoring .filter) so it does not pollute the
+                # exact_matches boost / break file-number ranking — see
+                # narrow_exclude_future_dated_cases.
+                sqs = narrow_exclude_future_dated_cases(sqs)
 
-            if court_code:
-                sqs = sqs.filter(court_exact=court_code)
-            if decision_type:
-                sqs = sqs.filter(decision_type_exact=decision_type)
+                if court_code:
+                    sqs = sqs.filter(court_exact=court_code)
+                if decision_type:
+                    sqs = sqs.filter(decision_type_exact=decision_type)
 
-            # Citation filter (law section OR case id). The clamp on
-            # ``facet_model_name_exact="Case"`` applied inside the helper
-            # is redundant here (we applied it above) but harmless.
-            sqs = apply_citation_filter(
-                sqs,
-                {
-                    "cited_law_book": cited_law_book,
-                    "cited_law_section": cited_law_section,
-                    "cited_case": str(cited_case_id) if cited_case_id else "",
-                },
-            )
+                # Citation filter (law section OR case id). The clamp on
+                # ``facet_model_name_exact="Case"`` applied inside the helper
+                # is redundant here (we applied it above) but harmless.
+                sqs = apply_citation_filter(
+                    sqs,
+                    {
+                        "cited_law_book": cited_law_book,
+                        "cited_law_section": cited_law_section,
+                        "cited_case": str(cited_case_id) if cited_case_id else "",
+                    },
+                )
 
-            # Optional ordering. Default leaves ES relevance scoring.
-            if sort == "date":
-                sqs = sqs.order_by("-date")
-            elif sort == "most_cited":
-                sqs = sqs.order_by("-citing_cases_count")
+                # Optional ordering. Default leaves ES relevance scoring.
+                if sort == "date":
+                    sqs = sqs.order_by("-date")
+                elif sort == "most_cited":
+                    sqs = sqs.order_by("-citing_cases_count")
+                return sqs
 
-            # Materialise the limited slice first. If it's empty we skip the
-            # total-count round-trip entirely; otherwise we ask ES for the
-            # total once.
-            sliced = list(sqs[:limit])
+            # One search: strict, or relaxed if the caller asked for "most"
+            # and the query allows it. Slice and count inside the block, the
+            # queryset is evaluated lazily.
+            relaxed_text = text_for_match_mode(match_mode, query)
+            total = None
+            if relaxed_text:
+                sqs = build_sqs(with_text=False)
+                with relaxed_text_query(relaxed_text):
+                    sliced = list(sqs[:limit])
+                    total = sqs.count() if sliced else 0
+            else:
+                sqs = build_sqs(with_text=True)
+                sliced = list(sqs[:limit])
             if not sliced:
                 return with_limit_meta(
                     {
                         "results": [],
                         "total": 0,
                         "sort": sort,
+                        **match_mode_meta(match_mode, relaxed_text),
                         "message": (
                             f"No cases found for query '{query}'. "
                             "Try different search terms or broader filters."
+                            + zero_hit_hint(match_mode, query)
                         ),
                     },
                     requested=requested_limit,
@@ -318,9 +355,16 @@ class CaseTools(MCPToolset):
             for item in results:
                 item["file_number"] = file_numbers.get(item["id"])
 
-            total = sqs.count()
+            if total is None:
+                total = sqs.count()
+            response = {
+                "total": total,
+                "sort": sort,
+                **match_mode_meta(match_mode, relaxed_text),
+                "results": results,
+            }
             return with_limit_meta(
-                {"total": total, "sort": sort, "results": results},
+                response,
                 requested=requested_limit,
                 applied=limit,
                 was_clamped=limit_was_clamped,

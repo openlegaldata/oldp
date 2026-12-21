@@ -338,12 +338,15 @@ class LawTools(MCPToolset):
         query: str,
         book_code: str = "",
         limit: int = 10,
+        match_mode: str = "all",
     ) -> dict:
         """Full-text search across law sections via Elasticsearch.
 
         Returns matching law sections with highlighted snippets. Does NOT
         return full text - use get_law_section to retrieve the complete
         content of a specific section.
+
+        Every word of the query must occur in a section (see ``match_mode``).
 
         Args:
             query: Search query text (supports Lucene syntax).
@@ -353,28 +356,32 @@ class LawTools(MCPToolset):
             limit: Maximum results (default 10, max 50). Values above 50 are
                 clamped; the response then includes ``limit_clamped: true``
                 and the original ``requested_limit``.
+            match_mode: "all" (default): every word and every quoted phrase
+                must occur. "most": the words are searched singly and most
+                of them must occur (2 of 3, 3 of 5, 7 of 10); quotes are
+                ignored and filters stay required. Use it for a long
+                keyword list that found nothing. It needs at least three
+                words and is not applied to queries with search syntax or a
+                file number. The response echoes the applied ``match_mode``.
         """
+        from oldp.apps.search.relaxed import invalid_match_mode_error
+
+        if error := invalid_match_mode_error(match_mode):
+            return error
         requested_limit = limit
         limit, limit_was_clamped = clamp_limit(limit, maximum=50)
 
         try:
             from oldp.apps.search.api import SearchQueryBuilder
+            from oldp.apps.search.relaxed import (
+                match_mode_meta,
+                relaxed_text_query,
+                text_for_match_mode,
+                zero_hit_hint,
+            )
             from oldp.apps.search.utils import narrow_to_model, prepare_search_query
 
-            builder = SearchQueryBuilder()
-            builder.filter_models([Law])
-            builder.filter_review_status("accepted")
-            builder.apply_highlight()
-            sqs = builder.build().auto_query(prepare_search_query(query))
-
-            # Constrain to the Law index. The custom SearchBackend silently
-            # drops the .models() filter applied via filter_models above, so
-            # without this guard the query also matches Case documents.
-            # Filter-context narrow (not .filter) keeps a navigational lookup
-            # ("bgb 123") eligible for the exact-match boost — see
-            # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
-            sqs = narrow_to_model(sqs, "Law")
-
+            stored_codes = []
             if book_code:
                 # ``book_code_exact`` is a keyword field holding the code as
                 # stored ("BranntwMonG"), so match it with the stored
@@ -383,12 +390,41 @@ class LawTools(MCPToolset):
                 stored_codes = _stored_book_codes(book_code)
                 if not stored_codes:
                     return _book_not_found(book_code)
-                sqs = sqs.filter(book_code_exact__in=stored_codes)
 
-            # Materialise the limited slice first so we can return results
-            # without triggering a second ES round-trip when the caller
-            # doesn't need a total.
-            sliced = list(sqs[:limit])
+            def build_sqs(with_text):
+                """The search with all filters; ``with_text`` adds the query text."""
+                builder = SearchQueryBuilder()
+                builder.filter_models([Law])
+                builder.filter_review_status("accepted")
+                builder.apply_highlight()
+                sqs = builder.build()
+                if with_text:
+                    sqs = sqs.auto_query(prepare_search_query(query))
+
+                # Constrain to the Law index. The custom SearchBackend silently
+                # drops the .models() filter applied via filter_models above, so
+                # without this guard the query also matches Case documents.
+                # Filter-context narrow (not .filter) keeps a navigational lookup
+                # ("bgb 123") eligible for the exact-match boost — see
+                # narrow_to_model. Mirrors SearchSchemaFilter used by the REST API.
+                sqs = narrow_to_model(sqs, "Law")
+                if stored_codes:
+                    sqs = sqs.filter(book_code_exact__in=stored_codes)
+                return sqs
+
+            # One search: strict, or relaxed if the caller asked for "most"
+            # and the query allows it. Slice and count inside the block, the
+            # queryset is evaluated lazily.
+            relaxed_text = text_for_match_mode(match_mode, query)
+            total = None
+            if relaxed_text:
+                sqs = build_sqs(with_text=False)
+                with relaxed_text_query(relaxed_text):
+                    sliced = list(sqs[:limit])
+                    total = sqs.count() if sliced else 0
+            else:
+                sqs = build_sqs(with_text=True)
+                sliced = list(sqs[:limit])
             results = []
             for result in sliced:
                 snippets = []
@@ -417,7 +453,12 @@ class LawTools(MCPToolset):
                     {
                         "results": [],
                         "total": 0,
-                        "message": f"No laws found for query '{query}'. Try different search terms.",
+                        **match_mode_meta(match_mode, relaxed_text),
+                        "message": (
+                            f"No laws found for query '{query}'. "
+                            "Try different search terms."
+                            + zero_hit_hint(match_mode, query)
+                        ),
                     },
                     requested=requested_limit,
                     applied=limit,
@@ -426,9 +467,15 @@ class LawTools(MCPToolset):
                 )
 
             # Single ES count round-trip, only if we got results.
-            total = sqs.count()
+            if total is None:
+                total = sqs.count()
+            response = {
+                "total": total,
+                **match_mode_meta(match_mode, relaxed_text),
+                "results": results,
+            }
             return with_limit_meta(
-                {"total": total, "results": results},
+                response,
                 requested=requested_limit,
                 applied=limit,
                 was_clamped=limit_was_clamped,
