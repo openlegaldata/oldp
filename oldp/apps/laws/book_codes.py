@@ -204,12 +204,51 @@ def book_code_candidates(code: str, on_date: datetime.date | None = None) -> lis
     return candidates
 
 
+def find_books(code: str, on_date: datetime.date | None = None, queryset=None):
+    """Yield the law books the cited ``code`` may mean, best match first.
+
+    Tries every candidate code as it is, then with a year suffix ("UWG" is
+    stored as "UWG 2004"; the newest one comes first if there are several).
+    Laws from after ``on_date`` are left out, see :func:`is_later_law`.
+
+    More than one book matches when a law was replaced as a whole and both
+    texts are stored: "SGB 9" is the text until 2017, "SGB 9 2018" the current
+    one. A caller that looks for a section can try the next book if the first
+    does not have it.
+
+    Args:
+        code: Law book code as cited.
+        on_date: Date of the citing document.
+        queryset: ``LawBook`` queryset to search. Defaults to the latest
+            accepted revisions.
+
+    Yields:
+        ``LawBook`` objects, each one once.
+    """
+    if queryset is None:
+        from oldp.apps.laws.models import LawBook
+
+        queryset = LawBook.objects.filter(latest=True, review_status="accepted")
+
+    seen = set()
+    candidates = book_code_candidates(code, on_date)
+    for condition in (
+        lambda c: Q(code__iexact=c),
+        lambda c: Q(code__iregex=rf"^{re.escape(c)} [0-9]{{4}}$"),
+    ):
+        for candidate in candidates:
+            for book in queryset.filter(condition(candidate)).order_by(
+                "-revision_date"
+            ):
+                if book.pk not in seen and not is_later_law(book.code, code, on_date):
+                    seen.add(book.pk)
+                    yield book
+
+
 def find_book(code: str, on_date: datetime.date | None = None, queryset=None):
     """The latest accepted revision of the law book cited as ``code``.
 
-    Tries every candidate code as it is, then with a year suffix ("UWG" is
-    stored as "UWG 2004"; the newest one wins if there are several). Laws from
-    after ``on_date`` are left out, see :func:`is_later_law`.
+    The first match of :func:`find_books`.
 
     Args:
         code: Law book code as cited.
@@ -220,20 +259,4 @@ def find_book(code: str, on_date: datetime.date | None = None, queryset=None):
     Returns:
         A ``LawBook`` or ``None``.
     """
-    if queryset is None:
-        from oldp.apps.laws.models import LawBook
-
-        queryset = LawBook.objects.filter(latest=True, review_status="accepted")
-
-    candidates = book_code_candidates(code, on_date)
-    for condition in (
-        lambda c: Q(code__iexact=c),
-        lambda c: Q(code__iregex=rf"^{re.escape(c)} [0-9]{{4}}$"),
-    ):
-        for candidate in candidates:
-            for book in queryset.filter(condition(candidate)).order_by(
-                "-revision_date"
-            ):
-                if not is_later_law(book.code, code, on_date):
-                    return book
-    return None
+    return next(find_books(code, on_date, queryset), None)

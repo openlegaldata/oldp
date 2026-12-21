@@ -8,6 +8,7 @@ from oldp.apps.laws.book_codes import (
     BOOK_CODE_ALIASES,
     book_code_candidates,
     find_book,
+    find_books,
     is_later_law,
 )
 from oldp.apps.laws.models import Law, LawBook
@@ -103,6 +104,13 @@ class FindBookTestCase(TestCase):
 
     def test_newest_year_wins(self):
         self.assertEqual(find_book("UWG"), self.uwg)
+
+    def test_find_books_lists_every_match_once(self):
+        self.assertEqual(
+            [book.code for book in find_books("UWG")], ["UWG 2004", "UWG 1909"]
+        )
+        self.assertEqual([book.code for book in find_books("ao 1977")], ["AO 1977"])
+        self.assertEqual(list(find_books("XYZ")), [])
 
     def test_no_law_from_after_the_citing_document(self):
         self.assertEqual(find_book("UWG", datetime.date(2010, 1, 1)), self.uwg)

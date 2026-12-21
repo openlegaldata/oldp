@@ -6,7 +6,11 @@ import re
 from django.db.models import Case, Count, IntegerField, Q, Value, When
 from mcp_server import MCPToolset
 
-from oldp.apps.laws.book_codes import find_book
+from oldp.apps.laws.book_codes import (
+    find_books,
+    normalize_book_code,
+    strip_year,
+)
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.monitoring import log_tool_call
 from oldp.apps.mcp.utils import (
@@ -52,6 +56,13 @@ def _book_not_found(book_code: str) -> dict:
         "error": f"Law book '{book_code}' not found. Use list_law_books to see available books.",
     }
     suggestions = suggest_book_codes(book_code)
+    # "EEG 2023" names the current EEG, which is stored as "EEG 2014": a book
+    # with the same code and another year is the most likely one meant.
+    base = strip_year(normalize_book_code(book_code))
+    if base != normalize_book_code(book_code):
+        same_law = [book.code for book in find_books(base)]
+        suggestions = same_law + [c for c in suggestions if c not in same_law]
+        suggestions = suggestions[: max(5, len(same_law))]
     if suggestions:
         error["suggestions"] = suggestions
     return error
@@ -84,8 +95,14 @@ def _find_section(book: LawBook, section: str) -> Law | None:
     )
 
 
-def _section_not_found(book: LawBook, section: str) -> dict:
-    """Not-found error that shows how this book labels its sections."""
+def _section_not_found(book: LawBook, section: str, also_tried=()) -> dict:
+    """Not-found error that shows how this book labels its sections.
+
+    Args:
+        book: The best-matching book.
+        section: Section as given by the caller.
+        also_tried: Other books of the same code that lack the section too.
+    """
     examples = list(
         Law.objects.filter(book=book, review_status="accepted")
         .order_by("order", "pk")
@@ -98,10 +115,13 @@ def _section_not_found(book: LawBook, section: str) -> dict:
     if examples:
         labels = ", ".join(f"'{label}'" for label in examples)
         hint = f"{book.code} labels its sections like {labels}. {hint}"
-    return {
+    error = {
         "error": f"Law section not found for book='{book.code}', section='{section}'.",
         "hint": hint,
     }
+    if also_tried:
+        error["also_tried"] = [other.code for other in also_tried]
+    return error
 
 
 # ``list_law_books`` match quality, best first (index = match_rank).
@@ -267,12 +287,18 @@ class LawTools(MCPToolset):
                 .first()
             )
         elif book_code and section:
-            book = find_book(book_code)
-            if not book:
+            # A law that was replaced as a whole is stored as two books
+            # ("SGB 9" until 2017, "SGB 9 2018" since). The best match comes
+            # first; the next one is tried if it lacks the section.
+            books = list(find_books(book_code))
+            if not books:
                 return _book_not_found(book_code)
-            law = _find_section(book, section)
-            if not law:
-                return _section_not_found(book, section)
+            for book in books:
+                law = _find_section(book, section)
+                if law:
+                    break
+            else:
+                return _section_not_found(books[0], section, books[1:])
         else:
             return {
                 "error": "Provide either law_id, or both book_code and section.",
