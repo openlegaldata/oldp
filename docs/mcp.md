@@ -213,7 +213,7 @@ When a query runs out of time:
 | Tool | Description |
 |------|------------|
 | `get_case` | Full case by ID/slug: metadata plus complete (untruncated) plain-text `content`. Optional `offset`/`length` return a snippet instead (see below) |
-| `get_law_section` | Law text by book code + section (e.g. "BGB" + "823"), complete plain-text `content`. Supports the same `offset`/`length` snippet mode. `section` accepts the bare number or any prefix spelling (`§ 823`, `§823`, `Art. 20`, `Art 20`, `Artikel 20`), whatever spelling the book stores; only exact sections match (never `§ 1823` for `823`). A miss returns a `hint` showing how the book labels its sections |
+| `get_law_section` | Law text by book code + section (e.g. "BGB" + "823"), complete plain-text `content`. Supports the same `offset`/`length` snippet mode. `section` accepts the bare number or any prefix spelling (`§ 823`, `§823`, `Art. 20`, `Art 20`, `Artikel 20`), whatever spelling the book stores; only exact sections match (never `§ 1823` for `823`). A miss returns a `hint` showing how the book labels its sections. `book_code` accepts the common abbreviation (`AO`, `SGB V`, `BauGB`); the response names the stored code. If a law was replaced as a whole and both texts are stored (`SGB 9`, `SGB 9 2018`), the best match is tried first and the other one if it lacks the section (`also_tried` on a miss). An unknown code with a year (`EEG 2023`) lists the same law under its stored year first in `suggestions` |
 | `get_court` | Detailed court info: name, address, contact, case count |
 
 #### Text format
