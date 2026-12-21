@@ -103,6 +103,40 @@ class DynamicClientRegistrationTests(TestCase):
         self.assertEqual(data["client_name"], "Claude Test")
         self.assertNotIn("client_secret", data)
 
+    def _register(self):
+        return self.client.post(
+            "/oauth/register/",
+            {"client_name": "Limit test", "redirect_uris": ["https://a.example/cb"]},
+            format="json",
+        )
+
+    @override_settings(MCP_DCR_RATE="2/hour")
+    def test_registration_rate_comes_from_the_setting(self):
+        codes = [self._register().status_code for _ in range(3)]
+        self.assertEqual(codes, [201, 201, 429])
+        self.assertIn("Retry-After", self._register())
+
+    @override_settings(MCP_DCR_RATE="2/hour")
+    def test_anonymous_api_calls_do_not_block_registration(self):
+        """The registration has its own bucket, not the one of the REST API."""
+        for _ in range(5):
+            self.client.get("/api/courts/")
+        self.assertEqual(self._register().status_code, 201)
+
+    def test_registration_leaves_the_anonymous_api_history_alone(self):
+        from django.core.cache import cache
+        from rest_framework.throttling import AnonRateThrottle
+
+        from oldp.apps.mcp.oauth_views import DCRThrottle
+
+        self.client.get("/api/courts/")
+        api_keys = {k for k in cache._cache if "throttle_anon_" in k}
+        before = {k: cache._cache[k] for k in api_keys}
+        self.assertEqual(self._register().status_code, 201)
+        self.assertEqual({k: cache._cache[k] for k in api_keys}, before)
+        self.assertNotEqual(DCRThrottle.scope, AnonRateThrottle.scope)
+        self.assertTrue(any("throttle_mcp_dcr_" in k for k in cache._cache))
+
     def test_register_confidential_client(self):
         response = self.client.post(
             "/oauth/register/",
