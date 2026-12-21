@@ -1,11 +1,13 @@
 """MCP tools for court discovery and retrieval."""
 
+from django.conf import settings
 from django.db.models import Count, Q
 from mcp_server import MCPToolset
 
 from oldp.apps.courts.models import Court
 from oldp.apps.mcp.monitoring import log_tool_call
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
+from oldp.utils.refreshing_cache import get_or_refresh
 
 # Conditional aggregate that mirrors the explicit accepted-only filter
 # used by get_court(). list_courts() previously counted *all* related
@@ -13,6 +15,37 @@ from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 # accepted-only count get_court() reports for the same row — same court
 # returned different totals from the two tools.
 _ACCEPTED_CASE_COUNT = Count("case", filter=Q(case__review_status="accepted"))
+
+_COURT_CASE_COUNTS_CACHE_KEY = "mcp:court_case_counts:v1"
+
+
+def _build_court_case_counts() -> dict:
+    """Accepted cases per court id, in one grouped query."""
+    from oldp.apps.cases.models import Case
+
+    return dict(
+        Case.objects.filter(review_status="accepted")
+        .values("court_id")
+        .annotate(n=Count("id"))
+        .values_list("court_id", "n")
+    )
+
+
+def court_case_counts() -> dict:
+    """Accepted cases per court id, cached.
+
+    ``list_courts`` sorts by this number. Counting the cases of every court
+    inside the request took up to 7 s for a call without filters. The counts
+    change only with ingestion, so they are kept for
+    ``MCP_PLATFORM_INFO_CACHE_TTL`` seconds and then replaced in the
+    background (see :mod:`oldp.utils.refreshing_cache`).
+    """
+    return get_or_refresh(
+        _COURT_CASE_COUNTS_CACHE_KEY,
+        settings.MCP_PLATFORM_INFO_CACHE_TTL,
+        _build_court_case_counts,
+    )
+
 
 # English → German aliases for the `jurisdiction` and `level_of_appeal`
 # Court fields. The DB stores German values exclusively, but the docstrings
@@ -75,8 +108,10 @@ class CourtTools(MCPToolset):
     ) -> dict:
         """Browse and filter German courts.
 
-        Returns a list of courts matching the given filters. Use this to
-        discover which courts are available before searching for cases.
+        Returns a list of courts matching the given filters, the courts with
+        the most decisions first. Use this to discover which courts are
+        available before searching for cases. ``case_count`` is a cached
+        number and can lag behind ``get_court`` by a few hours.
 
         Args:
             court_type: Filter by court type code (e.g. "AG", "LG", "OLG",
@@ -119,16 +154,29 @@ class CourtTools(MCPToolset):
         if search:
             qs = qs.filter(Q(name__icontains=search) | Q(aliases__icontains=search))
 
-        # Count the matching courts once, WITHOUT the case_count annotation
-        # (counting the annotated queryset forces an expensive GROUP BY over the
-        # entire cases table). We use the un-annotated queryset for an efficient
-        # COUNT(*), then fetch the ordered+annotated slice for results.
-        total = qs.count()
-
-        annotated = qs.annotate(case_count=_ACCEPTED_CASE_COUNT).order_by("-case_count")
+        # Sort by the cached number of cases per court. Annotating the count
+        # in the query made MariaDB count the cases of every matching court
+        # before it could sort (up to 7 s without filters); the court table
+        # itself is small, so it is read whole and sorted here.
+        counts = court_case_counts()
+        courts = sorted(
+            qs.only(
+                "id",
+                "name",
+                "slug",
+                "code",
+                "court_type",
+                "jurisdiction",
+                "level_of_appeal",
+                "state__name",
+                "city__name",
+            ),
+            key=lambda court: (-counts.get(court.id, 0), court.name, court.id),
+        )
+        total = len(courts)
 
         results = []
-        for court in annotated[:limit]:
+        for court in courts[:limit]:
             results.append(
                 {
                     "id": court.id,
@@ -140,7 +188,7 @@ class CourtTools(MCPToolset):
                     "city": court.city.name if court.city else None,
                     "jurisdiction": court.jurisdiction,
                     "level_of_appeal": court.level_of_appeal,
-                    "case_count": court.case_count,
+                    "case_count": counts.get(court.id, 0),
                 }
             )
 

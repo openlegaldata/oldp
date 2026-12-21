@@ -175,8 +175,8 @@ The REST API has its own switch, `DJANGO_API_SEARCH_REQUIRE_AUTH` (see
 
 | Tool | Description |
 |------|------------|
-| `get_platform_info` | Platform coverage summary: total cases, laws, courts, date ranges (cached for `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` seconds, default 300) |
-| `list_courts` | Browse/filter courts by type, state, jurisdiction, level of appeal |
+| `get_platform_info` | Platform coverage summary: total cases, laws, courts, date ranges (fresh for `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` seconds, default 300; then served stale while it is rebuilt in the background) |
+| `list_courts` | Browse/filter courts by type, state, jurisdiction, level of appeal; courts with the most decisions first. `case_count` comes from a cache with the lifetime of `get_platform_info` and can lag behind `get_court` |
 | `list_law_books` | List available law books (BGB, StGB, GG, etc.) with section counts |
 
 ### Search
