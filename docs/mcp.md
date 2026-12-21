@@ -187,10 +187,17 @@ The REST API has its own switch, `DJANGO_API_SEARCH_REQUIRE_AUTH` (see
 | `search_cases` | Full-text search via Elasticsearch. Returns snippets, not full text. Accepts citation-graph filters (`cited_law_book` + `cited_law_section` or `cited_case_id`) that compose with the keyword query — e.g. "cases citing § 823 BGB that mention 'Mietrecht'". `sort=relevance\|date\|most_cited` (most_cited = landmark precedent; other values return an error, the applied `sort` is echoed in the response); each result carries `citing_cases_count`, and with relevance sort also `match_quality` (high/medium/low), which is left out for the other sorts |
 | `search_laws` | Full-text search across law sections. Returns snippets only. `book_code` filters by law book in any case (`BranntwMonG`, `branntwmong`); an unknown code returns an error with `suggestions` |
 | `get_similar_cases` | Cases textually similar to a given case (Elasticsearch `more_like_this`). For comparative research from one on-point decision |
-| `filter_cases` | Structured ORM filtering by court, date, file number, ECLI, etc. |
+| `filter_cases` | Structured ORM filtering by court, date, file number, ECLI, etc. A file number is also found under its usual other spellings (see below) |
 
 See [Search](searching.md) for the full filter matrix and combined-search
 examples across all three surfaces.
+
+File numbers (`filter_cases`, `validate_citation`) are matched exactly, but
+under the spellings a citation commonly uses: the year after a dot or a slash
+(`2 C 63.11` / `2 C 63/11`), the court in front (`BGH X ZR 107/16`, `OLG Hamm,
+1 U 5/20`), `Az.` in front, and a whole reference whose number follows a dash
+(`BGH, Urteil vom 12.03.2019 - VI ZR 1/18`). `validate_citation` prefers the
+cases of a named court when it has some. See `oldp/apps/cases/file_numbers.py`.
 
 `filter_cases` returns the newest cases first with `total` and `has_more`.
 Each of its database queries runs under a time limit
@@ -310,7 +317,7 @@ Both will be removed in a future release; clients should stop sending
 
 | Tool | Description | Backend |
 |------|-------------|---------|
-| `validate_citation` | Check if Aktenzeichen, ECLI, or § reference exists in the database | SQL |
+| `validate_citation` | Check if Aktenzeichen, ECLI, or § reference exists in the database. A file number found under another spelling is reported in `matched_as` | SQL |
 | `get_case_references` | Forward refs: which laws and cases does a decision cite? A law reference extracted before the latest revision of its book was imported is shown as the same section of the latest revision (when it still exists there) | SQL |
 | `get_citing_cases` | Reverse refs: which cases cite a given decision? | Elasticsearch |
 | `get_cases_for_law` | All cases interpreting a specific statute section; `sort=date|most_cited` (landmark first) | Elasticsearch |
