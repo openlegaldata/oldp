@@ -22,7 +22,7 @@ syntax on every surface. Supported operators:
 
 | Feature | Example | Notes |
 |---------|---------|-------|
-| Implicit AND | `eigenbedarf kündigung` | All bare terms must match (default operator is AND). The MCP tools `search_cases` and `search_laws` repeat a search without a hit in a relaxed form, see `mcp.md` ("Searches without a hit"). |
+| Implicit AND | `eigenbedarf kündigung` | All bare terms must match (default operator is AND). The MCP tools `search_cases` and `search_laws` can be asked for documents with most of the words instead (`match_mode="most"`, see `mcp.md`); the web and REST search cannot. |
 | Exact phrase | `"berechtigtes Interesse"` | Terms must appear adjacent, in order. Typographic quotes are normalized — pasting `„…"` or `»…«` from a PDF/Word works the same as ASCII `"…"`. |
 | Exclude | `kündigung -strafrecht` | Drops documents containing the excluded term (`-` or `NOT`). |
 | OR | `urteil OR beschluss` | **Case-sensitive** — lowercase `or` is treated as a literal term, not an operator. Same for `AND`, `NOT`. |

@@ -148,6 +148,7 @@ class CaseTools(MCPToolset):
         cited_case_id: int = 0,
         sort: str = "relevance",
         limit: int = 10,
+        match_mode: str = "all",
     ) -> dict:
         """Full-text search for German court cases via Elasticsearch.
 
@@ -156,9 +157,7 @@ class CaseTools(MCPToolset):
         complete content.
 
         Every word of the query must occur in a case, so a few precise terms
-        work better than a long list. If nothing contains all of them, the
-        search is repeated for cases that contain most of the words; the
-        response then has ``relaxed: true`` and a ``message``.
+        work better than a long list (see ``match_mode``).
 
         The citation filters compose with ``query`` so you can answer
         "cases citing § 823 BGB that mention 'Mietrecht'" in one call —
@@ -195,6 +194,13 @@ class CaseTools(MCPToolset):
             limit: Maximum results (default 10, max 50). Values above 50 are
                 clamped; the response then includes ``limit_clamped: true``
                 and the original ``requested_limit``.
+            match_mode: "all" (default): every word and every quoted phrase
+                must occur. "most": the words are searched singly and most
+                of them must occur (2 of 3, 3 of 5, 7 of 10); quotes are
+                ignored and filters stay required. Use it for a long
+                keyword list that found nothing. It needs at least three
+                words and is not applied to queries with search syntax or a
+                file number. The response echoes the applied ``match_mode``.
         """
         if sort not in SEARCH_SORTS:
             return {
@@ -202,15 +208,20 @@ class CaseTools(MCPToolset):
                     f"Invalid sort '{sort}'. Use one of: {', '.join(SEARCH_SORTS)}."
                 ),
             }
+        from oldp.apps.search.relaxed import invalid_match_mode_error
+
+        if error := invalid_match_mode_error(match_mode):
+            return error
         requested_limit = limit
         limit, limit_was_clamped = clamp_limit(limit, maximum=50)
 
         try:
             from oldp.apps.search.api import SearchQueryBuilder
             from oldp.apps.search.relaxed import (
-                RELAXED_MESSAGE,
-                relaxed_query_text,
+                match_mode_meta,
                 relaxed_text_query,
+                text_for_match_mode,
+                zero_hit_hint,
             )
             from oldp.apps.search.utils import (
                 apply_citation_filter,
@@ -268,30 +279,30 @@ class CaseTools(MCPToolset):
                     sqs = sqs.order_by("-citing_cases_count")
                 return sqs
 
-            # Materialise the limited slice first. If it's empty we skip the
-            # total-count round-trip entirely; otherwise we ask ES for the
-            # total once.
-            sqs = build_sqs(with_text=True)
-            sliced = list(sqs[:limit])
+            # One search: strict, or relaxed if the caller asked for "most"
+            # and the query allows it. Slice and count inside the block, the
+            # queryset is evaluated lazily.
+            relaxed_text = text_for_match_mode(match_mode, query)
             total = None
-            relaxed = False
-            if not sliced and (relaxed_text := relaxed_query_text(query)):
-                # Nothing contains every term: search once more for documents
-                # that contain most of them, and say so in the response.
+            if relaxed_text:
                 sqs = build_sqs(with_text=False)
                 with relaxed_text_query(relaxed_text):
                     sliced = list(sqs[:limit])
                     total = sqs.count() if sliced else 0
-                relaxed = bool(sliced)
+            else:
+                sqs = build_sqs(with_text=True)
+                sliced = list(sqs[:limit])
             if not sliced:
                 return with_limit_meta(
                     {
                         "results": [],
                         "total": 0,
                         "sort": sort,
+                        **match_mode_meta(match_mode, relaxed_text),
                         "message": (
                             f"No cases found for query '{query}'. "
                             "Try different search terms or broader filters."
+                            + zero_hit_hint(match_mode, query)
                         ),
                     },
                     requested=requested_limit,
@@ -346,10 +357,12 @@ class CaseTools(MCPToolset):
 
             if total is None:
                 total = sqs.count()
-            response = {"total": total, "sort": sort, "results": results}
-            if relaxed:
-                response["relaxed"] = True
-                response["message"] = RELAXED_MESSAGE
+            response = {
+                "total": total,
+                "sort": sort,
+                **match_mode_meta(match_mode, relaxed_text),
+                "results": results,
+            }
             return with_limit_meta(
                 response,
                 requested=requested_limit,

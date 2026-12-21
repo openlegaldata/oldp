@@ -1,4 +1,4 @@
-"""Relaxed retry of a search that found nothing (oldp.apps.search.relaxed)."""
+"""Opt-in ``match_mode="most"`` of the MCP search tools (oldp.apps.search.relaxed)."""
 
 from unittest.mock import MagicMock, patch
 
@@ -169,28 +169,54 @@ class _FakeSearchQuerySet:
         return len(self._hits())
 
 
-class RelaxedSearchLawsTest(TestCase):
-    def _search(self, query):
+class MatchModeSearchLawsTest(TestCase):
+    def _search(self, query, **kwargs):
         log = []
         builder = MagicMock()
         builder.build.side_effect = lambda: _FakeSearchQuerySet(log)
         with patch("oldp.apps.search.api.SearchQueryBuilder", return_value=builder):
-            return LawTools().search_laws(query=query), log
+            return LawTools().search_laws(query=query, **kwargs), log
 
-    def test_zero_hits_are_retried_relaxed(self):
+    def test_default_is_strict_and_never_relaxed(self):
         result, log = self._search("Mietminderung Schimmel Wohnung")
+        self.assertEqual(result["total"], 0)
+        self.assertEqual(result["match_mode"], "all")
+        self.assertEqual(log, [(True, None)])
+
+    def test_zero_hits_carry_a_hint_to_match_mode_most(self):
+        result, _ = self._search("Mietminderung Schimmel Wohnung")
+        self.assertIn('match_mode="most"', result["message"])
+
+    def test_no_hint_if_most_could_not_help(self):
+        for query in ("Mietminderung Schimmel", "VI ZR 123/22", "Miet* Schimmel a"):
+            with self.subTest(query=query):
+                result, _ = self._search(query)
+                self.assertNotIn("match_mode=", result["message"])
+
+    def test_most_runs_one_relaxed_search(self):
+        result, log = self._search("Mietminderung Schimmel Wohnung", match_mode="most")
         self.assertEqual(result["total"], 1, msg=result)
-        self.assertTrue(result["relaxed"])
-        self.assertIn("most of", result["message"])
-        self.assertEqual(log[0], (True, None))
-        self.assertEqual(log[1], (False, "Mietminderung Schimmel Wohnung"))
+        self.assertEqual(result["match_mode"], "most")
+        self.assertNotIn("match_mode_note", result)
+        # No strict search first, and the count comes from the same search.
+        self.assertEqual(
+            {entry for entry in log}, {(False, "Mietminderung Schimmel Wohnung")}
+        )
         self.assertIsNone(current_relaxed_text())
 
-    def test_short_query_is_not_retried(self):
-        result, log = self._search("Mietminderung Schimmel")
-        self.assertEqual(result["total"], 0)
-        self.assertNotIn("relaxed", result)
+    def test_most_falls_back_to_strict_and_says_so(self):
+        result, log = self._search("Mietminderung Schimmel", match_mode="most")
+        self.assertEqual(result["match_mode"], "all")
+        self.assertIn("was not applied", result["match_mode_note"])
         self.assertEqual(log, [(True, None)])
+
+    def test_unknown_match_mode_is_an_error(self):
+        result, log = self._search("Mietminderung", match_mode="any")
+        self.assertIn("Invalid match_mode", result["error"])
+        self.assertEqual(log, [])
+        self.assertIn(
+            "Invalid match_mode", CaseTools().search_cases("x", match_mode="")["error"]
+        )
 
 
 @override_settings(
@@ -221,34 +247,61 @@ class RelaxedSearchRealESTest(ElasticsearchTestMixin, TestCase):
         super().setUp()
         self.index_fixtures()
 
+    QUERY = "Satz Zitate Quarkstrudelxyz"
+
     @real_es_test
-    def test_cases_with_most_of_the_words_are_found(self):
-        result = CaseTools().search_cases(query="Satz Zitate Quarkstrudelxyz")
-        self.assertTrue(result.get("relaxed"), msg=result)
+    def test_default_stays_strict(self):
+        result = CaseTools().search_cases(query=self.QUERY)
+        self.assertEqual(result["total"], 0, msg=result)
+        self.assertEqual(result["match_mode"], "all")
+        self.assertIn('match_mode="most"', result["message"])
+
+    @real_es_test
+    def test_most_finds_cases_with_most_of_the_words(self):
+        result = CaseTools().search_cases(query=self.QUERY, match_mode="most")
+        self.assertEqual(result["match_mode"], "most", msg=result)
         self.assertGreaterEqual(result["total"], 1)
         self.assertTrue(all(r["file_number"] for r in result["results"]))
 
     @real_es_test
     def test_one_word_of_three_is_not_enough(self):
-        result = CaseTools().search_cases(query="Satz Quarkstrudelxyz Zimtschneckexyz")
-        self.assertEqual(result["total"], 0, msg=result)
-        self.assertNotIn("relaxed", result)
-
-    @real_es_test
-    def test_filters_stay_required(self):
         result = CaseTools().search_cases(
-            query="Satz Zitate Quarkstrudelxyz", court_code="NOSUCHCOURT"
+            query="Satz Quarkstrudelxyz Zimtschneckexyz", match_mode="most"
         )
         self.assertEqual(result["total"], 0, msg=result)
 
     @real_es_test
-    def test_a_strict_hit_is_not_relaxed(self):
-        result = CaseTools().search_cases(query="Satz Zitate")
-        self.assertGreaterEqual(result["total"], 1, msg=result)
-        self.assertNotIn("relaxed", result)
+    def test_filters_stay_required(self):
+        result = CaseTools().search_cases(
+            query=self.QUERY, court_code="NOSUCHCOURT", match_mode="most"
+        )
+        self.assertEqual(result["total"], 0, msg=result)
 
     @real_es_test
-    def test_laws_are_not_mixed_into_relaxed_case_results(self):
-        result = LawTools().search_laws(query="Satz Zitate Quarkstrudelxyz")
+    def test_most_also_returns_documents_with_all_words(self):
+        strict = CaseTools().search_cases(query="Satz Zitate")
+        most = CaseTools().search_cases(
+            query="Satz Zitate Quarkstrudelxyz", match_mode="most"
+        )
+        self.assertGreaterEqual(strict["total"], 1, msg=strict)
+        self.assertTrue(
+            {r["id"] for r in strict["results"]} & {r["id"] for r in most["results"]}
+        )
+
+    @real_es_test
+    def test_laws_are_not_mixed_with_cases(self):
+        result = LawTools().search_laws(query=self.QUERY, match_mode="most")
         for entry in result["results"]:
             self.assertTrue(entry.get("book_code"), msg=entry)
+
+    @real_es_test
+    def test_web_and_rest_search_stay_strict(self):
+        """Only the MCP tools can ask for "most"; the other surfaces cannot."""
+        from django.urls import reverse
+
+        web = self.client.get(reverse("haystack_search"), {"q": self.QUERY})
+        self.assertEqual(web.status_code, 200)
+        self.assertEqual(len(web.context["object_list"]), 0)
+        rest = self.client.get("/api/cases/search/", {"text": self.QUERY})
+        self.assertEqual(rest.status_code, 200, msg=rest.content[:300])
+        self.assertEqual(rest.json()["results"], [])
