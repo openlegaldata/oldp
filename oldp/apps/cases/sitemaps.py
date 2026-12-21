@@ -9,6 +9,10 @@ class CaseSitemap(GenericSitemap):
     Ordered by pk so the pages stay stable while cases are added or updated
     during a run (``-updated_date`` would shift rows between pages). Only the
     columns the URL and ``lastmod`` need are loaded.
+
+    No ``changefreq``: a published decision rarely changes, and ``lastmod``
+    already tells a crawler when it did. A fixed "daily" asked crawlers that
+    honour the hint to fetch every decision again each day.
     """
 
     def __init__(self):
@@ -22,5 +26,4 @@ class CaseSitemap(GenericSitemap):
                 "date_field": "updated_date",
             },
             priority=1.0,
-            changefreq="daily",
         )

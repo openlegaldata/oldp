@@ -98,6 +98,26 @@ class SitemapTestCase(TestCase):
         )
         self.assertTrue(self.locs("sitemap-court-1.xml"))
 
+    def test_no_page_sets_changefreq(self):
+        """Detail pages rarely change; lastmod is the only freshness signal."""
+        generate_sitemaps()
+
+        for name in ("sitemap-case-1.xml", "sitemap-law-1.xml", "sitemap-court-1.xml"):
+            self.assertNotIn("<changefreq>", self.read(name))
+        self.assertIn("<lastmod>", self.read("sitemap-case-1.xml"))
+
+    def test_law_pages_have_no_lastmod(self):
+        """A law's updated_date is its import time, not when its text changed."""
+        generate_sitemaps()
+
+        self.assertNotIn("<lastmod>", self.read("sitemap-law-1.xml"))
+        index = self.read("sitemap.xml")
+        law_entry = re.search(
+            r"<sitemap><loc>[^<]*sitemap-law-1\.xml</loc>(.*?)</sitemap>", index, re.S
+        )
+        self.assertIsNotNone(law_entry)
+        self.assertNotIn("<lastmod>", law_entry.group(1))
+
     def test_pending_cases_are_left_out(self):
         generate_sitemaps()
 
