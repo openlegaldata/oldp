@@ -1,5 +1,7 @@
 """Unit tests for court MCP tools."""
 
+from unittest.mock import patch
+
 from django.test import SimpleTestCase, TestCase, override_settings
 
 from oldp.apps.courts.mcp import (
@@ -173,3 +175,71 @@ class CourtToolsTests(TestCase):
             self.assertIn("homepage", result)
             self.assertIn("telephone", result)
             self.assertIn("case_count", result)
+
+
+@override_settings(
+    CACHES={
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "court-case-count-tests",
+        }
+    }
+)
+class CourtCaseCountCacheTests(TestCase):
+    """list_courts sorts by a cached number of cases per court."""
+
+    fixtures = [
+        "locations/countries.json",
+        "locations/states.json",
+        "locations/cities.json",
+        "courts/courts.json",
+    ]
+
+    def setUp(self):
+        from django.core.cache import cache
+
+        cache.clear()
+        self.tools = CourtTools()
+
+    def _case(self, court, number, review_status="accepted"):
+        from datetime import date
+
+        from oldp.apps.cases.models import Case
+
+        return Case.objects.create(
+            court=court,
+            file_number=f"1 T {number}/20",
+            slug=f"count-test-{court.id}-{number}",
+            date=date(2020, 1, 1),
+            content="<p>x</p>",
+            review_status=review_status,
+        )
+
+    def test_courts_with_most_accepted_cases_come_first(self):
+        courts = list(Court.objects.filter(review_status="accepted")[:3])
+        for n in range(3):
+            self._case(courts[1], n)
+        self._case(courts[2], 0)
+        self._case(courts[0], 0, review_status="pending")
+
+        result = self.tools.list_courts(limit=2)
+        self.assertEqual(
+            [(c["id"], c["case_count"]) for c in result["results"]],
+            [(courts[1].id, 3), (courts[2].id, 1)],
+        )
+        self.assertEqual(
+            result["total"], Court.objects.filter(review_status="accepted").count()
+        )
+
+    def test_counts_are_computed_once(self):
+        with patch(
+            "oldp.apps.courts.mcp._build_court_case_counts", return_value={}
+        ) as build:
+            self.tools.list_courts()
+            self.tools.list_courts(court_type="AG")
+        self.assertEqual(build.call_count, 1)
+
+    def test_no_query_per_court(self):
+        self.tools.list_courts()  # fills the count cache
+        with self.assertNumQueries(1):
+            self.tools.list_courts(limit=100)
