@@ -1,0 +1,66 @@
+# Dependabot version updates: weekly, minor and patch releases grouped per
+# ecosystem, major releases as single pull requests. Releases younger than
+# 7 days are skipped (security updates are not delayed by this).
+version: 2
+updates:
+  - package-ecosystem: "uv"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      python:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+  - package-ecosystem: "docker"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      docker:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # A new Python series for the image is a deliberate change.
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+  - package-ecosystem: "docker-compose"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    open-pull-requests-limit: 5
+    cooldown:
+      default-days: 7
+    groups:
+      images:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+    ignore:
+      # Our own image is set by the release.
+      - dependency-name: "ghcr.io/openlegaldata/*"
+      # A new major version of the database or search engine is a planned change.
+      - dependency-name: "*"
+        update-types: ["version-update:semver-major"]
+      # MariaDB release series (11.4, 11.8, ...) are minor versions in semver terms.
+      - dependency-name: "mariadb"
+        update-types: ["version-update:semver-minor"]
