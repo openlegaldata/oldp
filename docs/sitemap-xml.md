@@ -37,7 +37,7 @@ code. Until it has run, `/sitemap.xml` returns 404.
 
 | File / URL | Description |
 |-----|-------------|
-| `/sitemap.xml` | Sitemap index listing every page below, with its newest `lastmod` |
+| `/sitemap.xml` | Sitemap index listing every page below, with its newest `lastmod` (if the section has one) |
 | `/sitemap-court-<n>.xml` | Courts |
 | `/sitemap-case-<n>.xml` | Court decisions |
 | `/sitemap-law-<n>.xml` | Law sections (latest book revision only) |
@@ -75,7 +75,11 @@ Only accepted content is listed: the sitemaps query as an anonymous user.
 ### LawSitemap (`oldp/apps/laws/sitemaps.py`)
 
 - **Queryset:** accepted laws where `book__latest=True`, ordered by pk, loading
-  only the law slug, book slug and `updated_date`.
+  only the law slug and book slug.
+- **Last modified:** not set. A new book revision stores every section as a
+  new row, so `updated_date` is the import time for the whole book, not the
+  date a section's text changed. The index entry of a law page has no
+  `lastmod` either.
 - **Priority:** 0.9
 - **Change frequency:** not set
 
