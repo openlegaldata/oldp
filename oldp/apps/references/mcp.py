@@ -87,6 +87,12 @@ class ReferenceTools(MCPToolset):
         Args:
             citation: The citation to validate (e.g. "VI ZR 123/22",
                 "ECLI:DE:BGH:2023:...", "§ 823 BGB").
+                A file number is matched exactly, also under its usual
+                other spellings ("2 C 63.11" for "2 C 63/11") and with the
+                court in front ("BGH X ZR 107/16"). ``matched_as`` then
+                names the stored file number. "Not found" means that the
+                decision is not in this database, not that it does not
+                exist.
             citation_type: Type hint: "auto" (default), "file_number",
                 "ecli", or "law_reference".
         """
