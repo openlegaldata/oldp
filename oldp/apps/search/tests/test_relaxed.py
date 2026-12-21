@@ -36,11 +36,21 @@ class RelaxedQueryTextTest(SimpleTestCase):
         )
         self.assertEqual(relaxed_query_text('"Treu Glauben"'), "Treu Glauben")
 
-    def test_file_numbers_and_sections_stay_whole(self):
+    def test_section_numbers_stay_whole(self):
         self.assertEqual(
-            relaxed_query_text("VI ZR 123/22 Schadensersatz § 823"),
-            "VI ZR 123/22 Schadensersatz 823",
+            relaxed_query_text("§ 823 BGB Schadensersatz Verkehrsunfall"),
+            "823 BGB Schadensersatz Verkehrsunfall",
         )
+
+    def test_file_number_lookups_are_not_relaxed(self):
+        for query in (
+            "VI ZR 123/22",
+            "BGH VI ZR 123/22 Schadensersatz",
+            "2 C 63.11 Beamtenrecht Besoldung",
+            '"1 BvR 276/17" Recht auf Vergessen',
+        ):
+            with self.subTest(query=query):
+                self.assertIsNone(relaxed_query_text(query))
 
     def test_short_queries_are_not_relaxed(self):
         for query in ("", None, "Mietminderung", "Mietminderung Schimmel", '"Notwehr"'):

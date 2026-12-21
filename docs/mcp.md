@@ -203,8 +203,8 @@ then carries `relaxed: true` and a `message` saying that the hits do not
 contain every term.
 
 A query is not relaxed if it has fewer than three words and no quoted phrase,
-or if it uses search syntax (field queries, wildcards, `OR`, `NOT`,
-exclusions). The web search and the REST search are unchanged. See
+if it contains a file number (`VI ZR 123/22`: a lookup of one decision), or if
+it uses search syntax (field queries, wildcards, `OR`, `NOT`, exclusions). The web search and the REST search are unchanged. See
 `oldp/apps/search/relaxed.py`.
 
 `filter_cases` returns the newest cases first with `total` and `has_more`.

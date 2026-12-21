@@ -43,6 +43,9 @@ _WORD_RE = re.compile(r"\w[\w\-./§]*", re.UNICODE)
 #: Field queries, wildcards, grouping, boosts and exclusions: the caller
 #: wrote search syntax on purpose, so its query is not rewritten.
 _SYNTAX_RE = re.compile(r"(?:^|\s)[-+!]\w|\w:\S|[*?()\[\]{}^~]|\b(?:OR|NOT)\b")
+#: A file number ("VI ZR 123/22", "2 C 63.11"): the caller looks for one
+#: decision. Documents that merely contain "VI" and "ZR" are no answer.
+_FILE_NUMBER_RE = re.compile(r"\d\s?[/.]\s?\d{2,4}\b")
 
 
 def relaxed_query_text(query: str) -> str | None:
@@ -54,7 +57,8 @@ def relaxed_query_text(query: str) -> str | None:
     Returns:
         The words of the query without stopwords, phrase quotes and the
         ``AND`` keyword. ``None`` if the query uses search syntax (field
-        queries, wildcards, ``OR``/``NOT``, exclusions), or if a relaxed
+        queries, wildcards, ``OR``/``NOT``, exclusions), if it contains a
+        file number (a lookup of one decision), or if a relaxed
         search could not find more than the strict one: fewer than
         :data:`MIN_WORDS` words and no quoted phrase.
     """
@@ -63,7 +67,7 @@ def relaxed_query_text(query: str) -> str | None:
         return None
     has_phrase = bool(re.search(r'"[^"]*\s[^"]*"', prepared))
     unquoted = prepared.replace('"', " ")
-    if _SYNTAX_RE.search(unquoted):
+    if _SYNTAX_RE.search(unquoted) or _FILE_NUMBER_RE.search(unquoted):
         return None
     words = [word for word in _WORD_RE.findall(unquoted) if word != "AND"]
     if len(words) < 2 or (len(words) < MIN_WORDS and not has_phrase):
