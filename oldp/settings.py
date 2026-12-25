@@ -170,6 +170,7 @@ class BaseConfiguration(Configuration):
         "oldp.apps.sources.apps.SourcesConfig",
         "oldp.apps.pages.apps.PagesConfig",
         "oldp.apps.lib.apps.LibConfig",
+        "oldp.apps.replication.apps.ReplicationConfig",
         # third party apps
         # 'pipeline',  # build sass
         "compressor",
@@ -870,6 +871,21 @@ class BaseConfiguration(Configuration):
     }
 
     ########################
+    # Replication (docs/replication.md)
+    ########################
+
+    # Record every change to an exported table with database triggers, so
+    # that deltas for replicas can be exported. Only the server that exports
+    # needs it. ``migrate`` installs and updates the triggers while this is
+    # on; ``manage.py replication_triggers drop`` removes them.
+    # Env: DJANGO_REPLICATION_CAPTURE_CHANGES.
+    REPLICATION_CAPTURE_CHANGES = values.BooleanValue(False)
+    # Share of a parent model's rows (cases, laws, law books, courts) that
+    # one snapshot may delete on a replica before the apply step refuses it.
+    # Env: DJANGO_REPLICATION_MAX_DELETE_SHARE.
+    REPLICATION_MAX_DELETE_SHARE = values.FloatValue(0.05)
+
+    ########################
     # MCP Server
     ########################
 
@@ -1364,6 +1380,10 @@ class ReplicaSettings:
     # ships for another site.
     MARKDOWN_PAGES_DIR = values.Value(environ_required=True)
     ADMINS = values.SingleNestedTupleValue()
+
+    # A replica receives data, it never exports: no change capture. With
+    # triggers on its tables every applied snapshot would be recorded.
+    REPLICATION_CAPTURE_CHANGES = False
 
     ROOT_URLCONF = "oldp.urls_replica"
     BASE_LAYOUT_TEMPLATE = "layout_replica.html"

@@ -41,6 +41,16 @@ monitors), the login and password-reset pages, the legal pages, `robots.txt`
 and the OAuth discovery documents. Everything else answers a request without
 credentials with `401` (API, MCP) or a redirect to the login page.
 
+## Where the data comes from
+
+A replica does not ingest anything. It receives signed snapshots of the
+public data from another server and applies them with
+`apply_public_snapshot`: one full snapshot, then deltas. What is in them,
+how they are made and how they are applied is described in
+[Replication](replication.md); the exact list of models and fields in
+[Public data: what a replica receives](replication-fields.md).
+`GET /api/version/` reports in `data` which snapshot a replica serves.
+
 ## Read-only, and how that is enforced
 
 Most API views of the platform set their own permission classes, and most of

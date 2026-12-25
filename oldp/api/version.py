@@ -1,8 +1,8 @@
 """Which build is running: ``GET /api/version/``.
 
-Answers three questions for an operator or a deploy script: which release
-is this, which commit was the image built from, and how far the database
-schema has been migrated. It reports nothing about the caller and reads no
+Answers for an operator or a deploy script: which release is this, which
+commit was the image built from, how far the database schema has been
+migrated and, on a replica, how current its copy of the data is. It reports nothing about the caller and reads no
 content, so it needs no authentication and is the same for everybody.
 
 The commit comes from the image (``OLDP_GIT_SHA``, set by the ``GIT_SHA``
@@ -26,7 +26,7 @@ import oldp
 
 # The endpoint is open and unthrottled, so the one query it needs is cached
 # briefly. Short enough that a deploy script sees a finished migration soon.
-MIGRATION_STATE_CACHE_KEY = "api:version:migrations"
+MIGRATION_STATE_CACHE_KEY = "api:version:state"
 MIGRATION_STATE_CACHE_SECONDS = 15
 
 _GIT_SHA_RE = re.compile(r"^[0-9a-f]{7,40}$")
@@ -73,17 +73,28 @@ def applied_migrations(app_labels=None) -> dict[str, str]:
     return dict(sorted(latest.items()))
 
 
+def _database_state() -> dict:
+    """Migration state and, on a replica, how current the data is."""
+    # Imported here: the app registry is not ready when this module loads.
+    from oldp.apps.replication.status import data_state
+
+    return {"migrations": applied_migrations(), "data": data_state()}
+
+
 def version_info() -> dict:
-    """Return release, commit, image digest and migration state of this process."""
-    migrations = cache.get(MIGRATION_STATE_CACHE_KEY)
-    if migrations is None:
-        migrations = applied_migrations()
-        cache.set(MIGRATION_STATE_CACHE_KEY, migrations, MIGRATION_STATE_CACHE_SECONDS)
+    """Return release, commit, image digest, migration and data state."""
+    state = cache.get(MIGRATION_STATE_CACHE_KEY)
+    if state is None:
+        state = _database_state()
+        cache.set(MIGRATION_STATE_CACHE_KEY, state, MIGRATION_STATE_CACHE_SECONDS)
     return {
         "version": oldp.__version__,
         "git_sha": git_sha(),
         "image_digest": image_digest(),
-        "migrations": migrations,
+        "migrations": state["migrations"],
+        # On a replica: the snapshot of the public data that was applied
+        # last. Null on a server that holds the original data.
+        "data": state["data"],
     }
 
 
@@ -92,8 +103,9 @@ class VersionView(APIView):
 
     Shows the release, the commit the running image was built from, the
     image digest (when the deployment provides it) and the latest applied
-    database migration of each app. Needs no authentication and does not
-    count against the rate limit.
+    database migration of each app. On a replica, ``data`` tells which
+    snapshot of the public data it serves and from when that is. Needs no
+    authentication and does not count against the rate limit.
     """
 
     authentication_classes = ()

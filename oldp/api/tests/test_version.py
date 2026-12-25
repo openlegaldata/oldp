@@ -46,7 +46,7 @@ class VersionEndpointTests(TestCase):
         self.assertEqual(response["Cache-Control"], "no-store")
         data = response.json()
         self.assertEqual(
-            set(data), {"version", "git_sha", "image_digest", "migrations"}
+            set(data), {"version", "git_sha", "image_digest", "migrations", "data"}
         )
         self.assertEqual(data["version"], oldp.__version__)
         self.assertEqual(data["git_sha"], SHA)

@@ -108,7 +108,8 @@ curl -s "https://de.openlegaldata.io/api/version/"
     "accounts": "0015_unique_email_indexes",
     "cases": "0033_case_unique_court_file_number_date",
     "laws": "0026_law_laws_law_status_order_idx"
-  }
+  },
+  "data": null
 }
 ```
 
@@ -118,6 +119,7 @@ curl -s "https://de.openlegaldata.io/api/version/"
 | `git_sha` | Commit the running image was built from, `null` when the build did not record it |
 | `image_digest` | Digest of the running container image, `null` unless the deployment passes it in (see [Configuration](../configuration.md#build-identity)) |
 | `migrations` | Latest applied database migration of each app (shortened above) |
+| `data` | `null` on a server that holds the original data. On a [replica](../replica.md): the snapshot of the public data it serves, as `lineage`, `sequence`, `snapshot_time` (when the data was read on the exporting server) and `applied_at` |
 
 ## API Endpoints
 

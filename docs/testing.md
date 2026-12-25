@@ -40,6 +40,26 @@ See: https://realpython.com/blog/python/testing-in-django-part-1-best-practices-
 - db queries (get + update + create)
 - processing tests
 
+## Tests on MariaDB
+
+`make test` runs on SQLite. The replication tests (database triggers, plain
+SQL) also run on MariaDB, in CI and locally:
+
+    docker run -d --name oldp-test-db -p 3306:3306 \
+        -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=oldp mariadb:lts
+    uv sync --locked --inexact --extra mysql
+    DATABASE_URL=mysql://root:root@127.0.0.1:3306/oldp \
+        DJANGO_CONFIGURATION=TestConfiguration \
+        python manage.py test oldp.apps.replication --noinput
+
+## Tests with a real Elasticsearch
+
+Search tests use a mock backend by default. Tests tagged `es` that need a
+real cluster (for example `search_index`) are skipped then, and run with:
+
+    DJANGO_MOCK_ES_TESTS=False DJANGO_CONFIGURATION=TestConfiguration \
+        python manage.py test --tag es
+
 ## Browser Tests
 
 - WebDriver / Selenium (firefox driver)
