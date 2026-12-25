@@ -104,6 +104,44 @@ the canonical `Case.get_queryset().values_list("pk")` set, and
 deletes only the orphans. Runs in seconds even on the full 424k
 index because it transfers only PKs, not document payloads.
 
+`python manage.py search_index reconcile` does the same from within the
+application, in both directions: it removes orphan documents and adds the
+ones that are missing.
+
+### Rebuilding without downtime: `search_index`
+
+`manage.py search_index` builds a new index next to the one that serves
+queries and then moves an alias. The name the app uses
+(`ELASTICSEARCH_INDEX`, "oldp") is kept as an **alias** that points at a
+concrete, dated index (`oldp_<YYYYmmddHHMM>`):
+
+    python manage.py search_index status
+    python manage.py search_index build                    # prints the new name
+    python manage.py search_index catchup --index <new> --since <start of build>
+    python manage.py search_index verify --index <new>
+    python manage.py search_index swap --index <new>
+
+| Subcommand | What it does |
+|---|---|
+| `status` | Shows the alias, its target and all indices of the alias. |
+| `build [--index NAME]` | Creates a new index with the current settings and analyzers and fills it by primary-key pages. Never touches the live index. |
+| `catchup --since ISO [--index NAME]` | Sends the rows again whose `updated_date` is that time or later. Rows saved during a build went to the live index only. |
+| `reconcile [--index NAME]` | Removes documents whose rows are gone and adds missing ones. |
+| `verify [--index NAME] [--tolerance N]` | Fails unless the German analyzers are present and the document counts match the database. |
+| `swap --index NAME` | Points the alias at the index in one step and closes the one it pointed at (kept on disk for a rollback; `--keep-open` leaves it open). |
+| `rollback --to NAME` | Opens an earlier index again and points the alias back at it. |
+| `drop --index NAME` | Deletes an index of the alias that is not live. |
+| `refresh [--model case law]` | Sends all rows of a model again to the live index, resting between batches (`--duty`, `--max-load`); resumable with `--min-pk`. For bulk changes that leave `updated_date` alone. |
+| `sync` | A [replica](replication.md) after a delta: refreshes the documents listed in `replication_pendingindex`. |
+
+On a server whose `oldp` is still a concrete index, the first `swap` has to
+delete it, because an alias cannot share its name. That needs `--migrate`
+and takes search down for the moment between the two steps of the alias
+update.
+
+Bulk requests back off when Elasticsearch reports memory pressure (HTTP
+429, circuit breaker) and split a batch that still does not fit.
+
 For the user-facing search surfaces (web `/search/`, REST
 `/api/cases/search/`, MCP `search_cases`) and the full matrix of
 filters they support — keyword + facets + date range + citation graph,
