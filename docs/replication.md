@@ -10,6 +10,10 @@ public and only fields on an allowlist, so user accounts, tokens, review
 notes, crawler data and content that is not accepted never leave the
 exporting server.
 
+It is not a [data dump](data-dumps.md) either: a dump holds what the API
+shows, as one complete file for download; a snapshot holds rows for another
+server to apply, and after the first one only what changed.
+
 ## What is exported
 
 The allowlist is `oldp/apps/replication/public_spec.py`. It names

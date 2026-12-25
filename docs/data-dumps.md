@@ -7,6 +7,10 @@ publishes its data — including the [HuggingFace dataset
 `openlegaldata/court-decisions-germany`](https://huggingface.co/datasets/openlegaldata/court-decisions-germany)
 (produced from a dump via [`oldp-toolkit`](https://github.com/openlegaldata/oldp-toolkit)).
 
+A dump is a file for people who want the data. To keep a second server in
+step with this one, use the [replication snapshots](replication.md)
+instead: they carry deltas and removals, and a server can apply them.
+
 ## Usage
 
 ```bash
