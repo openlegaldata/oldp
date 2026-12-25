@@ -57,6 +57,14 @@ The server implements OAuth 2.0 with PKCE and Dynamic Client Registration (RFC 7
 
 The consent screen shown at `/oauth/authorize/` overrides django-oauth-toolkit's default template with `oldp/assets/templates/oauth2_provider/authorize.html` (OLDP micro layout, styles in `scss/oldp/_oauth.scss`). The template lives in the project template dir rather than the `mcp` app because `oauth2_provider` precedes `oldp.apps.mcp` in `INSTALLED_APPS`, so an app-level override would be shadowed.
 
+An OAuth access token or API token of an account that has been deactivated is rejected with `401`.
+
+### Closed servers
+
+A deployment can close the endpoint to anonymous clients with `DJANGO_MCP_REQUIRE_AUTH=True` (always on in [replica mode](replica.md)). Every request without credentials, including `initialize` and `tools/list`, then gets HTTP 401 with the `WWW-Authenticate` challenge described below, so a client starts the OAuth flow before it sees anything. The `200` tool-result challenge for ChatGPT is not used in this mode. Dynamic Client Registration stays open, but only for clients that use the authorization-code flow.
+
+`DJANGO_MCP_DISABLED_TOOLS` takes individual tools off a server, for example `submit_feedback` where there is no team to receive it.
+
 ### Sign-in for write tools
 
 The endpoint is open to anonymous callers. A `tools/call` of a tool that

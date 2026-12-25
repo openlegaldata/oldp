@@ -2,7 +2,7 @@ import logging
 
 from django.conf import settings
 from django.contrib.auth.signals import user_logged_in
-from django.db.models.signals import post_save, pre_save
+from django.db.models.signals import post_migrate, post_save, pre_save
 from django.dispatch import receiver
 from rest_framework.authtoken.models import Token
 
@@ -25,7 +25,13 @@ def normalize_user_email(sender, instance=None, **kwargs):
 
 @receiver(post_save, sender=settings.AUTH_USER_MODEL)
 def create_auth_token(sender, instance=None, created=False, **kwargs):
-    if created:
+    """Give every new user the legacy single API token.
+
+    Not on a replica (``REPLICA_MODE``): it does not route the page that
+    shows and renews this token, so the user could neither see nor replace
+    it. Users there create their tokens on the token page.
+    """
+    if created and not getattr(settings, "REPLICA_MODE", False):
         Token.objects.create(user=instance)
 
 
@@ -62,3 +68,31 @@ def cancel_pending_deletion(sender, request, user, **kwargs):
             ]
         )
         logger.info("Cancelled pending deletion for user %s on login", user.pk)
+
+
+@receiver(post_migrate)
+def name_site_of_replica(sender, **kwargs):
+    """Keep the ``Site`` row of a replica in step with its settings.
+
+    allauth takes the name in its mails ("Hello from ...", the subject
+    prefix) from the ``Site`` row. Elsewhere that row is edited in the Django
+    admin; a replica has no admin, and would greet its users from
+    "example.com". So every ``migrate`` on a replica writes ``SITE_TITLE``
+    and the host of ``SITE_URL`` into the row.
+    """
+    if not getattr(settings, "REPLICA_MODE", False):
+        return
+    if sender.name != "django.contrib.sites":
+        return
+    from urllib.parse import urlsplit
+
+    from django.contrib.sites.models import Site
+
+    Site.objects.update_or_create(
+        pk=settings.SITE_ID,
+        defaults={
+            "domain": urlsplit(settings.SITE_URL).netloc,
+            "name": settings.SITE_TITLE,
+        },
+    )
+    Site.objects.clear_cache()

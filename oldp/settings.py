@@ -1,5 +1,6 @@
 """Django settings for OLDP (using django-configurations)"""
 
+import copy
 import ipaddress
 import os
 from pathlib import Path
@@ -7,6 +8,7 @@ from pathlib import Path
 from configurations import Configuration, values
 from configurations.values import Value, setup_value
 from django.contrib.messages import constants as message_constants
+from django.core.exceptions import ImproperlyConfigured
 from django.utils.translation import gettext_lazy as _
 
 from oldp.apps.courts.apps import CourtTypesDefault
@@ -37,6 +39,31 @@ LAW_SYNONYMS = load_law_synonyms(os.environ.get("OLDP_LAW_SYNONYMS_FILE", ""))
 # A DRF throttle rate: "<count>/<period>", e.g. "500/hour". DRF only looks at
 # the first letter of the period (s, m, h, d).
 API_RATE_REGEX = r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$"
+
+
+# What the MCP server tells a client about itself. The sentence about the
+# feedback tool is separate, because a server without that tool
+# (MCP_DISABLED_TOOLS, as on a replica) must not advertise it.
+MCP_INSTRUCTIONS = (
+    "Open Legal Data Platform (OLDP) - German legal data including court "
+    "decisions and legislation with cross-references.\n"
+    "Start with get_platform_info to understand data coverage.\n"
+    "Use search_cases for full-text search, filter_cases for structured queries.\n"
+    "Use get_case / get_law_section to retrieve the complete text (plain "
+    "text, not HTML). For long documents pass offset and/or length to "
+    "read a snippet and continue with next_offset while has_more is "
+    "true.\n"
+    "Cross-reference tools (get_case_references, get_citing_cases, "
+    "get_cases_for_law) let you navigate the citation graph between cases "
+    "and laws.\n"
+    "References are automatically extracted and may be incomplete - verify "
+    "critical citations against the full text.\n"
+    "Call whoami to see your rate-limit tier and remaining request budget."
+)
+MCP_FEEDBACK_INSTRUCTIONS = (
+    "Signed-in users can report bugs, data issues or feature requests "
+    "with submit_feedback (only with the user's consent)."
+)
 
 
 class BaseConfiguration(Configuration):
@@ -80,6 +107,19 @@ class BaseConfiguration(Configuration):
     OLDP_IMAGE_DIGEST = values.Value(
         "", environ_name="OLDP_IMAGE_DIGEST", environ_prefix=None
     )
+
+    # Replica mode: a read-only API/MCP server without the website (see
+    # ``ReplicaSettings`` below and docs/replica.md). Never set through the
+    # environment; it is chosen with the configuration class.
+    REPLICA_MODE = False
+
+    # Template that ``base.html`` extends, i.e. the frame around every page.
+    # Replica mode uses ``layout_replica.html``, which has no links to the
+    # website's pages.
+    BASE_LAYOUT_TEMPLATE = "layout.html"
+    # Frame of the pages that show no navigation: the error pages and the
+    # OAuth consent page.
+    MICRO_LAYOUT_TEMPLATE = "micro_layout.html"
 
     # Matomo analytics (self-hosted, cookieless). The tracking snippet renders
     # only when BOTH values are set, so it stays inert in dev/test by default.
@@ -343,6 +383,15 @@ class BaseConfiguration(Configuration):
 
     # Custom adapter for graceful email error handling
     ACCOUNT_ADAPTER = "oldp.apps.accounts.adapters.CustomAccountAdapter"
+
+    # Whether visitors can create an account themselves (allauth signup and
+    # social login). When off, accounts are created with
+    # ``manage.py replica_user``. Env: DJANGO_ACCOUNT_SIGNUP_OPEN.
+    ACCOUNT_SIGNUP_OPEN = values.BooleanValue(True)
+
+    # Whether users with an incomplete profile are sent to the one-time
+    # profile prompt after login. Env: DJANGO_ACCOUNT_PROFILE_PROMPT_ENABLED.
+    ACCOUNT_PROFILE_PROMPT_ENABLED = values.BooleanValue(True)
 
     # Default cap on application API tokens per user. Admins can override per
     # user via UserProfile.max_api_tokens. (Rate limiting is per-user, so this
@@ -732,6 +781,16 @@ class BaseConfiguration(Configuration):
     # Env: DJANGO_API_NUM_PROXIES.
     API_NUM_PROXIES = values.IntegerValue(None)
 
+    # Largest ``limit`` (page size) one REST API request may ask for.
+    # Env: DJANGO_API_MAX_PAGE_SIZE.
+    API_MAX_PAGE_SIZE = values.PositiveIntegerValue(1000)
+
+    # Whether the read API keeps answers to requests without credentials in
+    # the cache (see oldp.api.cache). The cache answers before a view checks
+    # permissions, so a deployment whose API is closed to anonymous requests
+    # turns it off. Env: DJANGO_API_ANON_RESPONSE_CACHE.
+    API_ANON_RESPONSE_CACHE = values.BooleanValue(True)
+
     # Restrict the full-text search endpoints of the REST API
     # (/api/cases/search/, /api/laws/search/) to signed-in users. Off by
     # default. When on, a request without credentials gets a 401 that asks the
@@ -817,24 +876,7 @@ class BaseConfiguration(Configuration):
     DJANGO_MCP_ENDPOINT = "mcp"
     DJANGO_MCP_GLOBAL_SERVER_CONFIG = {
         "name": "oldp",
-        "instructions": (
-            "Open Legal Data Platform (OLDP) - German legal data including court "
-            "decisions and legislation with cross-references.\n"
-            "Start with get_platform_info to understand data coverage.\n"
-            "Use search_cases for full-text search, filter_cases for structured queries.\n"
-            "Use get_case / get_law_section to retrieve the complete text (plain "
-            "text, not HTML). For long documents pass offset and/or length to "
-            "read a snippet and continue with next_offset while has_more is "
-            "true.\n"
-            "Cross-reference tools (get_case_references, get_citing_cases, "
-            "get_cases_for_law) let you navigate the citation graph between cases "
-            "and laws.\n"
-            "References are automatically extracted and may be incomplete - verify "
-            "critical citations against the full text.\n"
-            "Call whoami to see your rate-limit tier and remaining request budget.\n"
-            "Signed-in users can report bugs, data issues or feature requests "
-            "with submit_feedback (only with the user's consent)."
-        ),
+        "instructions": MCP_INSTRUCTIONS + "\n" + MCP_FEEDBACK_INSTRUCTIONS,
         "stateless": True,
     }
     DJANGO_MCP_GET_SERVER_INSTRUCTIONS_TOOL = True
@@ -861,6 +903,15 @@ class BaseConfiguration(Configuration):
     # coming from MCP_TRUSTED_ANON_CIDRS. The REST API has its own switch,
     # API_SEARCH_REQUIRE_AUTH. Env: DJANGO_MCP_SEARCH_REQUIRE_AUTH.
     MCP_SEARCH_REQUIRE_AUTH = values.BooleanValue(False)
+    # Close the MCP endpoint to anonymous clients altogether: every message,
+    # connection setup included, needs a sign-in (OAuth or an API token) and
+    # is otherwise answered with the 401 challenge that starts the OAuth
+    # flow. Off by default. Env: DJANGO_MCP_REQUIRE_AUTH.
+    MCP_REQUIRE_AUTH = values.BooleanValue(False)
+    # Names of MCP tools this deployment does not offer. They are removed
+    # from the server at start, so they are neither listed nor callable.
+    # Env: DJANGO_MCP_DISABLED_TOOLS (comma-separated).
+    MCP_DISABLED_TOOLS = values.ListValue([])
     # Authenticated MCP requests share the per-user REST API budget
     # (REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]), see MCPUserThrottle.
 
@@ -942,6 +993,7 @@ class BaseConfiguration(Configuration):
         # class, but inherited Value fields can still be unresolved here. We rely on
         # several inherited flags/env values below.
         for attr_name in (
+            "ACCOUNT_SIGNUP_OPEN",
             "API_ANON_RATE",
             "API_ENRICHED_RATE",
             "API_NUM_PROXIES",
@@ -950,6 +1002,7 @@ class BaseConfiguration(Configuration):
             "CACHE_DISABLE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
             "MCP_ANON_RATE",
+            "MCP_DISABLED_TOOLS",
             "MCP_TRUSTED_ANON_CIDRS",
             "MCP_TRUSTED_ANON_RATE",
             "PROFILING_ENABLED",
@@ -1004,7 +1057,9 @@ class BaseConfiguration(Configuration):
                 "SCOPE": ["profile", "email"],
                 "AUTH_PARAMS": {"access_type": "online"},
             }
-        cls.SOCIALACCOUNT_PROVIDERS = providers
+        # Without signup there is no social login either: a first login with
+        # a provider would create an account.
+        cls.SOCIALACCOUNT_PROVIDERS = providers if cls.ACCOUNT_SIGNUP_OPEN else {}
 
         # ``ELASTICSEARCH_TIMEOUT`` is read by ``SearchBackend.__init__``
         # at construction time — see ``oldp.apps.search.search_backend``.
@@ -1263,3 +1318,135 @@ class ProdConfiguration(BaseConfiguration):
         config["loggers"]["oldp"]["level"] = "INFO"
         config["loggers"]["refex"]["level"] = "INFO"
         return config
+
+
+def _replica_logging():
+    """Base logging with the application loggers at INFO, as in production."""
+    config = copy.deepcopy(BaseConfiguration.LOGGING)
+    config["loggers"]["oldp"]["level"] = "INFO"
+    config["loggers"]["refex"]["level"] = "INFO"
+    return config
+
+
+class ReplicaSettings:
+    """Settings of replica mode: a read-only API and MCP server.
+
+    A replica serves the public data of another OLDP instance to signed-in
+    users only. It has no website, no admin, no signup and no write path for
+    content; see docs/replica.md.
+
+    This is a plain mixin, **not** a ``Configuration``, and it must come first
+    in the bases of the class that uses it::
+
+        class ReplicaConfiguration(ReplicaSettings, BaseConfiguration): ...
+        class ReplicaDEConfiguration(ReplicaSettings, BaseDEConfiguration): ...
+
+    django-configurations copies every setting of every base into a new
+    configuration class, the first base last. A setting that only differs on
+    a second ``Configuration`` base is therefore overwritten by the first
+    base's copy of the default (which is how a theme's production class can
+    end up with the default ``SECRET_KEY``). As the first base, this mixin
+    always wins.
+
+    Settings that make the replica read-only and closed are constants here,
+    not ``values``: the environment cannot switch them off.
+    """
+
+    REPLICA_MODE = True
+    DEBUG = False
+
+    # Required from the environment; there are no usable defaults.
+    SECRET_KEY = values.SecretValue()
+    ALLOWED_HOSTS = values.ListValue(environ_required=True)
+    SITE_URL = values.Value(environ_required=True)
+    # Legal pages (imprint, privacy policy, terms) of the replica's operator.
+    # Required so that the replica never shows the pages a theme package
+    # ships for another site.
+    MARKDOWN_PAGES_DIR = values.Value(environ_required=True)
+    ADMINS = values.SingleNestedTupleValue()
+
+    ROOT_URLCONF = "oldp.urls_replica"
+    BASE_LAYOUT_TEMPLATE = "layout_replica.html"
+    MICRO_LAYOUT_TEMPLATE = "layout_replica.html"
+    LOGGING = _replica_logging()
+
+    # The website's fallback for unknown URLs (database flatpages) and its
+    # CDN cache headers have no use here.
+    MIDDLEWARE = [
+        middleware
+        for middleware in BaseConfiguration.MIDDLEWARE
+        if middleware
+        not in (
+            "oldp.utils.middleware.AnonymousPublicCacheMiddleware",
+            "django.contrib.flatpages.middleware.FlatpageFallbackMiddleware",
+        )
+    ]
+    ANON_CACHE_ENABLED = False
+    MATOMO_URL = ""
+    MATOMO_SITE_ID = ""
+
+    # Accounts are created by command; users manage their tokens on the web.
+    ACCOUNT_SIGNUP_OPEN = False
+    ACCOUNT_PROFILE_PROMPT_ENABLED = False
+    LOGIN_REDIRECT_URL = "/accounts/api/tokens/"
+    ACCOUNT_LOGOUT_REDIRECT_URL = "/accounts/login/"
+
+    # REST API: JSON only (no browsable API and its forms), and a default
+    # permission for any view that does not set its own. The routed views
+    # get the same permission through oldp.urls_replica.
+    REST_FRAMEWORK = {
+        **BaseConfiguration.REST_FRAMEWORK,
+        "DEFAULT_PERMISSION_CLASSES": [
+            "oldp.apps.accounts.permissions.ReplicaReadOnly"
+        ],
+        "DEFAULT_RENDERER_CLASSES": ("rest_framework.renderers.JSONRenderer",),
+    }
+    API_SEARCH_REQUIRE_AUTH = True
+    API_CITATIONS_REQUIRE_AUTH = True
+    API_ANON_RESPONSE_CACHE = False
+
+    # MCP: signed-in clients only, no trusted anonymous ranges, no feedback
+    # tool, and no listing in the public registries.
+    MCP_REQUIRE_AUTH = True
+    MCP_SEARCH_REQUIRE_AUTH = True
+    MCP_TRUSTED_ANON_CIDRS = []
+    MCP_DISABLED_TOOLS = ["submit_feedback"]
+    DJANGO_MCP_GLOBAL_SERVER_CONFIG = {
+        "name": "oldp",
+        "instructions": MCP_INSTRUCTIONS,
+        "stateless": True,
+    }
+    MCP_REGISTRY_AUTH = ""
+    MCP_REGISTRY_NAME = ""
+    MCP_REGISTRY_TITLE = ""
+    MCP_REGISTRY_DESCRIPTION = ""
+    MCP_OPENAI_APPS_CHALLENGE = ""
+
+    @classmethod
+    def post_setup(cls):
+        """Refuse to start with settings a replica must not run with."""
+        super().post_setup()
+        if cls.SECRET_KEY == BaseConfiguration.SECRET_KEY or len(cls.SECRET_KEY) < 32:
+            raise ImproperlyConfigured(
+                "Replica mode needs its own DJANGO_SECRET_KEY of at least 32 "
+                "characters; the default or a short key is not accepted."
+            )
+        if not os.path.isdir(cls.MARKDOWN_PAGES_DIR):
+            raise ImproperlyConfigured(
+                "DJANGO_MARKDOWN_PAGES_DIR must name the directory with the "
+                f"replica's legal pages; {cls.MARKDOWN_PAGES_DIR!r} is not a "
+                "directory."
+            )
+        if not cls.ALLOWED_HOSTS or "*" in cls.ALLOWED_HOSTS:
+            raise ImproperlyConfigured(
+                "Replica mode needs DJANGO_ALLOWED_HOSTS set to its own host "
+                "names; '*' is not accepted."
+            )
+
+
+class ReplicaConfiguration(ReplicaSettings, BaseConfiguration):
+    """A read-only API/MCP replica of the generic platform.
+
+    Country themes define their own class the same way, with
+    ``ReplicaSettings`` as the first base.
+    """

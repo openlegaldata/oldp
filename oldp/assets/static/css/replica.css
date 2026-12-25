@@ -1,0 +1,152 @@
+/*
+ * Stylesheet of the replica layout (templates/layout_replica.html).
+ *
+ * Hand-written and small on purpose: it is served as it is, without the SCSS
+ * build of the website, so a deployment can change its look at runtime. Every
+ * colour is a custom property with a neutral default. The account, token and
+ * consent templates are shared with the website and use Bootstrap class
+ * names; the rules below style the subset of those names that they use.
+ */
+
+:root {
+    --theme-primary: #1f4e79;
+    --theme-accent: #b8860b;
+    --theme-header-bg: #1f2933;
+    --theme-header-text: #ffffff;
+    --theme-text: #1f2933;
+    --theme-muted: #62707c;
+    --theme-border: #d5dbe1;
+    --theme-surface: #ffffff;
+    --theme-page: #f4f6f8;
+    --theme-success: #1d6f42;
+    --theme-warning: #8a5a00;
+    --theme-danger: #a4262c;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+
+body.replica {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    background: var(--theme-page);
+    color: var(--theme-text);
+    font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+a { color: var(--theme-primary); }
+a:hover { text-decoration-thickness: 2px; }
+
+.replica-container, .container { width: 100%; max-width: 60rem; margin: 0 auto; padding: 0 1.25rem; }
+
+/* Header */
+.replica-header { background: var(--theme-header-bg); color: var(--theme-header-text); }
+.replica-header-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding-top: 0.9rem; padding-bottom: 0.9rem; }
+.replica-brand { display: inline-flex; align-items: center; gap: 0.6rem; color: inherit; font-weight: 600; font-size: 1.15rem; text-decoration: none; }
+.replica-brand img { height: 1.9rem; width: auto; }
+.replica-nav { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.1rem; font-size: 0.95rem; }
+.replica-nav a { color: inherit; text-decoration: none; opacity: 0.9; }
+.replica-nav a:hover { opacity: 1; text-decoration: underline; }
+.replica-user { opacity: 0.7; }
+
+/* Content */
+.replica-main { flex: 1; padding-top: 2rem; padding-bottom: 3rem; }
+section, article, .card { background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: 6px; padding: 1.5rem; }
+section section, section article, article .card, section .card { border: 0; padding: 0; }
+article .card, section .card { border: 1px solid var(--theme-border); margin-top: 1rem; }
+.card-header { padding: 0.75rem 1rem; border-bottom: 1px solid var(--theme-border); background: var(--theme-page); border-radius: 6px 6px 0 0; }
+.card-body { padding: 1rem; }
+.card-footer { padding: 0.75rem 1rem; border-top: 1px solid var(--theme-border); }
+h1, h2, h3, h4, h5, h6, .h4 { margin: 0 0 0.75rem; line-height: 1.25; }
+h1 { font-size: 1.7rem; } h2 { font-size: 1.45rem; } h3 { font-size: 1.25rem; }
+h4, .h4 { font-size: 1.15rem; } h5 { font-size: 1.05rem; } h6 { font-size: 1rem; }
+p { margin: 0 0 1rem; }
+code, pre, .font-monospace { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 0.92em; }
+pre { overflow-x: auto; padding: 0.75rem 1rem; background: var(--theme-page); border-radius: 4px; }
+hr { border: 0; border-top: 1px solid var(--theme-border); margin: 1.5rem 0; }
+
+/* Account navigation (the "sidebar" block of the shared templates) */
+.replica-main .nav-sidebar { display: block; margin-bottom: 1.25rem; }
+.replica-main .nav-sidebar ul { list-style: none; display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin: 0; padding: 0; }
+.replica-main .nav-sidebar li.active a { font-weight: 600; }
+
+/* Forms */
+.form-group, .mb-3 { margin-bottom: 1rem; }
+label { display: block; margin-bottom: 0.3rem; font-weight: 600; }
+.form-check label, .form-check-label { display: inline; font-weight: 400; }
+.form-control, input[type="text"], input[type="email"], input[type="password"], input[type="number"], select, textarea {
+    display: block; width: 100%; padding: 0.5rem 0.65rem; font: inherit; color: inherit;
+    background: var(--theme-surface); border: 1px solid var(--theme-border); border-radius: 4px;
+}
+.form-control:focus, input:focus, select:focus, textarea:focus, .btn:focus-visible, a:focus-visible {
+    outline: 2px solid var(--theme-accent); outline-offset: 1px;
+}
+.form-text, small, .small { font-size: 0.875rem; }
+.form-text { display: block; margin-top: 0.25rem; color: var(--theme-muted); }
+.asteriskField { color: var(--theme-danger); margin-left: 0.15rem; }
+.is-invalid { border-color: var(--theme-danger); }
+.invalid-feedback, .errorlist, .text-danger { color: var(--theme-danger); font-size: 0.9rem; }
+.errorlist { margin: 0.25rem 0 0; padding-left: 1.1rem; }
+.input-group { display: flex; gap: 0.5rem; }
+.input-group .form-control { flex: 1; }
+.form-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; margin-top: 1.25rem; }
+
+/* Buttons */
+.btn {
+    display: inline-block; padding: 0.5rem 1rem; font: inherit; font-weight: 600; line-height: 1.3;
+    color: var(--theme-primary); background: transparent; border: 1px solid transparent; border-radius: 4px;
+    text-decoration: none; cursor: pointer;
+}
+.btn-primary { color: #fff; background: var(--theme-primary); border-color: var(--theme-primary); }
+.btn-danger { color: #fff; background: var(--theme-danger); border-color: var(--theme-danger); }
+.btn-secondary, .btn-outline-secondary, .btn-outline-primary { border-color: var(--theme-border); color: var(--theme-text); background: var(--theme-surface); }
+.btn-outline-danger { border-color: var(--theme-danger); color: var(--theme-danger); background: var(--theme-surface); }
+.btn-sm { padding: 0.25rem 0.6rem; font-size: 0.875rem; }
+.btn-block { display: block; width: 100%; }
+.btn:hover { filter: brightness(0.93); }
+.btn[disabled], .btn.disabled { opacity: 0.55; cursor: not-allowed; }
+
+/* Messages */
+.alert { position: relative; margin: 0 0 1rem; padding: 0.8rem 2.5rem 0.8rem 1rem; border: 1px solid var(--theme-border); border-left-width: 4px; border-radius: 4px; background: var(--theme-surface); }
+.alert > :last-child { margin-bottom: 0; }
+.alert-success { border-left-color: var(--theme-success); }
+.alert-info { border-left-color: var(--theme-primary); }
+.alert-warning { border-left-color: var(--theme-warning); }
+.alert-danger { border-left-color: var(--theme-danger); }
+.alert-heading { margin-bottom: 0.4rem; }
+.close { position: absolute; top: 0.45rem; right: 0.6rem; padding: 0 0.3rem; font-size: 1.3rem; line-height: 1; color: var(--theme-muted); background: none; border: 0; cursor: pointer; }
+
+/* Tables and labels */
+.table-responsive { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: 0.55rem 0.7rem; text-align: left; border-bottom: 1px solid var(--theme-border); vertical-align: top; }
+th { font-size: 0.875rem; color: var(--theme-muted); }
+.badge { display: inline-block; padding: 0.1rem 0.5rem; font-size: 0.8rem; font-weight: 600; border: 1px solid var(--theme-border); border-radius: 999px; }
+.badge-success, .bg-success { color: var(--theme-success); border-color: var(--theme-success); }
+.badge-danger, .bg-danger { color: var(--theme-danger); border-color: var(--theme-danger); }
+.badge-warning, .bg-warning { color: var(--theme-warning); border-color: var(--theme-warning); }
+
+/* Small helpers the shared templates use */
+.text-muted { color: var(--theme-muted); }
+.text-center { text-align: center; }
+.text-primary { color: var(--theme-primary); }
+.mb-0 { margin-bottom: 0; } .mb-2 { margin-bottom: 0.5rem; } .mb-4 { margin-bottom: 1.5rem; }
+.mt-2 { margin-top: 0.5rem; } .mt-3 { margin-top: 1rem; } .mt-4 { margin-top: 1.5rem; }
+.d-flex { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.justify-content-between { justify-content: space-between; }
+.align-items-center { align-items: center; }
+.shadow-sm { box-shadow: 0 1px 3px rgb(0 0 0 / 8%); }
+.oauth-authorize { max-width: 32rem; margin: 0 auto; }
+.oauth-authorize-icon { display: none; }
+.social-divider { display: none; }
+
+/* Footer */
+.replica-footer { border-top: 1px solid var(--theme-border); background: var(--theme-surface); font-size: 0.9rem; }
+.replica-footer .replica-container { display: flex; flex-wrap: wrap; gap: 0.25rem 1.5rem; padding-top: 1rem; padding-bottom: 1rem; }
+.replica-footer a { color: var(--theme-muted); }
+
+@media (max-width: 40rem) {
+    .replica-nav { margin-left: 0; width: 100%; }
+    .input-group { flex-direction: column; }
+}

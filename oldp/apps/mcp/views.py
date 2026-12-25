@@ -62,6 +62,14 @@ def _sign_in_message(tools) -> str:
     )
 
 
+def mcp_requires_sign_in() -> bool:
+    """True when the deployment closes ``/mcp`` to anonymous clients.
+
+    Controlled by the ``MCP_REQUIRE_AUTH`` setting (off by default).
+    """
+    return bool(getattr(settings, "MCP_REQUIRE_AUTH", False))
+
+
 def sign_in_required_tools(request) -> frozenset[str]:
     """Tools that an anonymous ``request`` may not call.
 
@@ -194,6 +202,12 @@ class StrictOAuth2Authentication(OAuth2Authentication):
     def authenticate(self, request):
         result = super().authenticate(request)
         if result is not None:
+            user = result[0]
+            # The OAuth toolkit validates the token, not the account behind
+            # it: without this check a disabled user's access token keeps
+            # working until it expires.
+            if user is not None and not user.is_active:
+                raise AuthenticationFailed("User inactive or deleted.")
             return result
 
         auth = get_authorization_header(request).split()
@@ -259,7 +273,10 @@ class OLDPMCPView(MCPServerStreamableHttpView):
     def check_permissions(self, request):
         """Ask anonymous callers of sign-in-only tools to sign in (HTTP 401).
 
-        The endpoint itself is open to anonymous callers. A ``tools/call``
+        With ``MCP_REQUIRE_AUTH`` on, every request without credentials is
+        answered that way, whatever it asks for.
+
+        Otherwise the endpoint itself is open to anonymous callers. A ``tools/call``
         for a sign-in-only tool (:func:`sign_in_required_tools`: always
         ``SIGN_IN_REQUIRED_TOOLS``, plus the search tools if the deployment
         restricts them) without credentials raises ``NotAuthenticated``; DRF answers it with HTTP 401 and the
@@ -270,6 +287,15 @@ class OLDPMCPView(MCPServerStreamableHttpView):
         super().check_permissions(request)
         if getattr(request.user, "is_authenticated", False):
             return
+        if mcp_requires_sign_in():
+            # Closed deployment: no message of an anonymous client is
+            # handled, connection setup included. The 401 carries the
+            # challenge that starts the client's OAuth flow.
+            logger.info("mcp_sign_in_requested tool=* format=401")
+            raise NotAuthenticated(
+                "This MCP server requires a signed-in connection. Sign in "
+                "with your account (OAuth) or send an API token, then retry."
+            )
         if request.method != "POST":
             return
         try:
@@ -284,7 +310,10 @@ class OLDPMCPView(MCPServerStreamableHttpView):
 
     def post(self, request, *args, **kwargs):
         """Handle an MCP message; ChatGPT sign-in calls get a challenge result."""
-        if not getattr(request.user, "is_authenticated", False):
+        if (
+            not getattr(request.user, "is_authenticated", False)
+            and not mcp_requires_sign_in()
+        ):
             try:
                 message = _chatgpt_sign_in_call(
                     request.body, sign_in_required_tools(request)

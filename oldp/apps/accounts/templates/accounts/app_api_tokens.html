@@ -83,9 +83,12 @@
             ➕ {% trans 'Create New Token' %}
         </a>
         {% endif %}
-        <a href="{% url 'account_api' %}" class="btn btn-outline-secondary">
+        {% url 'account_api' as personal_tokens_url %}
+        {% if personal_tokens_url %}
+        <a href="{{ personal_tokens_url }}" class="btn btn-outline-secondary">
             ← {% trans 'Back to Personal Tokens' %}
         </a>
+        {% endif %}
     </div>
 
     {% if tokens %}

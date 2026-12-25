@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 
 from oldp.apps.lib.apps import DEBUG_CONTENT
 from oldp.utils.version import get_version
@@ -8,16 +8,32 @@ _api_info_url = None
 _app_version = None
 
 
+def _legal_pages():
+    """Footer links of the replica layout (imported late: app loading order)."""
+    from oldp.apps.pages.renderer import legal_pages
+
+    return legal_pages()
+
+
 def global_context_processor(request):
     """Global template variables"""
     global _api_info_url, _app_version
     if _api_info_url is None:
-        _api_info_url = reverse("flatpages", kwargs={"url": "/api/"})
+        try:
+            _api_info_url = reverse("flatpages", kwargs={"url": "/api/"})
+        except NoReverseMatch:  # a deployment without the website's pages
+            _api_info_url = ""
     if _app_version is None:
         _app_version = get_version()
 
     return {
         "title": None,  # replace with views or use title from templates
+        # The frame around every page; base.html extends it.
+        "base_layout_template": settings.BASE_LAYOUT_TEMPLATE,
+        # The bare frame of the error pages and the OAuth consent page.
+        "micro_layout_template": settings.MICRO_LAYOUT_TEMPLATE,
+        "replica_mode": settings.REPLICA_MODE,
+        "replica_legal_pages": _legal_pages() if settings.REPLICA_MODE else (),
         "site_title": settings.SITE_TITLE,
         "site_domain": None,
         "site_icon": settings.SITE_ICON,

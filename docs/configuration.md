@@ -20,6 +20,7 @@ Set `DJANGO_CONFIGURATION` to one of:
 | `DevConfiguration` | Local development (default). `DEBUG=True`, verbose logging. |
 | `ProdConfiguration` | Production. Requires `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, etc. |
 | `TestConfiguration` | Automated tests. Uses SQLite and a mock Elasticsearch backend by default. |
+| `ReplicaConfiguration` | A read-only API and MCP server for signed-in users, without website, admin or signup. Requires `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_SITE_URL` and `DJANGO_MARKDOWN_PAGES_DIR`, and fixes a number of settings that the environment cannot change. See [Replica mode](replica.md). |
 
 ```bash
 export DJANGO_SETTINGS_MODULE=oldp.settings
@@ -35,7 +36,7 @@ package instead — see [The OLDP ecosystem](ecosystem.md) and the
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
 | `DJANGO_SETTINGS_MODULE` | `oldp.settings` | Tells Django which settings file to use (Python path syntax). |
-| `DJANGO_CONFIGURATION` | `DevConfiguration` | Predefined settings class: `DevConfiguration`, `ProdConfiguration` or `TestConfiguration`. |
+| `DJANGO_CONFIGURATION` | `DevConfiguration` | Predefined settings class: `DevConfiguration`, `ProdConfiguration`, `TestConfiguration` or `ReplicaConfiguration`. |
 | `DJANGO_SECRET_KEY` | `None` | Set this to a secret value in production mode. |
 | `DJANGO_DEBUG` | `True` | Enable to show debugging messages and errors. |
 | `DJANGO_ADMINS` | `Admin,admin@openlegaldata.io` | Format: `Foo,foo@site.com;Bar,bar@site.com` |
@@ -129,6 +130,21 @@ Only these two REST endpoints are affected. The citation graph endpoints have [t
 | `DJANGO_API_CITATIONS_REQUIRE_AUTH` | `False` | Set to `True` to restrict the citation graph endpoints to signed-in users (API token or session): `references/`, `citing_cases/` and `citing_laws/` below `/api/cases/<id>/` and `/api/laws/<id>/`, and the flat `/api/references/`. Requests without credentials get `401` with code `citations_authentication_required` and a message that says how to sign up and send a token. |
 
 Everything else stays as it is: the case and law endpoints themselves, `/api/citations/validate/`, the citations shown on the website, and the citation tools of the MCP server (see `DJANGO_MCP_SEARCH_REQUIRE_AUTH` below for those that query Elasticsearch). The switch is independent of `DJANGO_API_SEARCH_REQUIRE_AUTH`, so with only this one on, the search filters `cited_law_book`, `cited_law_section` and `cited_case` still work without an account. As with the search switch, results cached earlier are not served to anonymous callers.
+
+## Access switches
+
+Switches for deployments that are not an open website. Each defaults to the platform's usual behaviour. [Replica mode](replica.md) sets them as constants, so there they cannot be changed from the environment.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_ACCOUNT_SIGNUP_OPEN` | `True` | Whether visitors can create an account themselves. `False` closes the signup form and social login (no provider is configured, whatever the OAuth client variables say); the messages that ask API callers to sign in then point at the login page instead of the signup page, and the rate-limit hints no longer offer a free account. |
+| `DJANGO_ACCOUNT_PROFILE_PROMPT_ENABLED` | `True` | Whether users with an incomplete profile are sent to the profile form after login and offered a higher rate limit for completing it. |
+| `DJANGO_API_MAX_PAGE_SIZE` | `1000` | Largest `limit` / `page_size` a REST API request may ask for. Larger values are cut to this number. |
+| `DJANGO_API_ANON_RESPONSE_CACHE` | `True` | Whether the read API keeps one shared cache of the answers to requests without credentials. `False` switches it off altogether, for deployments whose API has no anonymous access. |
+| `DJANGO_MCP_REQUIRE_AUTH` | `False` | `True` closes the MCP endpoint to requests without credentials: every message, connection setup included, gets `401` with the OAuth challenge. Client registration then only accepts clients for the authorization-code flow. See [MCP Server](mcp.md#closed-servers). |
+| `DJANGO_MCP_DISABLED_TOOLS` | (empty) | Comma-separated names of MCP tools to take off the server, e.g. `submit_feedback`. A removed tool is not listed, cannot be called and is left out of `get_platform_info`. An unknown name is logged at start. |
+
+Two settings have no environment variable and are set by a configuration class: `BASE_LAYOUT_TEMPLATE` (`layout.html`), the template that frames every page, and `MICRO_LAYOUT_TEMPLATE` (`micro_layout.html`), the bare frame of the error pages and the OAuth consent page.
 
 ## MCP server
 

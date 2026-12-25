@@ -128,6 +128,12 @@ def page_variables() -> dict[str, str]:
         url = _absolute_url(url_name, kwargs)
         if url:
             variables[f"urls.{key}"] = url
+    # A deployment without the personal token page (a replica) has the
+    # application token page in its place.
+    if "urls.tokens" not in variables:
+        url = _absolute_url("account_api_tokens", {})
+        if url:
+            variables["urls.tokens"] = url
     return variables
 
 

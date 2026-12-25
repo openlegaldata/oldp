@@ -1,0 +1,236 @@
+# Replica mode
+
+A **replica** is an OLDP instance that serves the REST API and the MCP server
+to signed-in users, read-only, and nothing else. It has no website, no Django
+admin, no signup and no way to change content. It is meant for a separate
+server that holds a copy of another instance's public data and gives it to
+known users.
+
+Replica mode is a configuration class of the same code and the same image as
+the full platform:
+
+```bash
+export DJANGO_SETTINGS_MODULE=oldp.settings
+export DJANGO_CONFIGURATION=ReplicaConfiguration
+```
+
+This page describes what the mode does, how it is enforced, and what to keep
+in mind when you change code that a replica runs. How the data gets onto a
+replica is a separate topic and not part of this page.
+
+## What a replica serves
+
+| Served | Notes |
+| ------ | ----- |
+| `api/` | The read endpoints: cases, laws, law books, courts, cities, states, countries, references, citations, both searches, statistics, `whoami`, `version`, schema and docs. |
+| `mcp` | The MCP endpoint, plus the OAuth endpoints and discovery documents that MCP clients use to sign a user in. |
+| `accounts/login/`, `logout/`, `password/…` | Login and the password pages. |
+| `accounts/api/tokens/…` | The pages on which a user lists, creates and revokes API tokens. |
+| `pages/<slug>/` | The legal pages of the replica's operator (imprint, privacy policy, terms). |
+| `robots.txt` | Disallows everything. |
+
+Not routed, so they answer 404: the Django admin, the content pages (cases,
+laws, courts, search), signup and social login, the profile, email and
+newsletter pages, data export and account deletion, the legacy single-token
+page, the contact form, annotations, `api/users/`, `api/me/…`,
+`api/token-auth/`, the citation pages, sitemaps, the OAuth application
+management pages, and the registry verification endpoints.
+
+Open without credentials are only: `api/version/` (build identity for
+monitors), the login and password-reset pages, the legal pages, `robots.txt`
+and the OAuth discovery documents. Everything else answers a request without
+credentials with `401` (API, MCP) or a redirect to the login page.
+
+## Read-only, and how that is enforced
+
+Most API views of the platform set their own permission classes, and most of
+those let anonymous requests pass. A default permission class would therefore
+protect almost nothing. Replica mode does not rely on one layer:
+
+1. **A wrapper around every API view.** `oldp/api/urls_replica.py` registers
+   each view through `oldp.api.replica.read_only()` (viewsets through
+   `ReplicaRouter`). The wrapper subclasses the view, puts
+   `ReplicaReadOnly` in front of the view's own permissions and limits the
+   view to `GET`, `HEAD` and `OPTIONS`. `ReplicaReadOnly`
+   (`oldp/apps/accounts/permissions.py`) lets signed-in users read and nobody
+   write, staff and superusers included.
+2. **A test that walks every route.** `oldp/api/tests/test_replica_routes.py`
+   collects all routes of `oldp.urls_replica` and checks for each one: no
+   content without credentials, a signed-in user can read it, a writing
+   request is refused even from a superuser with a token that may write, and
+   an answer given to a signed-in user is never served to an anonymous caller
+   from a cache. A route that is added without a decision fails this test.
+3. **The database user.** A deployment should give the app's database user
+   `SELECT` only on the content tables and normal rights on the tables a
+   replica writes itself (users, tokens, OAuth, sessions). A missed endpoint
+   then fails with a database error instead of changing content. This layer
+   is set up by the deployment, not by OLDP.
+
+The API answers in JSON only; the browsable API is switched off.
+
+Routes that take a `POST` by design do not write content: login, logout, the
+password pages, token creation and revocation, the OAuth endpoints, client
+registration, and `mcp` (a POST-only transport that authenticates every
+message itself). They are listed as `ACCEPTS_POST` in the route-walking test.
+
+### Adding a route
+
+- Add API views through `read_only()` or `ReplicaRouter`, never directly.
+- A page that only shows something gets `require_safe`.
+- Run `oldp.api.tests.test_replica_routes`. If the new route is meant to be
+  open to anonymous callers or to accept a `POST`, add it to the list in that
+  test and say why in a comment.
+
+## Settings
+
+`ReplicaConfiguration` is `ReplicaSettings` plus the base configuration.
+`ReplicaSettings` is a plain mixin that must come **first** in the bases of
+the configuration class; a country theme defines its own replica class the
+same way:
+
+```python
+class ReplicaDEConfiguration(ReplicaSettings, BaseDEConfiguration):
+    pass
+```
+
+(django-configurations copies the settings of every base into the new class
+and the first base wins. `ReplicaSettings` first means that nothing in the
+other base can undo it.)
+
+### Required from the environment
+
+A replica does not start without these:
+
+| Variable | Comment |
+| -------- | ------- |
+| `DJANGO_SECRET_KEY` | Its own key, at least 32 characters. The default key is refused. |
+| `DJANGO_ALLOWED_HOSTS` | The replica's host names. `*` is refused. |
+| `DJANGO_SITE_URL` | Public base URL, used in messages, mails and OAuth discovery. |
+| `DJANGO_MARKDOWN_PAGES_DIR` | Directory with the operator's legal pages (see below). Must exist. |
+
+### Fixed by the mode
+
+These are constants of `ReplicaSettings`. An environment variable cannot
+change them, so a mistake in a deployment's environment cannot open a replica.
+
+| Setting | Value | Effect |
+| ------- | ----- | ------ |
+| `REPLICA_MODE` | `True` | Read by code and templates that differ on a replica. |
+| `DEBUG` | `False` | |
+| `ROOT_URLCONF` | `oldp.urls_replica` | Only the routes listed above. |
+| `ACCOUNT_SIGNUP_OPEN` | `False` | No signup, no social login. |
+| `ACCOUNT_PROFILE_PROMPT_ENABLED` | `False` | No redirect to the profile form after login. |
+| `MCP_REQUIRE_AUTH` | `True` | `/mcp` answers every request without credentials with `401`. |
+| `MCP_DISABLED_TOOLS` | `["submit_feedback"]` | The feedback tool is not offered. |
+| `MCP_TRUSTED_ANON_CIDRS` | `[]` | No trusted anonymous ranges. |
+| `API_SEARCH_REQUIRE_AUTH`, `API_CITATIONS_REQUIRE_AUTH`, `MCP_SEARCH_REQUIRE_AUTH` | `True` | A second line behind the wrapper. |
+| `API_ANON_RESPONSE_CACHE`, `ANON_CACHE_ENABLED` | `False` | No shared cache for anonymous answers, no CDN cache headers. |
+| `BASE_LAYOUT_TEMPLATE`, `MICRO_LAYOUT_TEMPLATE` | `layout_replica.html` | See [Pages and layout](#pages-and-layout). |
+| Matomo, MCP registry and directory settings | empty | No tracking, no directory listing. |
+
+Logging runs at `INFO`.
+
+Everything else keeps its meaning and can be set as usual, for example the
+database, Elasticsearch, cache and email settings, the
+[rate limits](configuration.md#rest-api-rate-limits), `DJANGO_API_NUM_PROXIES`,
+`DJANGO_API_MAX_PAGE_SIZE`, `DJANGO_SITE_TITLE` and `DJANGO_ADMINS`.
+
+The switches above are ordinary settings with the platform's behaviour as
+default; see the [Configuration reference](configuration.md#access-switches).
+
+## Accounts
+
+There is no signup. The operator manages users with a command:
+
+```bash
+python manage.py replica_user add jane@example.com      # create and invite
+python manage.py replica_user add jane@example.com --no-mail   # print the link instead
+python manage.py replica_user invite jane@example.com   # send a new link
+python manage.py replica_user disable jane@example.com
+python manage.py replica_user enable jane@example.com
+python manage.py replica_user remove jane@example.com --yes
+python manage.py replica_user list
+```
+
+- `add` creates the user without a password and with the email address
+  marked as verified, and mails a link on which the user sets a password. The
+  link is valid for `PASSWORD_RESET_TIMEOUT` (three days by default). With
+  `--no-mail` the command prints the link, to be passed on over a safe
+  channel. The mail text is in
+  `oldp/apps/accounts/templates/accounts/email/replica_invite_*.txt`.
+- The user signs in with the email address, lands on the token page and
+  creates API tokens there (at most `API_TOKENS_PER_USER_DEFAULT`, or the
+  user's own limit). A token's key is shown once.
+- `disable` sets the account inactive, which cuts off the login, sessions,
+  API tokens and OAuth tokens at once. It also deletes the user's sessions
+  and OAuth tokens, so MCP clients have to sign in again after `enable`. API
+  tokens are kept and work again once the user is enabled.
+- `remove` deletes the user with all tokens.
+- Users created on a replica get no legacy single token, because the page
+  that shows and renews it is not routed.
+
+The command refuses to run outside replica mode.
+
+Mails from allauth (password reset) take the site's name from Django's `Site`
+row. Every `migrate` on a replica writes `SITE_TITLE` and the host of
+`SITE_URL` into that row, so no admin is needed to name it.
+
+## MCP
+
+`MCP_REQUIRE_AUTH` closes the endpoint: `initialize`, `tools/list`,
+`tools/call` and every other message without credentials get `401` with the
+`WWW-Authenticate` challenge that starts the client's OAuth flow. The
+ChatGPT-specific sign-in answer (a `200` tool result) is not used in this
+mode. A user signs in with OAuth (the consent page uses the replica layout)
+or with an API token in the `Authorization` header.
+
+Client registration (`oauth/register/`) stays open, because MCP clients
+register before the user signs in. With `MCP_REQUIRE_AUTH` it accepts only
+clients for the authorization-code flow: a client-credentials token belongs
+to no user and would never be let in. A deployment should rate limit this
+endpoint in its reverse proxy.
+
+`MCP_DISABLED_TOOLS` removes tools at start: they are not listed by
+`tools/list`, cannot be called and are left out of `get_platform_info`. The
+server instructions of a replica do not mention the feedback tool.
+
+## Pages and layout
+
+The few HTML pages of a replica are rendered through
+`oldp/assets/templates/layout_replica.html` (`BASE_LAYOUT_TEMPLATE` and
+`MICRO_LAYOUT_TEMPLATE`). It does not depend on the website's layout, its
+Bootstrap build or its header and footer, and it links only to routes a
+replica has. Its styles are in `oldp/assets/static/css/replica.css`, which
+defines the colours and fonts as CSS custom properties (`--theme-*`).
+
+The shared account templates extend the layout named by the setting, so the
+same templates serve the website and the replica. A template that a replica
+renders must not use `{% url %}` for a route that only the website has; use
+`{% url … as name %}` with `{% if name %}` where a link is optional.
+
+**Legal pages.** `DJANGO_MARKDOWN_PAGES_DIR` must point to a directory with
+the operator's own [Markdown pages](static-pages.md): `imprint.md`,
+`privacy.md` and `terms.md`. The footer links to those that exist. The
+setting is required so that a replica never shows the legal pages that a
+theme package ships for another site.
+
+## Testing
+
+Tests switch to replica mode with
+
+```python
+from oldp.utils.replica_testing import replica_overrides
+
+@override_settings(**replica_overrides())
+class MyReplicaTests(TestCase): ...
+```
+
+which takes the values from `ReplicaSettings` itself and adds an in-memory
+cache and test values for the required settings.
+
+`override_settings` cannot show what is fixed when classes are defined
+(renderers, MCP tools) or what happens at start. For that,
+`oldp/api/tests/test_replica_configuration.py` boots
+`ReplicaConfiguration` in a subprocess and checks, among other things, that
+environment variables cannot open a replica and that it refuses to start
+with an unsafe configuration.

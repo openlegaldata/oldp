@@ -142,7 +142,11 @@ def _upgrade(status: dict | None) -> dict | None:
     if status is None:
         return None
     rates = api_settings.DEFAULT_THROTTLE_RATES or {}
-    if status["tier"] == "anonymous" and rates.get("user"):
+    # Both hints point at pages of the public site. A deployment without
+    # signup or without the profile prompt (a replica) has neither.
+    signup_open = getattr(settings, "ACCOUNT_SIGNUP_OPEN", True)
+    profile_prompt = getattr(settings, "ACCOUNT_PROFILE_PROMPT_ENABLED", True)
+    if status["tier"] == "anonymous" and rates.get("user") and signup_open:
         shared = (
             "Anonymous requests from this client share one budget with all "
             "other anonymous users of the same connector. "
@@ -159,7 +163,7 @@ def _upgrade(status: dict | None) -> dict | None:
                 f"get your own budget of {_describe_rate(rates['user'])}."
             ),
         }
-    if status["tier"] == "registered" and rates.get("enriched"):
+    if status["tier"] == "registered" and rates.get("enriched") and profile_prompt:
         return {
             "action": "complete_profile",
             "url": _site_url("account_profile"),

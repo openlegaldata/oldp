@@ -6,6 +6,7 @@ from allauth.account.adapter import DefaultAccountAdapter
 from allauth.account.utils import get_next_redirect_url
 from allauth.core import context as allauth_context
 from allauth.socialaccount.adapter import DefaultSocialAccountAdapter
+from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import REDIRECT_FIELD_NAME
 from django.shortcuts import resolve_url
@@ -28,8 +29,29 @@ OAUTH_PATH_PREFIX = "/oauth/"
 CONFIRMATION_SENT_MESSAGE = "account/messages/email_confirmation_sent.txt"
 
 
+def signup_is_open() -> bool:
+    """Whether visitors may create accounts themselves (``ACCOUNT_SIGNUP_OPEN``)."""
+    return bool(getattr(settings, "ACCOUNT_SIGNUP_OPEN", True))
+
+
+def profile_prompt_needed(profile) -> bool:
+    """Whether to send the user to the one-time profile prompt after login.
+
+    Never when the deployment switched the prompt off
+    (``ACCOUNT_PROFILE_PROMPT_ENABLED``), e.g. a replica, which has no such
+    page.
+    """
+    if not getattr(settings, "ACCOUNT_PROFILE_PROMPT_ENABLED", True):
+        return False
+    return profile is not None and profile.is_enrichment_needed
+
+
 class CustomAccountAdapter(DefaultAccountAdapter):
     """Custom account adapter that gracefully handles email sending errors."""
+
+    def is_open_for_signup(self, request):
+        """Close the signup page when the deployment creates accounts itself."""
+        return signup_is_open()
 
     def get_login_redirect_url(self, request):
         """Send users with an incomplete profile to the one-time enrichment prompt.
@@ -40,7 +62,7 @@ class CustomAccountAdapter(DefaultAccountAdapter):
         default_url = super().get_login_redirect_url(request)
         user = getattr(request, "user", None)
         profile = getattr(user, "profile", None) if user else None
-        if profile is not None and profile.is_enrichment_needed:
+        if profile_prompt_needed(profile):
             return reverse("account_profile_enrichment")
         return default_url
 
@@ -56,17 +78,12 @@ class CustomAccountAdapter(DefaultAccountAdapter):
         response = super().post_login(request, user, **kwargs)
         target = response.get("Location")
         if target:
-            prompt_url = reverse("account_profile_enrichment")
-            path = urlsplit(target).path
-            profile = getattr(user, "profile", None)
-            if (
-                profile is not None
-                and profile.is_enrichment_needed
-                and path != prompt_url
-                and not path.startswith(OAUTH_PATH_PREFIX)
-            ):
-                query = urlencode({REDIRECT_FIELD_NAME: target})
-                response["Location"] = f"{prompt_url}?{query}"
+            if profile_prompt_needed(getattr(user, "profile", None)):
+                prompt_url = reverse("account_profile_enrichment")
+                path = urlsplit(target).path
+                if path != prompt_url and not path.startswith(OAUTH_PATH_PREFIX):
+                    query = urlencode({REDIRECT_FIELD_NAME: target})
+                    response["Location"] = f"{prompt_url}?{query}"
             response["Clear-Site-Data"] = '"cache"'
         return response
 
@@ -203,6 +220,10 @@ class CustomSocialAccountAdapter(DefaultSocialAccountAdapter):
     post_save signal when the user is saved; here we prefill the display name
     and (for GitHub) the organization/company from the provider's extra data.
     """
+
+    def is_open_for_signup(self, request, sociallogin):
+        """No account through a social login when signup is closed."""
+        return signup_is_open()
 
     def save_user(self, request, sociallogin, form=None):
         user = super().save_user(request, sociallogin, form=form)

@@ -1,5 +1,5 @@
 from django.conf import settings
-from django.urls import reverse
+from django.urls import NoReverseMatch, reverse
 from rest_framework.exceptions import APIException, Throttled
 from rest_framework.views import exception_handler
 
@@ -10,6 +10,17 @@ def _site_url(path):
     """Absolute URL for a site-relative path, based on SITE_URL."""
     base = getattr(settings, "SITE_URL", "") or ""
     return base.rstrip("/") + path
+
+
+def _site_url_for(name):
+    """Absolute URL of a named route, or None where the route does not exist.
+
+    A replica (docs/replica.md) has no contact form and no signup page.
+    """
+    try:
+        return _site_url(reverse(name))
+    except NoReverseMatch:
+        return None
 
 
 def _is_mcp_view(view):
@@ -24,8 +35,15 @@ def _throttle_upgrade(request, view):
     to get more. Copy is deliberately English (developer/API audience) and never
     quotes a numeric limit. It is tailored by surface (REST API vs MCP) and by
     who hit the wall (anonymous / free authenticated / a paying token).
+
+    Where signup is closed (``ACCOUNT_SIGNUP_OPEN`` off, as on a replica) the
+    text does not offer a free account, and a link is only given for a page
+    that exists.
     """
-    contact_url = _site_url(reverse("contact:form"))
+    if not getattr(settings, "ACCOUNT_SIGNUP_OPEN", True):
+        return _throttle_upgrade_closed(request)
+
+    contact_url = _site_url_for("contact:form")
     docs_url = getattr(settings, "SITE_API_DOCS_URL", "")
     is_mcp = _is_mcp_view(view)
 
@@ -53,7 +71,7 @@ def _throttle_upgrade(request, view):
             )
         upgrade = {
             "message": message,
-            "register_url": _site_url(reverse("account_signup")),
+            "register_url": _site_url_for("account_signup"),
             "contact_url": contact_url,
         }
     elif has_custom_limit:
@@ -83,6 +101,23 @@ def _throttle_upgrade(request, view):
 
     if docs_url:
         upgrade["docs_url"] = docs_url
+    return {key: value for key, value in upgrade.items() if value is not None}
+
+
+def _throttle_upgrade_closed(request):
+    """The 429 hint of a server without signup: no free account to offer."""
+    user = getattr(request, "user", None)
+    if user and user.is_authenticated:
+        message = (
+            "You've hit your rate limit. Slow down and retry after the time "
+            "given in retry_after, or ask the operator of this service for a higher limit."
+        )
+    else:
+        message = "You've hit the rate limit for requests without credentials."
+    upgrade = {"message": message}
+    contact_url = _site_url_for("contact:form")
+    if contact_url:
+        upgrade["contact_url"] = contact_url
     return upgrade
 
 

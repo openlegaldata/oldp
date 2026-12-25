@@ -1,0 +1,408 @@
+"""Walk every route of a replica and check who may do what.
+
+A replica serves public data to signed-in users and never changes content
+(docs/replica.md). ``oldp.urls_replica`` wraps its API views to enforce that,
+but a wrapper only protects the views somebody remembered to wrap. This test
+does not trust that: it collects every route of the URLconf and asserts for
+each one that
+
+- a request without credentials gets no content (401/403, or a redirect to
+  the login page), unless the route is on the short list of open routes;
+- a signed-in user gets an answer to a GET;
+- a writing request is refused (401/403/405), also from a superuser with a
+  token that may write everything, unless the route is on the list of routes
+  that take a POST by design (login, password, tokens, OAuth, MCP).
+
+A route that is added to the URLconf without a decision fails here.
+"""
+
+from django.contrib.auth import get_user_model
+from django.core.cache import cache
+from django.test import Client, TestCase, override_settings
+from django.urls import URLPattern, URLResolver, get_resolver
+from rest_framework.test import APIClient
+
+from oldp.api.replica import is_read_only
+from oldp.api.version import VersionView
+from oldp.apps.accounts.models import APIToken
+from oldp.apps.cases.models import Case
+from oldp.apps.courts.models import City, Country, Court, State
+from oldp.apps.laws.models import Law, LawBook
+from oldp.apps.mcp.oauth_views import DynamicClientRegistrationView
+from oldp.apps.mcp.views import OLDPMCPView
+from oldp.apps.references.models import Reference
+from oldp.utils.replica_testing import replica_overrides
+
+User = get_user_model()
+
+URLCONF = "oldp.urls_replica"
+
+# Routes a request without credentials may read. Everything else must refuse
+# it. Keep this list short and say why an entry is on it.
+OPEN_TO_ANONYMOUS = {
+    "api-version",  # build and data age for monitors; nothing about content
+    "account_login",
+    "account_inactive",
+    "account_reset_password",
+    "account_reset_password_done",
+    "account_reset_password_from_key",
+    "account_reset_password_from_key_done",
+    "markdown_page",  # imprint, privacy policy, terms
+    "robots_txt",
+    # OAuth discovery documents: an MCP client reads them before sign-in
+    "oauth_protected_resource",
+    "oauth_authorization_server",
+    "mcp_oauth_protected_resource",
+    "mcp_oauth_authorization_server",
+    "oauth_protected_resource_rfc9728",
+    "oauth_authorization_server_rfc9728",
+}
+
+# Routes that take a POST by design. None of them writes content: they change
+# the caller's own session, password, tokens or OAuth grants, or carry an MCP
+# message (which the MCP view authenticates itself).
+ACCEPTS_POST = {
+    "mcp_endpoint",
+    "oauth_dcr",
+    "oauth2_provider:authorize",
+    "oauth2_provider:token",
+    "oauth2_provider:revoke-token",
+    "account_login",
+    "account_logout",
+    "account_change_password",
+    "account_set_password",
+    "account_reset_password",
+    "account_reset_password_from_key",
+    "account_api_token_create",
+    "account_api_token_revoke",
+}
+
+# DRF views that are deliberately not wrapped with ``read_only``.
+UNWRAPPED_API_VIEWS = {VersionView, OLDPMCPView, DynamicClientRegistrationView}
+
+# Routes that answer a GET with something other than 200 for a signed-in user.
+GET_STATUS = {
+    "mcp_endpoint": {405},  # POST-only transport
+    "oauth_dcr": {405},
+    "oauth2_provider:token": {405},
+    "oauth2_provider:revoke-token": {405},
+    "oauth2_provider:authorize": {400},  # no client_id in the bare request
+    "replica_home": {302},
+    "account_login": {302},  # already signed in
+    "account_set_password": {302},  # has a password: sent to "change password"
+    "account_reset_password_done": {200, 302},
+    "account_inactive": {200, 302},
+    # Staff only on every server: the source of a case is internal
+    # book-keeping, and a replica does not receive it.
+    "case-stats-by-source": {403},
+}
+
+
+# Query parameters without which a route answers 400.
+GET_PARAMS = {
+    "case-search-list": {"text": "test"},
+    "law-search-list": {"text": "test"},
+    "case-stats-by-court": {"state_slug": "baden-wurttemberg"},
+}
+
+
+def collect_routes(resolver=None, prefix="", namespace=""):
+    """Yield ``(name, pattern_text, callback)`` for every route of the URLconf."""
+    resolver = resolver or get_resolver(URLCONF)
+    for entry in resolver.url_patterns:
+        text = prefix + str(entry.pattern)
+        if isinstance(entry, URLResolver):
+            inner = entry.namespace or ""
+            yield from collect_routes(
+                entry, text, f"{namespace}{inner}:" if inner else namespace
+            )
+        elif isinstance(entry, URLPattern):
+            yield f"{namespace}{entry.name}", text, entry.callback
+
+
+@override_settings(**replica_overrides())
+class ReplicaRouteWalkTests(TestCase):
+    """Every route of ``oldp.urls_replica``, anonymous, signed in and writing."""
+
+    fixtures = [
+        "locations/countries.json",
+        "locations/states.json",
+        "locations/cities.json",
+        "courts/courts.json",
+        "laws/laws.json",
+        "cases/cases.json",
+    ]
+
+    @classmethod
+    def setUpTestData(cls):
+        cls.user = User.objects.create_user(
+            "customer", "customer@example.com", "pass-word-1"
+        )
+        cls.superuser = User.objects.create_superuser(
+            "root", "root@example.com", "pass-word-2"
+        )
+        # Tokens that may do everything, so that only the replica's own rule
+        # stands between them and a write.
+        cls.token = APIToken.objects.create(
+            user=cls.user, name="t", scopes=["read", "write", "delete"]
+        )
+        cls.super_token = APIToken.objects.create(
+            user=cls.superuser, name="s", scopes=["read", "write", "delete"]
+        )
+        Case.objects.update(review_status="accepted")
+        LawBook.objects.update(review_status="accepted")
+        Law.objects.update(review_status="accepted")
+        Court.objects.update(review_status="accepted")
+        case = Case.objects.first()
+        cls.reference = Reference.objects.create(to="§ 1 BGB", case=case)
+        cls.routes = sorted(collect_routes(), key=lambda route: route[1])
+
+    def setUp(self):
+        cache.clear()
+
+    # -- helpers ---------------------------------------------------------
+
+    def _pk_for(self, callback):
+        """Primary key of an existing object for a detail route's view."""
+        view_class = getattr(callback, "cls", None)
+        queryset = getattr(view_class, "queryset", None)
+        model = queryset.model if queryset is not None else None
+        samples = {
+            Case: Case.objects.first(),
+            Law: Law.objects.first(),
+            LawBook: LawBook.objects.first(),
+            Court: Court.objects.first(),
+            City: City.objects.first(),
+            State: State.objects.first(),
+            Country: Country.objects.first(),
+            Reference: self.reference,
+        }
+        instance = samples.get(model)
+        self.assertIsNotNone(instance, f"no sample object for {view_class}")
+        return instance.pk
+
+    def _url(self, name, callback):
+        """A concrete URL for the route, with sample arguments filled in."""
+        from django.urls import reverse
+
+        resolver = get_resolver(URLCONF)
+        candidates = resolver.reverse_dict.getlist(callback)
+        params = set()
+        for possibility, _pattern, _defaults, _converters in candidates:
+            for _result, names in possibility:
+                params.update(names)
+        kwargs = {}
+        if "pk" in params:
+            kwargs["pk"] = self._pk_for(callback)
+        if "format" in params:
+            kwargs["format"] = ".json" if name == "schema-json" else "json"
+        if "slug" in params:
+            kwargs["slug"] = "imprint"
+        if "token_id" in params:
+            kwargs["token_id"] = self.token.pk
+        if "uidb36" in params:
+            kwargs.update(uidb36="1", key="not-a-valid-key")
+        # Format-suffix variants of a route share its name; ask for the plain one.
+        if name != "schema-json":
+            kwargs.pop("format", None)
+        return reverse(name, urlconf=URLCONF, kwargs=kwargs or None)
+
+    def _api_client(self, token):
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        return client
+
+    def _is_html_route(self, url):
+        return not url.startswith("/api/")
+
+    # -- structure -------------------------------------------------------
+
+    def test_routes_are_known(self):
+        """Guard against the walk silently collecting nothing."""
+        names = {name for name, _text, _callback in self.routes}
+        for expected in (
+            "case-list",
+            "case-detail",
+            "law-search-list",
+            "api-whoami",
+            "mcp_endpoint",
+            "account_api_tokens",
+            "markdown_page",
+        ):
+            self.assertIn(expected, names)
+        self.assertGreater(len(self.routes), 60)
+
+    def test_no_website_admin_or_write_only_routes(self):
+        from django.urls import Resolver404, resolve
+
+        for path in (
+            "/admin/",
+            "/admin/login/",
+            "/case/",
+            "/law/",
+            "/court/",
+            "/search/",
+            "/contact/",
+            "/accounts/signup/",
+            "/accounts/profile/",
+            "/accounts/profile/complete/",
+            "/accounts/email/",
+            "/accounts/api/",
+            "/accounts/data-export/",
+            "/accounts/delete/",
+            "/accounts/3rdparty/",
+            "/references/",
+            "/api/users/",
+            "/api/me/",
+            "/api/me/cases/",
+            "/api/token-auth/",
+            "/api/annotation_labels/",
+            "/api/case_annotations/",
+            "/api/case_markers/",
+            "/oauth/applications/",
+            "/oauth/authorized_tokens/",
+            "/oauth/introspect/",
+            "/.well-known/mcp-registry-auth",
+            "/.well-known/openai-apps-challenge",
+            "/sitemap.xml",
+        ):
+            with self.subTest(path=path), self.assertRaises(Resolver404):
+                resolve(path, urlconf=URLCONF)
+            self.assertEqual(Client().get(path).status_code, 404, path)
+
+    def test_every_api_view_is_wrapped(self):
+        for name, text, callback in self.routes:
+            view_class = getattr(callback, "cls", None)
+            if view_class is None or not text.startswith(("api/", "mcp", "oauth/")):
+                continue
+            if view_class in UNWRAPPED_API_VIEWS:
+                continue
+            with self.subTest(route=name):
+                from oldp.apps.accounts.permissions import ReplicaReadOnly
+
+                wrapped = is_read_only(view_class)
+                # The schema views are built by drf-yasg with the permission.
+                declared = ReplicaReadOnly in getattr(
+                    view_class, "permission_classes", ()
+                )
+                is_oauth = view_class.__module__.startswith("oauth2_provider")
+                self.assertTrue(wrapped or declared or is_oauth, view_class)
+
+    # -- anonymous -------------------------------------------------------
+
+    def test_anonymous_requests_get_no_content(self):
+        client = Client()
+        for name, _text, callback in self.routes:
+            url = self._url(name, callback)
+            response = client.get(url)
+            with self.subTest(route=name, url=url):
+                if name in OPEN_TO_ANONYMOUS:
+                    self.assertEqual(response.status_code, 200)
+                    continue
+                if response.status_code in (301, 302):
+                    self.assertTrue(
+                        response["Location"].startswith("/accounts/"),
+                        response["Location"],
+                    )
+                    continue
+                # 405: a POST-only endpoint, which shows nothing either.
+                self.assertIn(response.status_code, (401, 403, 405))
+
+    def test_anonymous_api_requests_are_told_how_to_sign_in(self):
+        response = Client().get("/api/cases/")
+
+        self.assertEqual(response.status_code, 401)
+        body = response.json()
+        self.assertEqual(body["code"], "authentication_required")
+        detail = body["message"]
+        self.assertIn("https://replica.example/accounts/login/", detail)
+        self.assertIn("https://replica.example/accounts/api/tokens/", detail)
+        self.assertNotIn("signup", detail)
+        self.assertNotIn("free account", detail)
+
+    def test_anonymous_writes_are_refused(self):
+        client = APIClient()
+        for name, _text, callback in self.routes:
+            if name in ACCEPTS_POST:
+                continue
+            url = self._url(name, callback)
+            for method in ("post", "put", "patch", "delete"):
+                response = getattr(client, method)(url, {}, format="json")
+                with self.subTest(route=name, method=method):
+                    self.assertIn(response.status_code, (401, 403, 405))
+
+    # -- signed in -------------------------------------------------------
+
+    def test_signed_in_user_can_read_every_route(self):
+        api = self._api_client(self.token)
+        browser = Client()
+        browser.force_login(self.user)
+        for name, _text, callback in self.routes:
+            url = self._url(name, callback)
+            client = browser if self._is_html_route(url) else api
+            if name == "account_logout":
+                continue  # checked last: a GET would end the session
+            response = client.get(url, GET_PARAMS.get(name))
+            with self.subTest(route=name, url=url):
+                self.assertIn(response.status_code, GET_STATUS.get(name, {200}))
+        self.assertEqual(browser.get("/accounts/logout/").status_code, 200)
+
+    def test_cached_answers_never_reach_anonymous(self):
+        """A signed-in user's answer must not be served from a cache later."""
+        api = self._api_client(self.token)
+        anonymous = Client()
+        for name, _text, callback in self.routes:
+            url = self._url(name, callback)
+            if self._is_html_route(url) or name in OPEN_TO_ANONYMOUS:
+                continue
+            params = GET_PARAMS.get(name)
+            first = api.get(url, params)
+            again = api.get(url, params)
+            response = anonymous.get(url, params)
+            with self.subTest(route=name, url=url):
+                self.assertEqual(first.status_code, again.status_code)
+                self.assertEqual(response.status_code, 401)
+
+    def test_writes_are_refused_even_for_a_superuser(self):
+        before = (Case.objects.count(), Law.objects.count(), Court.objects.count())
+        for token in (self.token, self.super_token):
+            client = self._api_client(token)
+            for name, _text, callback in self.routes:
+                if name in ACCEPTS_POST:
+                    continue
+                url = self._url(name, callback)
+                for method in ("post", "put", "patch", "delete"):
+                    response = getattr(client, method)(
+                        url, {"review_status": "pending"}, format="json"
+                    )
+                    with self.subTest(
+                        route=name, method=method, user=token.user.username
+                    ):
+                        self.assertIn(response.status_code, (403, 405))
+        after = (Case.objects.count(), Law.objects.count(), Court.objects.count())
+        self.assertEqual(before, after)
+        self.assertFalse(Case.objects.exclude(review_status="accepted").exists())
+
+    def test_read_only_message(self):
+        response = self._api_client(self.super_token).delete(
+            f"/api/cases/{Case.objects.first().pk}/"
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(
+            response.json(),
+            {"message": "This server is read-only.", "code": "read_only"},
+        )
+        self.assertEqual(Case.objects.filter(pk=Case.objects.first().pk).count(), 1)
+
+    def test_session_login_cannot_write_either(self):
+        client = APIClient(enforce_csrf_checks=False)
+        client.force_login(self.superuser)
+        pk = Case.objects.first().pk
+
+        response = client.patch(
+            f"/api/cases/{pk}/", {"review_status": "pending"}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 403)
+        self.assertEqual(Case.objects.get(pk=pk).review_status, "accepted")

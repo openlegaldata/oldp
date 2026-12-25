@@ -7,11 +7,15 @@ class MCPConfig(AppConfig):
     verbose_name = "MCP Server"
 
     def ready(self):
-        """Add titles and read-only hints to the registered MCP tools.
+        """Drop disabled tools, then add titles and hints to the others.
 
         ``mcp_server`` comes before this app in ``INSTALLED_APPS``, so its
         ``ready()`` has already discovered and registered every toolset.
         """
-        from oldp.apps.mcp.annotations import apply_tool_annotations
+        from oldp.apps.mcp.annotations import (
+            apply_tool_annotations,
+            remove_disabled_tools,
+        )
 
+        remove_disabled_tools()
         apply_tool_annotations()

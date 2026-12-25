@@ -8,6 +8,7 @@ for automatic client registration.
 import logging
 import secrets
 
+from django.conf import settings
 from django.http import JsonResponse
 from django.views.decorators.http import require_GET
 from oauth2_provider.models import get_application_model
@@ -96,6 +97,23 @@ class DynamicClientRegistrationView(APIView):
                 {
                     "error": "invalid_client_metadata",
                     "error_description": "redirect_uris is required",
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if (
+            getattr(settings, "MCP_REQUIRE_AUTH", False)
+            and "authorization_code" not in grant_types
+        ):
+            # A closed server (docs/replica.md) serves signed-in users only.
+            # A client_credentials token belongs to no user, so such a client
+            # could never use it.
+            return Response(
+                {
+                    "error": "invalid_client_metadata",
+                    "error_description": (
+                        "grant_types must include authorization_code"
+                    ),
                 },
                 status=status.HTTP_400_BAD_REQUEST,
             )

@@ -13,18 +13,28 @@
         <nav class="collapse nav-sidebar" id="sidebar">
 
             <ul>
+                {# A deployment may route only some of the account pages (replica mode). #}
+                {% url 'account_profile' as profile_url %}
+                {% if profile_url %}
                 <li class="{% block account_nav_dashboard %}{% endblock %}">
-                    <a href="{% url 'account_profile' %}">{% trans 'Dashboard' %}</a>
+                    <a href="{{ profile_url }}">{% trans 'Dashboard' %}</a>
                 </li>
+                {% endif %}
+                {% url 'account_email' as email_url %}
+                {% if email_url %}
                 <li class="{% block account_nav_email %}{% endblock %}">
-                    <a href="{% url 'account_email' %}">{% trans 'E-mail Addresses' %}</a>
+                    <a href="{{ email_url }}">{% trans 'E-mail Addresses' %}</a>
                 </li>
+                {% endif %}
                 <li class="{% block account_nav_change_password %}{% endblock %}">
                     <a href="{% url 'account_change_password' %}">{% trans 'Change Password' %}</a>
                 </li>
+                {% url 'account_api' as personal_tokens_url %}
+                {% if personal_tokens_url %}
                 <li class="{% block account_nav_personal_tokens %}{% endblock %}">
-                    <a href="{% url 'account_api' %}">{% trans 'Personal Tokens' %}</a>
+                    <a href="{{ personal_tokens_url }}">{% trans 'Personal Tokens' %}</a>
                 </li>
+                {% endif %}
                 <li class="{% block account_nav_app_tokens %}{% endblock %}">
                     <a href="{% url 'account_api_tokens' %}">{% trans 'Application Tokens' %}</a>
                 </li>

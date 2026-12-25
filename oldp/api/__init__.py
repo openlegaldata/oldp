@@ -10,21 +10,28 @@ from oldp.utils.cached_count_paginator import (
     cached_queryset_count,
 )
 
+API_INFO = openapi.Info(
+    title="Open Legal Data API",
+    default_version="v1",
+    description="With the Open Legal Data API you can access various data from the legal domain, e.g. law text or "
+    "case files. The data may be used for semantic analysis or to create statistics. "
+    "For more information visit our website. https://openlegaldata.io/",
+    terms_of_service="https://openlegaldata.io/",
+    contact=openapi.Contact(email="hello@openlegaldata.io"),
+    license=openapi.License(name="MIT License"),
+)
+
 schema_view = get_schema_view(
-    openapi.Info(
-        title="Open Legal Data API",
-        default_version="v1",
-        description="With the Open Legal Data API you can access various data from the legal domain, e.g. law text or "
-        "case files. The data may be used for semantic analysis or to create statistics. "
-        "For more information visit our website. https://openlegaldata.io/",
-        terms_of_service="https://openlegaldata.io/",
-        contact=openapi.Contact(email="hello@openlegaldata.io"),
-        license=openapi.License(name="MIT License"),
-    ),
+    API_INFO,
     validators=["flex", "ssv"],
     public=True,
     permission_classes=(DjangoModelPermissionsOrAnonReadOnly,),
 )
+
+
+def max_page_size() -> int:
+    """Largest page size a request may ask for (``API_MAX_PAGE_SIZE``)."""
+    return int(getattr(settings, "API_MAX_PAGE_SIZE", 1000))
 
 
 def _reject_deep_offset(request, max_offset):
@@ -45,8 +52,11 @@ def _reject_deep_offset(request, max_offset):
 class SmallResultsSetPagination(PageNumberPagination):
     page_size = 10
     page_size_query_param = "page_size"
-    max_page_size = 1000
     django_paginator_class = CachedCountPaginator
+
+    @property
+    def max_page_size(self):
+        return max_page_size()
 
     def paginate_queryset(self, queryset, request, view=None):
         _reject_deep_offset(request, settings.PAGINATE_UNTIL * self.max_page_size)
@@ -65,7 +75,10 @@ class SmallResultsSetPagination(PageNumberPagination):
 
 class CappedLimitOffsetPagination(LimitOffsetPagination):
     default_limit = 50
-    max_limit = 1000
+
+    @property
+    def max_limit(self):
+        return max_page_size()
 
     def paginate_queryset(self, queryset, request, view=None):
         _reject_deep_offset(request, settings.PAGINATE_UNTIL * self.max_limit)

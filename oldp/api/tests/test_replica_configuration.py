@@ -1,0 +1,191 @@
+"""Boot ``ReplicaConfiguration`` for real, in a process of its own.
+
+The other replica tests switch settings with ``override_settings``. That
+cannot show three things, which are checked here by starting Django with
+``DJANGO_CONFIGURATION=ReplicaConfiguration``:
+
+- what is fixed when classes are defined (the renderers of the API views,
+  the tools and instructions of the MCP server);
+- that environment variables cannot open what replica mode closes;
+- that a replica refuses to start with an unsafe or incomplete
+  configuration.
+"""
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+from oldp.utils.replica_testing import TEST_SECRET_KEY, TEST_SITE_URL, pages_dir
+
+PROBE = """
+import json
+import configurations
+configurations.setup()
+
+from django.conf import settings
+from django.core.checks import run_checks
+from django.urls import Resolver404, get_resolver, resolve
+from mcp_server.djangomcp import global_mcp_server
+
+# Load the URLconf first, as a server does with its first request.
+get_resolver().url_patterns
+
+from oldp.apps.cases.api_views import CaseViewSet
+from oldp.api.urls_replica import router
+
+
+def routed(path):
+    try:
+        resolve(path)
+    except Resolver404:
+        return False
+    return True
+
+
+tools = sorted(tool.name for tool in global_mcp_server._tool_manager.list_tools())
+print(json.dumps({
+    "replica_mode": settings.REPLICA_MODE,
+    "debug": settings.DEBUG,
+    "secret_key": settings.SECRET_KEY,
+    "allowed_hosts": settings.ALLOWED_HOSTS,
+    "signup_open": settings.ACCOUNT_SIGNUP_OPEN,
+    "mcp_require_auth": settings.MCP_REQUIRE_AUTH,
+    "social_providers": settings.SOCIALACCOUNT_PROVIDERS,
+    "throttle_rates": settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
+    "oldp_log_level": settings.LOGGING["loggers"]["oldp"]["level"],
+    "renderers": [cls.__name__ for cls in CaseViewSet.renderer_classes],
+    "routed_renderers": sorted({
+        cls.__name__
+        for _prefix, viewset, _basename in router.registry
+        for cls in viewset.renderer_classes
+    }),
+    "tools": tools,
+    "instructions": global_mcp_server.instructions,
+    "admin_routed": routed("/admin/"),
+    "signup_routed": routed("/accounts/signup/"),
+    "api_routed": routed("/api/cases/"),
+    "checks": [str(message) for message in run_checks()],
+}))
+"""
+
+
+def boot(script=PROBE, **env):
+    """Start Django as a replica and return the finished process.
+
+    Args:
+        script: Python source to run.
+        **env: Environment variables. ``None`` removes a variable.
+    """
+    environment = {
+        name: value
+        for name, value in os.environ.items()
+        if not name.startswith("DJANGO_")
+    }
+    environment.update(
+        DJANGO_SETTINGS_MODULE="oldp.settings",
+        DJANGO_CONFIGURATION="ReplicaConfiguration",
+        DJANGO_SECRET_KEY=TEST_SECRET_KEY,
+        DJANGO_ALLOWED_HOSTS="replica.example",
+        DJANGO_SITE_URL=TEST_SITE_URL,
+        DJANGO_MARKDOWN_PAGES_DIR=pages_dir(),
+    )
+    for name, value in env.items():
+        if value is None:
+            environment.pop(name, None)
+        else:
+            environment[name] = value
+    return subprocess.run(
+        [sys.executable, "-W", "ignore", "-c", script],
+        env=environment,
+        capture_output=True,
+        text=True,
+        timeout=120,
+        cwd=Path(__file__).resolve().parents[3],
+    )
+
+
+class ReplicaConfigurationBootTests(SimpleTestCase):
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        # One start with every attempt to open the replica from outside.
+        process = boot(
+            DJANGO_DEBUG="True",
+            DJANGO_ACCOUNT_SIGNUP_OPEN="True",
+            DJANGO_MCP_REQUIRE_AUTH="False",
+            DJANGO_MCP_DISABLED_TOOLS="",
+            DJANGO_API_ANON_RESPONSE_CACHE="True",
+            DJANGO_GITHUB_CLIENT_ID="id",
+            DJANGO_GITHUB_CLIENT_SECRET="secret",
+            DJANGO_API_USER_RATE="77/hour",
+        )
+        if process.returncode != 0:
+            raise AssertionError(f"replica did not start:\n{process.stderr[-3000:]}")
+        cls.state = json.loads(process.stdout.strip().splitlines()[-1])
+
+    def test_starts_in_replica_mode(self):
+        self.assertTrue(self.state["replica_mode"])
+        self.assertEqual(self.state["secret_key"], TEST_SECRET_KEY)
+        self.assertEqual(self.state["allowed_hosts"], ["replica.example"])
+        self.assertEqual(self.state["checks"], [])
+
+    def test_environment_cannot_open_it(self):
+        self.assertFalse(self.state["debug"])
+        self.assertFalse(self.state["signup_open"])
+        self.assertTrue(self.state["mcp_require_auth"])
+        self.assertEqual(self.state["social_providers"], {})
+        self.assertNotIn("submit_feedback", self.state["tools"])
+
+    def test_environment_still_sets_what_is_meant_to_be_set(self):
+        self.assertEqual(self.state["throttle_rates"]["user"], "77/hour")
+
+    def test_api_answers_in_json_only(self):
+        # No browsable API: its pages use the website's layout and forms.
+        self.assertEqual(self.state["renderers"], ["JSONRenderer"])
+        self.assertEqual(self.state["routed_renderers"], ["JSONRenderer"])
+
+    def test_mcp_server_has_the_read_tools_only(self):
+        tools = self.state["tools"]
+
+        self.assertIn("search_cases", tools)
+        self.assertIn("get_case", tools)
+        self.assertIn("whoami", tools)
+        self.assertNotIn("submit_feedback", tools)
+        self.assertNotIn("submit_feedback", self.state["instructions"])
+
+    def test_routes(self):
+        self.assertTrue(self.state["api_routed"])
+        self.assertFalse(self.state["admin_routed"])
+        self.assertFalse(self.state["signup_routed"])
+
+    def test_logs_at_info(self):
+        self.assertEqual(self.state["oldp_log_level"], "INFO")
+
+
+class ReplicaConfigurationRefusalTests(SimpleTestCase):
+    """A replica with an unsafe or incomplete configuration does not start."""
+
+    def assertRefused(self, expected, **env):
+        process = boot("import configurations; configurations.setup()", **env)
+
+        self.assertNotEqual(process.returncode, 0, process.stdout)
+        self.assertIn(expected, process.stderr)
+
+    def test_missing_secret_key(self):
+        self.assertRefused("SECRET_KEY", DJANGO_SECRET_KEY=None)
+
+    def test_short_secret_key(self):
+        self.assertRefused("SECRET_KEY", DJANGO_SECRET_KEY="short")
+
+    def test_wildcard_host(self):
+        self.assertRefused("ALLOWED_HOSTS", DJANGO_ALLOWED_HOSTS="*")
+
+    def test_missing_legal_pages(self):
+        with tempfile.TemporaryDirectory() as empty:
+            missing = os.path.join(empty, "not-there")
+            self.assertRefused("MARKDOWN_PAGES_DIR", DJANGO_MARKDOWN_PAGES_DIR=missing)
