@@ -92,8 +92,8 @@ GET_STATUS = {
     "account_set_password": {302},  # has a password: sent to "change password"
     "account_reset_password_done": {200, 302},
     "account_inactive": {200, 302},
-    # Staff only on every server: the source of a case is internal
-    # book-keeping, and a replica does not receive it.
+    # Staff only on every server. A replica receives the sources that the
+    # website shows; sources marked private are replaced by a placeholder.
     "case-stats-by-source": {403},
 }
 
@@ -136,7 +136,7 @@ class ReplicaRouteWalkTests(TestCase):
     @classmethod
     def setUpTestData(cls):
         cls.user = User.objects.create_user(
-            "customer", "customer@example.com", "pass-word-1"
+            "reader", "reader@example.com", "pass-word-1"
         )
         cls.superuser = User.objects.create_superuser(
             "root", "root@example.com", "pass-word-2"

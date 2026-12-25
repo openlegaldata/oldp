@@ -43,8 +43,8 @@ a:hover { text-decoration-thickness: 2px; }
 /* Header */
 .replica-header { background: var(--theme-header-bg); color: var(--theme-header-text); }
 .replica-header-inner { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; padding-top: 0.9rem; padding-bottom: 0.9rem; }
-.replica-brand { display: inline-flex; align-items: center; gap: 0.6rem; color: inherit; font-weight: 600; font-size: 1.15rem; text-decoration: none; }
-.replica-brand img { height: 1.9rem; width: auto; }
+.replica-site-name { display: inline-flex; align-items: center; gap: 0.6rem; color: inherit; font-weight: 600; font-size: 1.15rem; text-decoration: none; }
+.replica-site-name img { height: 1.9rem; width: auto; }
 .replica-nav { margin-left: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.1rem; font-size: 0.95rem; }
 .replica-nav a { color: inherit; text-decoration: none; opacity: 0.9; }
 .replica-nav a:hover { opacity: 1; text-decoration: underline; }

@@ -78,7 +78,9 @@ class ReplicaMCPAccessTests(MCPTestMixin, TestCase):
 
     @classmethod
     def setUpTestData(cls):
-        cls.user = User.objects.create_user("customer", "c@example.com", "pass-word-1")
+        cls.user = User.objects.create_user(
+            "reader", "reader@example.com", "pass-word-1"
+        )
 
     def test_anonymous_gets_401_for_every_message(self):
         messages = (

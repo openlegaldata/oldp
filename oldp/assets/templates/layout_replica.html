@@ -9,7 +9,7 @@
     does not route. It includes no template that a theme package overrides
     (header.html, footer.html, header_countries.html).
 
-    Blocks: head_title, extra_head, brand, wrap_content, content,
+    Blocks: head_title, extra_head, site_name, wrap_content, content,
     footer_links, footer_js. The shared account templates fill head_title
     and content; their sidebar and search_form blocks are not rendered here,
     because the header carries the links to the account pages.
@@ -26,7 +26,7 @@
 <body class="replica">
     <header class="replica-header">
         <div class="replica-container replica-header-inner">
-            <a class="replica-brand" href="/">{% block brand %}{{ site_title }}{% endblock %}</a>
+            <a class="replica-site-name" href="/">{% block site_name %}{{ site_title }}{% endblock %}</a>
             <nav class="replica-nav" aria-label="{% trans 'Account' %}">
                 {% if user.is_authenticated %}
                     <span class="replica-user">{{ user.get_username }}</span>

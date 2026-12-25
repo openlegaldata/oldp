@@ -161,7 +161,9 @@ class AnonymousResponseCacheSwitchTests(SimpleTestCase):
 class ReplicaWhoAmITests(TestCase):
     def setUp(self):
         cache.clear()
-        self.user = User.objects.create_user("customer", "c@example.com", "pw-123456")
+        self.user = User.objects.create_user(
+            "reader", "reader@example.com", "pw-123456"
+        )
         self.token = APIToken.objects.create(user=self.user, name="t")
 
     def test_anonymous_is_asked_to_sign_in(self):
@@ -176,7 +178,7 @@ class ReplicaWhoAmITests(TestCase):
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertTrue(body["authenticated"])
-        self.assertEqual(body["user"]["username"], "customer")
+        self.assertEqual(body["user"]["username"], "reader")
         self.assertIsNone(body["upgrade"])
 
 
@@ -194,7 +196,7 @@ class RateLimitHintTests(TestCase):
 
     @override_settings(**replica_overrides())
     def test_signed_in_user_on_a_replica(self):
-        user = User.objects.create_user("customer", "c@example.com", "pw-123456")
+        user = User.objects.create_user("reader", "reader@example.com", "pw-123456")
 
         response = self._handle(user)
 
