@@ -923,6 +923,11 @@ class BaseConfiguration(Configuration):
     # result size, and placeholders for the rest (oldp/utils/log_privacy.py).
     # Env: DJANGO_LOG_QUERY_TEXT.
     LOG_QUERY_TEXT = values.BooleanValue(True)
+    # Log a line per request that names who made it: start and end of every
+    # MCP tool call, and the bucket of a rate-limit hit. Off: the log has no
+    # line for a request that worked, and failures and rate-limit hits are
+    # logged without the caller. Env: DJANGO_LOG_REQUESTS.
+    LOG_REQUESTS = values.BooleanValue(True)
 
     ########################
     # Snapshots of the public data (docs/snapshots.md)
@@ -1456,6 +1461,10 @@ class ReplicaSettings:
     # the application log, no request data in error mails.
     LOG_QUERY_TEXT = False
     DEFAULT_EXCEPTION_REPORTER = "oldp.utils.log_privacy.RequestFreeExceptionReporter"
+    # Nor who asked: no log line per request unless the operator turns it
+    # on. Requests are still counted per user and day (docs/usage.md).
+    # Env: DJANGO_LOG_REQUESTS.
+    LOG_REQUESTS = values.BooleanValue(False)
 
     # Every request of a user is counted, and the quotas of the teams' plans
     # are enforced (docs/usage.md). The counters need a Redis of their own.

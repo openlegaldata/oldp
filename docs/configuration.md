@@ -231,6 +231,7 @@ The theme settings change the pages of a replica only; see
 | `DJANGO_LOG_MAX_BYTES` | `15728640` | Max size of `oldp.log` before rotation, in bytes (default 15 MB). Raise in production if rotation churns through history faster than you can analyze it. |
 | `DJANGO_LOG_BACKUP_COUNT` | `10` | Number of rotated backups (`oldp.log.1` … `oldp.log.N`) to retain. Total disk usage is roughly `DJANGO_LOG_MAX_BYTES × (DJANGO_LOG_BACKUP_COUNT + 1)`. |
 | `DJANGO_LOG_QUERY_TEXT` | `True` | Whether the logs may contain what users ask for. See below. |
+| `DJANGO_LOG_REQUESTS` | `True` (`False` in replica mode) | Whether the application log has a line per request that names the caller. See below. |
 
 ### What the logs say about requests
 
@@ -259,6 +260,20 @@ sets both.
 
 The price is paid when debugging: an error is located by its stack, and what
 input caused it has to be found out by reproducing it.
+
+`DJANGO_LOG_REQUESTS=False` goes one step further, for a deployment that
+keeps no record of who called what:
+
+| Where | What is left |
+| ----- | ------------ |
+| MCP tool calls that work | Nothing: no `mcp_tool_start`, no `mcp_tool_end`. |
+| MCP tool calls that fail | `mcp_tool_error` with the tool, the duration, the class of the error and the kind of caller (`auth=user`, `oauth` or `anon`), without the id. |
+| Rate-limit hits (`mcp_throttle_hit`) | Scope and rate; the bucket or key is `<not logged>`. |
+
+It is independent of `LOG_QUERY_TEXT`, and it covers the application only.
+The access log of the web server in front is configured there. Requests
+are still counted where [usage metering](usage.md) is on: per user and
+day, not per request.
 
 New log statements that carry user input use `loggable()` and
 `describe_exception()` from `oldp/utils/log_privacy.py`. A test

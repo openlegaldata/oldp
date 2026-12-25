@@ -16,7 +16,9 @@ The decorator is designed to:
   strings over 200 characters) so logs stay manageable,
 * log no argument values and no error texts at all where
   ``LOG_QUERY_TEXT`` is off: then a line tells which tool ran for whom,
-  how long it took and how much it returned, and nothing about the query.
+  how long it took and how much it returned, and nothing about the query,
+* log nothing for a call that worked where ``LOG_REQUESTS`` is off, and a
+  failed call without the identity of the caller.
 
 The module also exposes ``get_auth_state(request)`` which returns a short
 string ("anon", "user:<pk>", or "oauth:<client_id>") used both for logs and
@@ -32,7 +34,9 @@ from typing import Any, Callable
 
 from oldp.utils.log_privacy import (
     HIDDEN,
+    caller_for_log,
     query_text_logged,
+    requests_logged,
     traceback_without_message,
 )
 
@@ -148,12 +152,16 @@ def log_tool_call(fn: Callable) -> Callable:
         if hide and call_summary:
             call_summary = HIDDEN
 
-        logger.info(
-            "mcp_tool_start tool=%s auth=%s args=%s",
-            tool_name,
-            auth_state,
-            call_summary or "-",
-        )
+        per_request = requests_logged()
+        if per_request:
+            logger.info(
+                "mcp_tool_start tool=%s auth=%s args=%s",
+                tool_name,
+                auth_state,
+                call_summary or "-",
+            )
+        else:
+            auth_state = caller_for_log(auth_state)
 
         try:
             result = fn(self, *args, **kwargs)
@@ -180,14 +188,15 @@ def log_tool_call(fn: Callable) -> Callable:
             )
             raise
 
-        duration_ms = (time.perf_counter() - start) * 1000.0
-        logger.info(
-            "mcp_tool_end tool=%s auth=%s duration_ms=%.1f result=%s",
-            tool_name,
-            auth_state,
-            duration_ms,
-            _summarise_result(result),
-        )
+        if per_request:
+            duration_ms = (time.perf_counter() - start) * 1000.0
+            logger.info(
+                "mcp_tool_end tool=%s auth=%s duration_ms=%.1f result=%s",
+                tool_name,
+                auth_state,
+                duration_ms,
+                _summarise_result(result),
+            )
         return result
 
     return wrapper

@@ -359,6 +359,72 @@ class LogToolCallWithoutQueryTextTests(TestCase):
         self.assertIn(f"cannot parse {self.MARKER}", output)
 
 
+@override_settings(LOG_REQUESTS=False)
+class LogToolCallWithoutRequestLinesTests(TestCase):
+    """``LOG_REQUESTS`` off: nothing per call, and nobody is named."""
+
+    def _instance(self):
+        return SimpleNamespace(
+            request=SimpleNamespace(
+                user=SimpleNamespace(is_authenticated=True, pk=7), auth=None
+            )
+        )
+
+    def test_a_call_that_works_logs_nothing(self):
+        @log_tool_call
+        def my_tool(self, query: str = "") -> dict:
+            return {"total": 3, "results": [1, 2, 3]}
+
+        with self.assertNoLogs("oldp.mcp.tools", level="INFO"):
+            result = my_tool(self._instance(), query="x")
+
+        self.assertEqual(result["total"], 3)
+
+    def test_a_call_that_fails_is_logged_without_the_caller(self):
+        @log_tool_call
+        def my_tool(self) -> dict:
+            raise RuntimeError("boom")
+
+        with self.assertLogs("oldp.mcp.tools", level="INFO") as cm:
+            with self.assertRaises(RuntimeError):
+                my_tool(self._instance())
+
+        joined = "\n".join(cm.output)
+        self.assertIn("mcp_tool_error tool=my_tool auth=user ", joined)
+        self.assertNotIn("user:7", joined)
+        self.assertNotIn("mcp_tool_start", joined)
+
+    def test_a_rate_limit_hit_is_logged_without_the_caller(self):
+        from oldp.apps.mcp.throttles import MCPAnonThrottle, MCPUserThrottle
+
+        for throttle_class in (MCPAnonThrottle, MCPUserThrottle):
+            throttle = throttle_class()
+            throttle.num_requests = 1
+            throttle.duration = 60
+            throttle.history = [1]
+            throttle.now = 0.0
+            throttle.key = "throttle_user_7"
+            with self.assertLogs("oldp.mcp.throttle", level="WARNING") as cm:
+                try:
+                    throttle.throttle_failure()
+                except Exception:
+                    pass
+            joined = "\n".join(cm.output)
+            self.assertIn("mcp_throttle_hit", joined)
+            self.assertNotIn("throttle_user_7", joined)
+
+    @override_settings(LOG_REQUESTS=True)
+    def test_with_the_setting_on_the_caller_is_named(self):
+        @log_tool_call
+        def my_tool(self) -> dict:
+            return {}
+
+        with self.assertLogs("oldp.mcp.tools", level="INFO") as cm:
+            my_tool(self._instance())
+
+        self.assertIn("auth=user:7", "\n".join(cm.output))
+
+
 @override_settings(MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"])
 class TrustedIPCachingTests(TestCase):
     """Verify that the trusted-range check is memoised for perf."""

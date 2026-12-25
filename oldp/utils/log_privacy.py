@@ -22,6 +22,11 @@ Three things follow the setting:
   covers tracebacks logged by libraries.
 * :class:`RequestFreeExceptionReporter` then leaves exception messages out
   of error mails. (It always leaves out the request.)
+
+A second setting, ``LOG_REQUESTS = False``, goes further: the application
+log then has no line for a request that worked, and no line names who made
+a request. :func:`requests_logged` and :func:`caller_for_log` are for the
+statements that follow it.
 """
 
 import logging
@@ -40,6 +45,32 @@ def query_text_logged() -> bool:
         return getattr(settings, "LOG_QUERY_TEXT", True)
     except ImproperlyConfigured:  # logging before the settings are loaded
         return True
+
+
+def requests_logged() -> bool:
+    """Whether the log has a line per request and may name the caller."""
+    try:
+        return getattr(settings, "LOG_REQUESTS", True)
+    except ImproperlyConfigured:  # logging before the settings are loaded
+        return True
+
+
+def caller_for_log(caller) -> str:
+    """Return who made a request, as a log statement may say it.
+
+    Args:
+        caller: What identifies the caller: ``user:12``, ``oauth:<client>``,
+            a throttle key, or ``None``.
+
+    Returns:
+        ``caller`` itself where ``LOG_REQUESTS`` is on. Where it is off, the
+        kind of caller only (``user``, ``oauth``, ``anon``), or a placeholder
+        for anything else.
+    """
+    if requests_logged():
+        return caller
+    kind = str(caller).split(":", 1)[0] if caller is not None else ""
+    return kind if kind in ("user", "oauth", "anon") else HIDDEN
 
 
 def loggable(value):

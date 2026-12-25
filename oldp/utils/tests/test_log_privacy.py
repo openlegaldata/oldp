@@ -14,6 +14,7 @@ from oldp.utils.log_privacy import (
     HIDDEN,
     LogFormatter,
     RequestFreeExceptionReporter,
+    caller_for_log,
     describe_exception,
     loggable,
     query_text_logged,
@@ -210,7 +211,29 @@ class ErrorMailTests(SimpleTestCase):
         self.assertNotIn(MARKER, html)
 
 
+class CallerForLogTests(SimpleTestCase):
+    def test_the_caller_is_named_by_default(self):
+        self.assertEqual(caller_for_log("user:7"), "user:7")
+        self.assertEqual(caller_for_log("throttle_user_7"), "throttle_user_7")
+
+    @override_settings(LOG_REQUESTS=False)
+    def test_only_the_kind_of_caller_is_left(self):
+        self.assertEqual(caller_for_log("user:7"), "user")
+        self.assertEqual(caller_for_log("oauth:abc123"), "oauth")
+        self.assertEqual(caller_for_log("anon"), "anon")
+
+    @override_settings(LOG_REQUESTS=False)
+    def test_anything_else_is_hidden(self):
+        self.assertEqual(caller_for_log("throttle_user_7"), HIDDEN)
+        self.assertEqual(caller_for_log("203.0.113.9"), HIDDEN)
+        self.assertEqual(caller_for_log(None), HIDDEN)
+
+
 class ReplicaSettingsTests(SimpleTestCase):
+    def test_request_lines_are_on_by_default_and_off_on_a_replica(self):
+        self.assertIs(BaseConfiguration.LOG_REQUESTS.default, True)
+        self.assertIs(ReplicaSettings.LOG_REQUESTS.default, False)
+
     def test_replica_records_no_query_text(self):
         self.assertIs(ReplicaSettings.LOG_QUERY_TEXT, False)
         self.assertEqual(ReplicaSettings.DEFAULT_EXCEPTION_REPORTER, REPORTER)

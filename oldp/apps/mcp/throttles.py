@@ -22,6 +22,7 @@ from django.conf import settings
 from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 
 from oldp.api.throttling import TokenUserRateThrottle
+from oldp.utils.log_privacy import caller_for_log
 
 logger = logging.getLogger("oldp.mcp.throttle")
 
@@ -194,7 +195,7 @@ class MCPAnonThrottle(SimpleRateThrottle):
             "mcp_throttle_hit scope=%s rate=%s bucket=%s",
             self.scope,
             self.rate,
-            self.describe_bucket(getattr(self, "key", None)),
+            caller_for_log(self.describe_bucket(getattr(self, "key", None))),
         )
         return super().throttle_failure()
 
@@ -224,7 +225,7 @@ class MCPUserThrottle(TokenUserRateThrottle):
             "mcp_throttle_hit scope=%s rate=%s key=%s",
             self.scope,
             getattr(self, "rate", None) or self.get_rate(),
-            getattr(self, "key", None),
+            caller_for_log(getattr(self, "key", None)),
         )
         return super().throttle_failure()
 

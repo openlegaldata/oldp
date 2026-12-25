@@ -178,6 +178,7 @@ change them, so a mistake in a deployment's environment cannot open a replica.
 | `BASE_LAYOUT_TEMPLATE`, `MICRO_LAYOUT_TEMPLATE` | `layout_replica.html` | See [Pages and layout](#pages-and-layout). |
 | Matomo, MCP registry and directory settings | empty | No tracking, no directory listing. |
 | `LOG_QUERY_TEXT` | `False` | The application log does not record what users ask for. See [Logging](#logging). |
+| `LOG_REQUESTS` | `False` (env `DJANGO_LOG_REQUESTS`) | No log line per request, no caller in the log. See [Logging](#logging). |
 | `DEFAULT_EXCEPTION_REPORTER` | `oldp.utils.log_privacy.RequestFreeExceptionReporter` | Error mails contain neither the failed request nor exception messages. |
 | `USAGE_METERING_ENABLED` | `True` | Every request of a user is counted, and the monthly quotas of the teams' plans are enforced. See [Accounts](#accounts). |
 
@@ -267,19 +268,26 @@ server instructions of a replica do not mention the feedback tool.
 
 ## Logging
 
-A replica keeps a record of who used what, not of what was asked. For every
-MCP tool call the application log has the tool, the user or OAuth client,
-the duration and the size of the result; arguments, search queries, error
-texts of the search backend and the messages of exceptions are left out, and
-error mails carry no request data. The details and the test that guards them
-are in the [Configuration reference](configuration.md#what-the-logs-say-about-requests).
+By default the application log of a replica has no line per request and
+names no caller (`LOG_REQUESTS` is off): a tool call that works leaves
+nothing, a failed one its tool, its duration and the class of the error.
+What a replica knows about the use of its API is the count per user and day
+([Usage metering](usage.md)).
+
+`DJANGO_LOG_REQUESTS=True` turns the request lines on. Then the log has, for
+every MCP tool call, the tool, the user or OAuth client, the duration and
+the size of the result: who used what, still not what was asked. Arguments,
+search queries, error texts of the search backend and the messages of
+exceptions are left out either way (`LOG_QUERY_TEXT` is off), and error
+mails carry no request data. The details and the tests that guard them are
+in the [Configuration reference](configuration.md#what-the-logs-say-about-requests).
 
 The application is not the only thing that logs. A deployment of a replica
 has to settle the same question for the layers around it:
 
 | Layer | What it would record | What to do |
 | ----- | -------------------- | ---------- |
-| Reverse proxy (access log) | Every API request with its query string, e.g. `GET /api/cases/search/?text=…`. | Log the path without the query string (in nginx: `$uri` in place of `$request` in the `log_format`), or keep the access log only as long as it is needed against abuse. |
+| Reverse proxy (access log) | Every API request with its query string, e.g. `GET /api/cases/search/?text=…`. | Switch the access log off, to match `LOG_REQUESTS`. Where it is wanted: log the path without the query string (in nginx: `$uri` in place of `$request` in the `log_format`) and keep it only as long as it is needed against abuse. |
 | WSGI server (access log) | The same request line. | Switch the access log off (gunicorn: no `--access-logfile`), the proxy has it. |
 | Database (slow query log, general log) | SQL statements, with filter values as literals. | Leave the general log off; if the slow query log is on, treat it like the queries themselves and keep it short. |
 | Search engine (slow log) | The search request body. | Leave the search slow log off, or treat it the same way. |
