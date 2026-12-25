@@ -122,6 +122,64 @@ class ModelClassificationTests(SimpleTestCase):
             with self.subTest(model=label):
                 self.assertTrue(REPLICA_LOCAL[label][1])
 
+    def test_teams_and_counted_requests_are_in_the_identity_backup(self):
+        for label in ("usage.Team", "usage.UsagePlan", "usage.UsageDaily"):
+            with self.subTest(model=label):
+                self.assertTrue(REPLICA_LOCAL[label][1])
+
+    def test_table_groups_cover_every_table_once(self):
+        from django.db import connection
+
+        content = set(public_spec.tables("content"))
+        local = set(public_spec.tables("local"))
+        unused = set(public_spec.tables("unused"))
+        backup = set(public_spec.tables("backup"))
+        self.assertFalse(content & local)
+        self.assertFalse(content & unused)
+        self.assertFalse(local & unused)
+        self.assertTrue(backup <= local)
+        every_table = set(connection.introspection.django_table_names())
+        self.assertEqual(content | local | unused, every_table)
+
+    def test_content_group_holds_the_snapshot_position(self):
+        content = public_spec.tables("content")
+        self.assertIn("replication_state", content)
+        self.assertIn("replication_rowstate", content)
+        self.assertIn("cases_case", content)
+        self.assertNotIn("auth_user", content)
+        self.assertNotIn("replication_dirty", content)
+
+    def test_backup_group_holds_accounts_and_nothing_public(self):
+        backup = public_spec.tables("backup")
+        for table in (
+            "auth_user",
+            "accounts_userprofile",
+            "accounts_apitoken",
+            "oauth2_provider_refreshtoken",
+            "django_session",
+            "usage_usagedaily",
+            # Rows of user and group permissions point to these.
+            "auth_permission",
+            "django_content_type",
+        ):
+            with self.subTest(table=table):
+                self.assertIn(table, backup)
+        self.assertNotIn("cases_case", backup)
+        self.assertNotIn("replication_state", backup)
+
+    def test_unknown_group_is_refused(self):
+        with self.assertRaises(KeyError):
+            public_spec.tables("everything")
+
+    def test_command_prints_one_table_per_line(self):
+        import io
+
+        from django.core.management import call_command
+
+        out = io.StringIO()
+        call_command("replication_tables", "backup", stdout=out)
+        self.assertEqual(out.getvalue().split(), public_spec.tables("backup"))
+
     def test_tables_are_unique(self):
         tables = public_spec.exported_tables()
 

@@ -336,8 +336,8 @@ Never exported. A replica fills them itself. "Identity backup" marks what a repl
 | auth.Group_permissions | user groups | yes |
 | auth.User_groups | user groups | yes |
 | auth.User_user_permissions | user permissions | yes |
-| auth.Permission | recreated by migrate | no |
-| contenttypes.ContentType | recreated by migrate | no |
+| auth.Permission | permission catalogue that user rows point to | yes |
+| contenttypes.ContentType | model catalogue that permissions point to | yes |
 | account.EmailAddress | email addresses of users | yes |
 | account.EmailConfirmation | pending email confirmations | yes |
 | accounts.UserProfile | profile of a user | yes |
@@ -357,7 +357,7 @@ Never exported. A replica fills them itself. "Identity backup" marks what a repl
 | replication.DirtyRow | change capture of this server | no |
 | replication.RowState | sync book-keeping, rebuilt from the data | no |
 | replication.PendingIndex | sync book-keeping | no |
-| replication.ReplicationState | position in the sequence of deltas | yes |
+| replication.ReplicationState | position in the sequence of deltas | no |
 | usage.UsagePlan | limits that teams of users can have | yes |
 | usage.Team | groups of users who share a budget | yes |
 | usage.UsageDaily | counted requests per user and day | yes |

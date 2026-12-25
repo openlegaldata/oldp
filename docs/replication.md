@@ -213,6 +213,23 @@ exporting server, which a deployment can use to follow its upgrades.
 
 None of them holds content.
 
+### Groups of tables for a deployment
+
+A deployment of a replica treats tables differently depending on who writes
+them. `manage.py replication_tables <group>` prints the tables of a group,
+one per line:
+
+| Group | Tables | Use |
+|---|---|---|
+| `content` | The exported tables, `replication_rowstate` and `replication_state` | Filled by snapshots only. Give the serving database user `SELECT` on them and nothing else. A dump of this group is a copy of the content that knows which snapshot it stands at, so deltas can be applied to it. |
+| `backup` | Accounts, tokens, OAuth clients, sessions, teams, counted requests, and the permission and model catalogues their rows point to | What a replica must back up so that users can sign in and clients stay connected after a rebuild. It holds credentials. |
+| `local` | Everything the replica writes itself, `backup` included | |
+| `unused` | Tables that are neither exported nor used on a replica | Empty there. |
+
+`content`, `local` and `unused` together are all tables of the database, and
+no table is in two of them. A test checks that, so a table added by a later
+release is in a group before it ships.
+
 ## Tests
 
 `oldp/apps/replication/tests` covers the allowlist, the triggers, export,

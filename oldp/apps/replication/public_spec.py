@@ -368,8 +368,10 @@ REPLICA_LOCAL: dict[str, tuple[str, bool]] = {
     "auth.Group_permissions": ("user groups", True),
     "auth.User_groups": ("user groups", True),
     "auth.User_user_permissions": ("user permissions", True),
-    "auth.Permission": ("recreated by migrate", False),
-    "contenttypes.ContentType": ("recreated by migrate", False),
+    # Recreated by migrate, but with ids of its own: the rows of users'
+    # and groups' permissions point to these ids, so they are kept together.
+    "auth.Permission": ("permission catalogue that user rows point to", True),
+    "contenttypes.ContentType": ("model catalogue that permissions point to", True),
     "account.EmailAddress": ("email addresses of users", True),
     "account.EmailConfirmation": ("pending email confirmations", True),
     "accounts.UserProfile": ("profile of a user", True),
@@ -392,12 +394,22 @@ REPLICA_LOCAL: dict[str, tuple[str, bool]] = {
     "replication.DirtyRow": ("change capture of this server", False),
     "replication.RowState": ("sync book-keeping, rebuilt from the data", False),
     "replication.PendingIndex": ("sync book-keeping", False),
-    "replication.ReplicationState": ("position in the sequence of deltas", True),
+    # Not in the backup of the accounts: it belongs to the content it
+    # describes and is saved and restored with it (see BASELINE_EXTRA).
+    "replication.ReplicationState": ("position in the sequence of deltas", False),
     "usage.UsagePlan": ("limits that teams of users can have", True),
     "usage.Team": ("groups of users who share a budget", True),
     "usage.UsageDaily": ("counted requests per user and day", True),
     "usage.UsageFlushBatch": ("book-keeping of the request counting", True),
 }
+
+#: Replica-local models that a copy of a replica's content must hold next to
+#: the exported tables, so that the copy knows which snapshot it stands at
+#: and deltas can be applied to it.
+BASELINE_EXTRA: tuple[str, ...] = (
+    "replication.RowState",
+    "replication.ReplicationState",
+)
 
 #: Models that are neither exported nor used on a replica, with the reason.
 WITHHELD: dict[str, str] = {
@@ -448,6 +460,46 @@ def spec_for_table(table: str) -> ModelSpec | None:
 def exported_tables() -> list[str]:
     """Database tables of the exported models, in export order."""
     return [spec.table for spec in EXPORTED]
+
+
+#: The groups of tables a deployment of a replica handles differently.
+TABLE_KINDS = {
+    "content": (
+        "filled by snapshots; the serving database user only reads them, and "
+        "a content baseline is a dump of them"
+    ),
+    "backup": (
+        "written by the replica itself and needed after a rebuild: accounts, "
+        "tokens, OAuth clients, sessions, teams and counted requests"
+    ),
+    "local": "every table the replica writes itself, backed up or not",
+    "unused": "neither exported nor used on a replica",
+}
+
+
+def tables(kind: str) -> list[str]:
+    """Return the database tables of one of :data:`TABLE_KINDS`, sorted.
+
+    Deployments read this through ``manage.py replication_tables`` to grant
+    database rights and to choose the tables of each backup, so that a new
+    table cannot be forgotten: the classification test fails for a model
+    that is in none of the groups.
+    """
+    if kind == "content":
+        labels = [spec.label for spec in EXPORTED] + list(BASELINE_EXTRA)
+    elif kind == "backup":
+        labels = [label for label, (_why, backup) in REPLICA_LOCAL.items() if backup]
+    elif kind == "local":
+        labels = [label for label in REPLICA_LOCAL if label not in BASELINE_EXTRA]
+    elif kind == "unused":
+        labels = list(WITHHELD)
+    else:
+        raise KeyError(f"No such group of tables: {kind!r}")
+    by_label = {
+        model._meta.label: model._meta.db_table
+        for model in apps.get_models(include_auto_created=True)
+    }
+    return sorted(by_label[label] for label in labels)
 
 
 def exported_apps() -> list[str]:
