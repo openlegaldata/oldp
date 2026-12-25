@@ -78,7 +78,7 @@ class ReferenceTools(MCPToolset):
         citation: str,
         citation_type: str = "auto",
     ) -> dict:
-        """Check if a legal citation exists in the OLDP database.
+        """Check if a legal citation exists in the database.
 
         Validates Aktenzeichen (file numbers), ECLI identifiers, or
         paragraph references (e.g. "§ 823 BGB"). Use this to verify

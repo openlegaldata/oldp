@@ -171,6 +171,8 @@ See [MCP Server](mcp.md) for the full tool catalogue.
 | `DJANGO_MCP_REGISTRY_NAME` | (empty) | MCP Registry name of this deployment, e.g. `io.openlegaldata/de`. Usually set by the country theme. Used by `manage.py mcp_server_json`. |
 | `DJANGO_MCP_REGISTRY_TITLE` | (empty) | MCP Registry title (max. 100 characters). |
 | `DJANGO_MCP_REGISTRY_DESCRIPTION` | (empty) | MCP Registry description (max. 100 characters). |
+| `DJANGO_MCP_SERVER_NAME` | `oldp` | Name of the server in the MCP handshake (`serverInfo.name`). Empty: made from `DJANGO_SITE_TITLE`. |
+| `DJANGO_MCP_PLATFORM_NAME` | `Open Legal Data Platform (OLDP)` | Name of the platform in `get_platform_info`. Empty: `DJANGO_SITE_TITLE`. |
 | `DJANGO_MCP_FEEDBACK_DAILY_LIMIT` | `10` | Max. `submit_feedback` MCP tool calls per user and day. Feedback is emailed to `DJANGO_SITE_EMAIL`. |
 | `DJANGO_MCP_DB_STATEMENT_TIMEOUT` | `3.0` | Time limit in seconds for each database query of the `filter_cases` MCP tool (MariaDB `max_statement_time`; `0` disables it). Keep 2x below the gunicorn worker timeout. |
 | `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` | `300` | Seconds the `get_platform_info` MCP response stays in the cache. Building it counts all cases, laws and references, which takes seconds on a large database, so a longer lifetime (e.g. `21600`) means fewer slow first calls; the counts then lag by up to that long. |
@@ -194,6 +196,22 @@ Email-domain groups and limits for `manage.py user_stats`; see
 (`DJANGO_USER_STATS_FREEMAIL_DOMAINS`, `DJANGO_USER_STATS_ACADEMIC_DOMAIN_LABELS`,
 `DJANGO_USER_STATS_ACADEMIC_DOMAIN_PREFIXES`, `DJANGO_USER_STATS_TOP_N`,
 `DJANGO_USER_STATS_FREE_TEXT_MAX_CHARS`).
+
+## Names and theme
+
+`DJANGO_SITE_TITLE` names the site on its pages and in its mails; the title
+of the API documentation is "`<title>` API", and its contact address is
+`DJANGO_SITE_EMAIL`.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_API_TERMS_URL` | `https://openlegaldata.io/` | "More information" and terms link of the API documentation. Empty: `DJANGO_SITE_URL`. |
+| `DJANGO_THEME_DIR` | (empty) | Directory with `templates/` and `static/` that come before the shipped ones. Read in [replica mode](replica.md#theme). |
+| `DJANGO_THEME_PRIMARY_COLOR`, `DJANGO_THEME_ACCENT_COLOR`, `DJANGO_THEME_HEADER_BG`, `DJANGO_THEME_HEADER_TEXT` | `#1f4e79`, `#b8860b`, `#1f2933`, `#ffffff` | Colours of the replica layout, as hex values. |
+| `DJANGO_THEME_LOGO`, `DJANGO_THEME_FAVICON`, `DJANGO_THEME_CUSTOM_CSS` | (empty) | Static paths of logo, favicon and one more stylesheet of the replica layout. |
+
+The theme settings change the pages of a replica only; see
+[Replica mode, Theme](replica.md#theme).
 
 ## Logging
 

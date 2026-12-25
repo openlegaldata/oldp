@@ -15,7 +15,7 @@ from django.conf import settings
 from django.urls import include, re_path
 from drf_yasg.views import get_schema_view
 
-from oldp.api import API_INFO
+from oldp.api import API_INFO, SchemaGenerator
 from oldp.api.replica import ReplicaRouter, read_only
 from oldp.api.version import VersionView
 from oldp.api.views import CityViewSet, CountryViewSet, CourtViewSet, StateViewSet
@@ -48,11 +48,30 @@ router.register(r"countries", CountryViewSet)
 router.register(r"references", ReferenceViewSet, basename="reference")
 router.register(r"citations", CitationViewSet, basename="citation")
 
+
+class ReplicaSchemaGenerator(SchemaGenerator):
+    """Documents the REST API, not the other endpoints of the server.
+
+    The MCP endpoint and OAuth client registration are DRF views too; they
+    are described by their own protocols and are left out of the schema.
+    """
+
+    def get_endpoints(self, request):
+        """Return the endpoints below ``/api/``."""
+        endpoints = super().get_endpoints(request)
+        return {
+            path: endpoint
+            for path, endpoint in endpoints.items()
+            if path.startswith("/api/")
+        }
+
+
 # The schema lists the replica's routes only, and only to signed-in users.
 schema_view = get_schema_view(
     API_INFO,
     validators=["flex", "ssv"],
     public=True,
+    generator_class=ReplicaSchemaGenerator,
     urlconf="oldp.urls_replica",
     permission_classes=(ReplicaReadOnly,),
 )

@@ -60,14 +60,14 @@ def _throttle_upgrade(request, view):
         if is_mcp:
             message = (
                 "You've hit the rate limit for anonymous MCP access. Sign in "
-                "with your Open Legal Data account for higher limits, or contact "
-                "us for production access."
+                f"with your {settings.SITE_TITLE} account for higher limits, or "
+                "contact us for production access."
             )
         else:
             message = (
-                "You've hit the anonymous API rate limit. Register a free Open "
-                "Legal Data account for higher limits, or contact us for "
-                "production access."
+                "You've hit the anonymous API rate limit. Register a free "
+                f"{settings.SITE_TITLE} account for higher limits, or contact us "
+                "for production access."
             )
         upgrade = {
             "message": message,

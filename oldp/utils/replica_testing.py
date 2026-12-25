@@ -23,6 +23,10 @@ from oldp.settings import ReplicaSettings
 #: A key that passes the replica's start-up check.
 TEST_SECRET_KEY = "replica-test-secret-key-0123456789abcdef"
 TEST_SITE_URL = "https://replica.example"
+#: The name a replica in the tests runs under, and its addresses.
+TEST_SITE_TITLE = "Example Law Data"
+TEST_SITE_EMAIL = "support@replica.example"
+TEST_FROM_EMAIL = "Example Law Data <no-reply@replica.example>"
 
 _pages_dir = None
 
@@ -79,6 +83,13 @@ def replica_overrides(**extra) -> dict:
         SECRET_KEY=TEST_SECRET_KEY,
         ALLOWED_HOSTS=["testserver", "replica.example"],
         SITE_URL=TEST_SITE_URL,
+        SITE_TITLE=TEST_SITE_TITLE,
+        SITE_NAME="",
+        SITE_EMAIL=TEST_SITE_EMAIL,
+        DEFAULT_FROM_EMAIL=TEST_FROM_EMAIL,
+        API_TERMS_URL="",
+        MCP_SERVER_NAME="",
+        MCP_PLATFORM_NAME="",
         MARKDOWN_PAGES_DIR=pages_dir(),
         ADMINS=(),
         SOCIALACCOUNT_PROVIDERS={},

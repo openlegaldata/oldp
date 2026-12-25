@@ -59,8 +59,14 @@ def _sign_in_message(tools) -> str:
     """Explanation for anonymous callers of the sign-in-only ``tools``."""
     return (
         f"{', '.join(tools)} requires a signed-in connection. Sign in "
-        "with your OLDP account (OAuth) or send an API token, then retry."
+        f"with your {_site_short_name()} account (OAuth) or send an API token, "
+        "then retry."
     )
+
+
+def _site_short_name() -> str:
+    """Short name of the site in messages: ``SITE_NAME``, else the title."""
+    return getattr(settings, "SITE_NAME", "") or settings.SITE_TITLE
 
 
 def mcp_requires_sign_in() -> bool:
@@ -252,7 +258,7 @@ class StrictOAuth2Authentication(OAuth2Authentication):
 
 
 class OLDPMCPView(MCPServerStreamableHttpView):
-    """MCP Streamable HTTP endpoint for OLDP.
+    """MCP Streamable HTTP endpoint.
 
     Supports anonymous access (no authentication required) with rate limiting.
     Authenticated users (via OAuth2 or API token) get higher rate limits.
@@ -360,7 +366,8 @@ class OLDPMCPView(MCPServerStreamableHttpView):
         challenge = (
             f'Bearer resource_metadata="{protected_resource_metadata_url(request)}", '
             f'scope="{" ".join(OAUTH_SCOPES)}", error="insufficient_scope", '
-            f'error_description="{tool} requires signing in with an OLDP account"'
+            f'error_description="{tool} requires signing in with an '
+            f'{_site_short_name()} account"'
         )
         logger.info("mcp_sign_in_requested tool=%s format=tool_result", tool)
         return JsonResponse(

@@ -116,7 +116,13 @@ A replica does not start without these:
 | `DJANGO_SECRET_KEY` | Its own key, at least 32 characters. The default key is refused. |
 | `DJANGO_ALLOWED_HOSTS` | The replica's host names. `*` is refused. |
 | `DJANGO_SITE_URL` | Public base URL, used in messages, mails and OAuth discovery. |
+| `DJANGO_SITE_TITLE` | The name the replica runs under: on every page, in mails, in the API documentation and in the MCP server. |
+| `DJANGO_SITE_EMAIL` | The address users write to. Shown in the footer and in the API documentation. |
+| `DJANGO_DEFAULT_FROM_EMAIL` | Sender of the mails, e.g. `Example Law Data <no-reply@example.org>`. |
 | `DJANGO_MARKDOWN_PAGES_DIR` | Directory with the operator's legal pages (see below). Must exist. |
+
+The name and the two addresses are required because their defaults name
+another site. See [Theme](#theme) for the look.
 
 ### Fixed by the mode
 
@@ -145,7 +151,7 @@ Logging runs at `INFO`.
 Everything else keeps its meaning and can be set as usual, for example the
 database, Elasticsearch, cache and email settings, the
 [rate limits](configuration.md#rest-api-rate-limits), `DJANGO_API_NUM_PROXIES`,
-`DJANGO_API_MAX_PAGE_SIZE`, `DJANGO_SITE_TITLE` and `DJANGO_ADMINS`.
+`DJANGO_API_MAX_PAGE_SIZE`, `DJANGO_ADMINS` and the [theme settings](#theme).
 
 The switches above are ordinary settings with the platform's behaviour as
 default; see the [Configuration reference](configuration.md#access-switches).
@@ -248,6 +254,76 @@ the operator's own [Markdown pages](static-pages.md): `imprint.md`,
 `privacy.md` and `terms.md`. The footer links to those that exist. The
 setting is required so that a replica never shows the legal pages that a
 theme package ships for another site.
+
+## Theme
+
+A replica takes its name and its look from the deployment, without building
+an image. Nothing it shows carries a name that the code ships as a default: a
+test walks every route, the mails, the API documentation and the MCP
+handshake and searches the answers for them
+(`oldp/api/tests/test_replica_routes.py`, `test_replica_theme.py`).
+
+**Name.** `DJANGO_SITE_TITLE` is the name on every page and in page titles,
+in mails (also in allauth's, through the `Site` row that `migrate` writes),
+in the title and description of the API documentation, and in
+`get_platform_info`. The MCP server name of the handshake is made from it
+(`Example Law Data` becomes `example-law-data`).
+
+| Variable | Default on a replica | Comment |
+| -------- | -------------------- | ------- |
+| `DJANGO_SITE_NAME` | the title | Short name, used in a few messages. |
+| `DJANGO_API_TERMS_URL` | `DJANGO_SITE_URL` | "More information" and terms link of the API documentation. |
+| `DJANGO_MCP_SERVER_NAME` | made from the title | `serverInfo.name` of the MCP handshake. |
+| `DJANGO_MCP_PLATFORM_NAME` | the title | Name of the platform in `get_platform_info`. |
+
+**Colours, logo, favicon.**
+
+| Variable | Default | Comment |
+| -------- | ------- | ------- |
+| `DJANGO_THEME_PRIMARY_COLOR` | `#1f4e79` | Links and primary buttons. |
+| `DJANGO_THEME_ACCENT_COLOR` | `#b8860b` | Focus outline. |
+| `DJANGO_THEME_HEADER_BG` | `#1f2933` | Background of the header. |
+| `DJANGO_THEME_HEADER_TEXT` | `#ffffff` | Text of the header. |
+| `DJANGO_THEME_LOGO` | (empty) | Static path of the logo in the header, e.g. `logo.svg`. Empty: the title as text. |
+| `DJANGO_THEME_FAVICON` | (empty) | Static path of the favicon. |
+| `DJANGO_THEME_CUSTOM_CSS` | (empty) | Static path of one more stylesheet, loaded last. |
+
+The colours must be hex values (`#rgb`, `#rrggbb` or `#rrggbbaa`). They are
+served as CSS custom properties by `/theme.css`, which the layout links after
+`css/replica.css`; the shipped stylesheet uses only the variables, so no
+stylesheet has to be rebuilt. The layout links `theme.css` with a fingerprint
+of its content, so browsers may keep it until the colours change.
+
+**Theme directory.** `DJANGO_THEME_DIR` names a directory, typically mounted
+read-only into the container:
+
+```
+theme/
+├── static/      logo, favicon, extra stylesheet; found by collectstatic
+└── templates/   templates that replace shipped ones of the same path
+```
+
+`templates/` is put first in the template search path and `static/` first in
+`STATICFILES_DIRS`, also ahead of the directories of a country theme package.
+Run `collectstatic` after changing the static files, as every deployment does
+at start. The legal pages are a separate setting
+(`DJANGO_MARKDOWN_PAGES_DIR`), which may point into the same directory.
+
+A theme template can replace `layout_replica.html` or change single blocks of
+it (`site_name`, `footer_links`, `extra_head`, `footer_js`): save the shipped
+layout under another name in the theme, extend that, and override the block.
+Mail texts are templates too (`accounts/email/…`, `account/email/…`). Theme
+templates must not use `{% compress %}`: the image's offline manifest does
+not know them. They are rendered inside the application, so review them like
+code.
+
+**Checked at start.** A replica does not start with a colour that is no hex
+value, with a `THEME_DIR` that does not exist, or with a logo, favicon or
+stylesheet that cannot be found; the message names the setting. The same
+checks run as Django system checks (`manage.py check`, ids `oldp.theme.E…`).
+
+The website does not use these settings: its look is the compiled Bootstrap
+theme, and `/theme.css` is routed on a replica only.
 
 ## Testing
 

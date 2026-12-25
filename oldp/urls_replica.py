@@ -32,6 +32,7 @@ from django.views.generic import RedirectView
 from oauth2_provider import views as oauth_views
 
 from oldp.apps.accounts import views as account_views
+from oldp.apps.lib.theme import theme_css_view
 from oldp.apps.mcp.oauth_views import (
     DynamicClientRegistrationView,
     oauth_authorization_server_view,
@@ -170,6 +171,8 @@ urlpatterns = [
         r"^pages/(?P<slug>[\w-]+)/$", require_safe(page_view), name="markdown_page"
     ),
     path("robots.txt", robots_txt, name="robots_txt"),
+    # The colours of the layout (THEME_* settings) as a stylesheet.
+    path("theme.css", theme_css_view, name="theme_css"),
     # The start page of a signed-in user is the token page; everybody else
     # is sent to the login page by that page.
     path(

@@ -16,6 +16,8 @@ each one that
 A route that is added to the URLconf without a decision fails here.
 """
 
+import re
+
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
@@ -31,7 +33,7 @@ from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.oauth_views import DynamicClientRegistrationView
 from oldp.apps.mcp.views import OLDPMCPView
 from oldp.apps.references.models import Reference
-from oldp.utils.replica_testing import replica_overrides
+from oldp.utils.replica_testing import TEST_SITE_TITLE, replica_overrides
 
 User = get_user_model()
 
@@ -49,6 +51,7 @@ OPEN_TO_ANONYMOUS = {
     "account_reset_password_from_key_done",
     "markdown_page",  # imprint, privacy policy, terms
     "robots_txt",
+    "theme_css",  # colours of the layout; the login page links it
     # OAuth discovery documents: an MCP client reads them before sign-in
     "oauth_protected_resource",
     "oauth_authorization_server",
@@ -104,6 +107,10 @@ GET_PARAMS = {
     "law-search-list": {"text": "test"},
     "case-stats-by-court": {"state_slug": "baden-wurttemberg"},
 }
+
+
+# Names of the site the code comes from. A replica shows its own.
+FOREIGN_NAMES = re.compile(r"open\s*legal\s*data|openlegaldata|\boldp\b", re.I)
 
 
 def collect_routes(resolver=None, prefix="", namespace=""):
@@ -346,6 +353,36 @@ class ReplicaRouteWalkTests(TestCase):
             with self.subTest(route=name, url=url):
                 self.assertIn(response.status_code, GET_STATUS.get(name, {200}))
         self.assertEqual(browser.get("/accounts/logout/").status_code, 200)
+
+    def test_no_answer_names_another_site(self):
+        """A replica runs under its own name, on every route.
+
+        Bodies and headers of every answer, to a visitor and to a signed-in
+        user, are searched for the names the code ships as defaults.
+        """
+        api = self._api_client(self.token)
+        browser = Client()
+        browser.force_login(self.user)
+        titled = 0
+        for name, _text, callback in self.routes:
+            if name == "account_logout":
+                continue
+            url = self._url(name, callback)
+            signed_in = browser if self._is_html_route(url) else api
+            for who, client in (("anonymous", Client()), ("signed in", signed_in)):
+                response = client.get(url, GET_PARAMS.get(name), follow=True)
+                headers = "\n".join(f"{k}: {v}" for k, v in response.items())
+                text = headers + "\n" + response.content.decode("utf-8", "replace")
+                with self.subTest(route=name, url=url, who=who):
+                    found = FOREIGN_NAMES.search(text)
+                    self.assertIsNone(
+                        found, found and text[max(0, found.start() - 150) :][:300]
+                    )
+                if "<html" in text:
+                    titled += 1
+                    with self.subTest(route=name, url=url, who=who, has="title"):
+                        self.assertIn(TEST_SITE_TITLE, text)
+        self.assertGreater(titled, 15)
 
     def test_cached_answers_never_reach_anonymous(self):
         """A signed-in user's answer must not be served from a cache later."""

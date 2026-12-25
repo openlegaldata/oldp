@@ -15,6 +15,13 @@ def _legal_pages():
     return legal_pages()
 
 
+def _theme():
+    """Theme variables of the replica layout (imported late, as above)."""
+    from oldp.apps.lib.theme import theme_context
+
+    return theme_context()
+
+
 def global_context_processor(request):
     """Global template variables"""
     global _api_info_url, _app_version
@@ -35,6 +42,10 @@ def global_context_processor(request):
         "replica_mode": settings.REPLICA_MODE,
         "replica_legal_pages": _legal_pages() if settings.REPLICA_MODE else (),
         "site_title": settings.SITE_TITLE,
+        "site_email": settings.SITE_EMAIL,
+        "site_url": settings.SITE_URL.rstrip("/"),
+        # Logo, favicon and stylesheets of the replica layout.
+        **(_theme() if settings.REPLICA_MODE else {}),
         "site_domain": None,
         "site_icon": settings.SITE_ICON,
         "site_twitter_url": settings.SITE_TWITTER_URL,

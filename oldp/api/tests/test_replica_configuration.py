@@ -20,7 +20,15 @@ from pathlib import Path
 
 from django.test import SimpleTestCase
 
-from oldp.utils.replica_testing import TEST_SECRET_KEY, TEST_SITE_URL, pages_dir
+from oldp.api.tests.test_replica_routes import FOREIGN_NAMES
+from oldp.utils.replica_testing import (
+    TEST_FROM_EMAIL,
+    TEST_SECRET_KEY,
+    TEST_SITE_EMAIL,
+    TEST_SITE_TITLE,
+    TEST_SITE_URL,
+    pages_dir,
+)
 
 PROBE = """
 import json
@@ -66,6 +74,14 @@ print(json.dumps({
     }),
     "tools": tools,
     "instructions": global_mcp_server.instructions,
+    "server_name": global_mcp_server._mcp_server.name,
+    "tool_texts": [
+        f"{tool.name} {tool.title} {tool.description}"
+        for tool in global_mcp_server._tool_manager.list_tools()
+    ],
+    "site_title": settings.SITE_TITLE,
+    "template_dirs": [str(d) for d in settings.TEMPLATES[0]["DIRS"]],
+    "static_dirs": [str(d) for d in settings.STATICFILES_DIRS],
     "admin_routed": routed("/admin/"),
     "signup_routed": routed("/accounts/signup/"),
     "api_routed": routed("/api/cases/"),
@@ -92,6 +108,9 @@ def boot(script=PROBE, **env):
         DJANGO_SECRET_KEY=TEST_SECRET_KEY,
         DJANGO_ALLOWED_HOSTS="replica.example",
         DJANGO_SITE_URL=TEST_SITE_URL,
+        DJANGO_SITE_TITLE=TEST_SITE_TITLE,
+        DJANGO_SITE_EMAIL=TEST_SITE_EMAIL,
+        DJANGO_DEFAULT_FROM_EMAIL=TEST_FROM_EMAIL,
         DJANGO_MARKDOWN_PAGES_DIR=pages_dir(),
     )
     for name, value in env.items():
@@ -166,6 +185,48 @@ class ReplicaConfigurationBootTests(SimpleTestCase):
     def test_logs_at_info(self):
         self.assertEqual(self.state["oldp_log_level"], "INFO")
 
+    def test_mcp_server_runs_under_the_replicas_name(self):
+        self.assertEqual(self.state["site_title"], TEST_SITE_TITLE)
+        self.assertEqual(self.state["server_name"], "example-law-data")
+        texts = [self.state["instructions"], *self.state["tool_texts"]]
+        self.assertGreater(len(texts), 10)
+        for text in texts:
+            self.assertIsNone(FOREIGN_NAMES.search(text), text[:200])
+
+
+class ReplicaThemeDirectoryBootTests(SimpleTestCase):
+    """A replica started with a theme directory."""
+
+    @classmethod
+    def setUpClass(cls):
+        super().setUpClass()
+        cls.theme = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(cls.theme.cleanup)
+        for part in ("templates", "static/sample"):
+            Path(cls.theme.name, part).mkdir(parents=True)
+        Path(cls.theme.name, "static/sample/logo.svg").write_text("<svg/>")
+        process = boot(
+            DJANGO_THEME_DIR=cls.theme.name,
+            DJANGO_THEME_LOGO="sample/logo.svg",
+            DJANGO_THEME_PRIMARY_COLOR="#0a0b0c",
+        )
+        if process.returncode != 0:
+            raise AssertionError(f"replica did not start:\n{process.stderr[-3000:]}")
+        cls.state = json.loads(process.stdout.strip().splitlines()[-1])
+
+    def test_theme_directory_comes_first(self):
+        templates = str(Path(self.theme.name, "templates"))
+        static = str(Path(self.theme.name, "static"))
+
+        self.assertEqual(self.state["template_dirs"][0], templates)
+        self.assertEqual(self.state["static_dirs"][0], static)
+        # The directories shipped with the code are still searched after it.
+        self.assertGreater(len(self.state["template_dirs"]), 1)
+        self.assertGreater(len(self.state["static_dirs"]), 1)
+
+    def test_theme_passes_the_checks(self):
+        self.assertEqual(self.state["checks"], [])
+
 
 class ReplicaConfigurationRefusalTests(SimpleTestCase):
     """A replica with an unsafe or incomplete configuration does not start."""
@@ -184,6 +245,26 @@ class ReplicaConfigurationRefusalTests(SimpleTestCase):
 
     def test_wildcard_host(self):
         self.assertRefused("ALLOWED_HOSTS", DJANGO_ALLOWED_HOSTS="*")
+
+    def test_missing_name_or_address(self):
+        for name in ("SITE_TITLE", "SITE_EMAIL", "DEFAULT_FROM_EMAIL"):
+            with self.subTest(name=name):
+                self.assertRefused(name, **{f"DJANGO_{name}": None})
+
+    def test_colour_that_is_no_hex_value(self):
+        self.assertRefused(
+            "THEME_HEADER_BG must be a hex colour",
+            DJANGO_THEME_HEADER_BG="navy; } body { display: none",
+        )
+
+    def test_logo_that_does_not_exist(self):
+        self.assertRefused(
+            "THEME_LOGO names the static file 'missing/logo.svg'",
+            DJANGO_THEME_LOGO="missing/logo.svg",
+        )
+
+    def test_theme_directory_that_does_not_exist(self):
+        self.assertRefused("THEME_DIR", DJANGO_THEME_DIR="/no/such/theme")
 
     def test_missing_legal_pages(self):
         with tempfile.TemporaryDirectory() as empty:

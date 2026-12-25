@@ -44,8 +44,11 @@ API_RATE_REGEX = r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$"
 # What the MCP server tells a client about itself. The sentence about the
 # feedback tool is separate, because a server without that tool
 # (MCP_DISABLED_TOOLS, as on a replica) must not advertise it.
-MCP_INSTRUCTIONS = (
-    "Open Legal Data Platform (OLDP) - German legal data including court "
+# The name the MCP server gives the platform (settings MCP_PLATFORM_NAME).
+MCP_PLATFORM_NAME_DEFAULT = "Open Legal Data Platform (OLDP)"
+# Server instructions without a name in front; see MCP_INSTRUCTIONS.
+MCP_INSTRUCTIONS_UNNAMED = (
+    "German legal data including court "
     "decisions and legislation with cross-references.\n"
     "Start with get_platform_info to understand data coverage.\n"
     "Use search_cases for full-text search, filter_cases for structured queries.\n"
@@ -60,6 +63,7 @@ MCP_INSTRUCTIONS = (
     "critical citations against the full text.\n"
     "Call whoami to see your rate-limit tier and remaining request budget."
 )
+MCP_INSTRUCTIONS = MCP_PLATFORM_NAME_DEFAULT + " - " + MCP_INSTRUCTIONS_UNNAMED
 MCP_FEEDBACK_INSTRUCTIONS = (
     "Signed-in users can report bugs, data issues or feature requests "
     "with submit_feedback (only with the user's consent)."
@@ -83,6 +87,9 @@ class BaseConfiguration(Configuration):
     SITE_EMAIL = values.Value("hello@openlegaldata.io")
     SITE_URL = values.Value("http://localhost:8000")
     SITE_TITLE = values.Value("Open Legal Data")
+    # "More information" and terms link of the API documentation. Empty:
+    # SITE_URL. Env: DJANGO_API_TERMS_URL.
+    API_TERMS_URL = values.Value("https://openlegaldata.io/")
     SITE_ICON = values.Value("fa-balance-scale")
     SITE_TWITTER_URL = values.Value("https://twitter.com/openlegaldata")
     SITE_GITHUB_URL = values.Value("https://github.com/openlegaldata")
@@ -873,6 +880,29 @@ class BaseConfiguration(Configuration):
         "court_name_max_length": 255,  # Maximum court name length
     }
 
+    ########################
+    # Theme of the replica layout (docs/replica.md, "Theme")
+    ########################
+
+    # Directory with templates/ and static/ that come before the ones
+    # shipped with the code. Read in replica mode. Env: DJANGO_THEME_DIR.
+    THEME_DIR = values.Value("")
+    # Colours of the replica layout, as hex values. They reach the pages as
+    # CSS custom properties from /theme.css. Env: DJANGO_THEME_PRIMARY_COLOR,
+    # DJANGO_THEME_ACCENT_COLOR, DJANGO_THEME_HEADER_BG,
+    # DJANGO_THEME_HEADER_TEXT.
+    THEME_PRIMARY_COLOR = values.Value("#1f4e79")
+    THEME_ACCENT_COLOR = values.Value("#b8860b")
+    THEME_HEADER_BG = values.Value("#1f2933")
+    THEME_HEADER_TEXT = values.Value("#ffffff")
+    # Static paths (e.g. "theme/logo.svg") of the logo in the header, the
+    # favicon and one more stylesheet. Empty: the site title as text, no
+    # favicon, no extra stylesheet. Env: DJANGO_THEME_LOGO,
+    # DJANGO_THEME_FAVICON, DJANGO_THEME_CUSTOM_CSS.
+    THEME_LOGO = values.Value("")
+    THEME_FAVICON = values.Value("")
+    THEME_CUSTOM_CSS = values.Value("")
+
     # Log what users ask for: the arguments of MCP tool calls, and the query
     # of a search that failed. Off: log lines keep tool, caller, duration and
     # result size, and placeholders for the rest (oldp/utils/log_privacy.py).
@@ -904,6 +934,12 @@ class BaseConfiguration(Configuration):
         "instructions": MCP_INSTRUCTIONS + "\n" + MCP_FEEDBACK_INSTRUCTIONS,
         "stateless": True,
     }
+    # Name of the server in the MCP handshake (serverInfo.name). Empty: made
+    # from SITE_TITLE. Env: DJANGO_MCP_SERVER_NAME.
+    MCP_SERVER_NAME = values.Value("oldp")
+    # Name of the platform in get_platform_info. Empty: SITE_TITLE.
+    # Env: DJANGO_MCP_PLATFORM_NAME.
+    MCP_PLATFORM_NAME = values.Value(MCP_PLATFORM_NAME_DEFAULT)
     DJANGO_MCP_GET_SERVER_INSTRUCTIONS_TOOL = True
 
     # MCP rate limiting (env-configurable). Two anonymous rates:
@@ -1388,6 +1424,18 @@ class ReplicaSettings:
     MARKDOWN_PAGES_DIR = values.Value(environ_required=True)
     ADMINS = values.SingleNestedTupleValue()
 
+    # A replica runs under its own name: the title on every page, in mails,
+    # in the API documentation and in the MCP server, the address users
+    # write to, and the sender of its mails. The defaults name another site.
+    SITE_TITLE = values.Value(environ_required=True)
+    # Short name in a few messages. Empty: the title.
+    SITE_NAME = values.Value("")
+    SITE_EMAIL = values.Value(environ_required=True)
+    DEFAULT_FROM_EMAIL = values.Value(environ_required=True)
+    API_TERMS_URL = values.Value("")
+    MCP_SERVER_NAME = values.Value("")
+    MCP_PLATFORM_NAME = values.Value("")
+
     # What users ask for is not recorded: no tool arguments or query text in
     # the application log, no request data in error mails.
     LOG_QUERY_TEXT = False
@@ -1444,8 +1492,10 @@ class ReplicaSettings:
     MCP_TRUSTED_ANON_CIDRS = []
     MCP_DISABLED_TOOLS = ["submit_feedback"]
     DJANGO_MCP_GLOBAL_SERVER_CONFIG = {
-        "name": "oldp",
-        "instructions": MCP_INSTRUCTIONS,
+        # The name is set at start from MCP_SERVER_NAME or SITE_TITLE
+        # (oldp.apps.mcp.annotations.apply_server_identity).
+        "name": "replica",
+        "instructions": MCP_INSTRUCTIONS_UNNAMED,
         "stateless": True,
     }
     MCP_REGISTRY_AUTH = ""
@@ -1474,6 +1524,30 @@ class ReplicaSettings:
                 "Replica mode needs DJANGO_ALLOWED_HOSTS set to its own host "
                 "names; '*' is not accepted."
             )
+        cls._apply_theme()
+
+    @classmethod
+    def _apply_theme(cls):
+        """Put the theme directory first and refuse an unusable theme.
+
+        Runs after the ``post_setup`` of every other base, so the theme's
+        templates and static files also come before those a theme package
+        has put in front.
+        """
+        from oldp.utils import theme
+
+        problems = theme.color_problems(cls) + theme.directory_problems(cls)
+        if not problems and cls.THEME_DIR:
+            templates = os.path.join(cls.THEME_DIR, "templates")
+            static = os.path.join(cls.THEME_DIR, "static")
+            if os.path.isdir(templates):
+                cls.TEMPLATES[0]["DIRS"].insert(0, templates)
+            if os.path.isdir(static):
+                cls.STATICFILES_DIRS.insert(0, static)
+        if not problems:
+            problems = theme.file_problems(cls, theme.exists_in(cls.STATICFILES_DIRS))
+        if problems:
+            raise ImproperlyConfigured("Theme: " + " ".join(problems))
 
 
 class ReplicaConfiguration(ReplicaSettings, BaseConfiguration):

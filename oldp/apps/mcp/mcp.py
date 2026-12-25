@@ -18,6 +18,7 @@ from mcp_server import MCPToolset
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.models import Court, State
 from oldp.apps.laws.models import Law, LawBook
+from oldp.apps.mcp.annotations import platform_name
 from oldp.apps.mcp.monitoring import log_tool_call
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 from oldp.apps.references.models import Reference
@@ -55,10 +56,10 @@ class PlatformTools(MCPToolset):
 
     @log_tool_call
     def get_platform_info(self) -> dict:
-        """Get OLDP platform coverage summary.
+        """Get the platform's coverage summary.
 
-        Returns an overview of the data available on the Open Legal Data
-        Platform, including counts of cases, laws, courts, and references.
+        Returns an overview of the data available on this platform,
+        including counts of cases, laws, courts, and references.
         Call this first to understand what data you can search and retrieve.
         """
         cached = cache.get(_PLATFORM_INFO_CACHE_KEY)
@@ -275,7 +276,7 @@ class PlatformTools(MCPToolset):
         )
 
         return {
-            "platform": "Open Legal Data Platform (OLDP)",
+            "platform": platform_name(),
             "description": (
                 "German legal data including court decisions and legislation "
                 "with cross-references. All data is public open data."

@@ -13,6 +13,11 @@
     footer_links, footer_js. The shared account templates fill head_title
     and content; their sidebar and search_form blocks are not rendered here,
     because the header carries the links to the account pages.
+
+    Look: css/replica.css uses CSS custom properties; theme.css sets them to
+    the colours of the THEME_* settings. THEME_LOGO, THEME_FAVICON and
+    THEME_CUSTOM_CSS name static files. A theme directory (THEME_DIR) can
+    override this template or its blocks. See docs/replica.md, "Theme".
 {% endcomment %}
 <html lang="{{ LANGUAGE_CODE }}">
 <head>
@@ -20,13 +25,16 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="robots" content="noindex, nofollow">
     <title>{% if title %}{{ title }}{% else %}{% block head_title %}{% endblock %}{% endif %} - {{ site_title }}</title>
+    {% if theme_favicon %}<link rel="icon" href="{% static theme_favicon %}">{% endif %}
     <link rel="stylesheet" href="{% static 'css/replica.css' %}">
+    {% if theme_css_url %}<link rel="stylesheet" href="{{ theme_css_url }}">{% endif %}
+    {% if theme_custom_css %}<link rel="stylesheet" href="{% static theme_custom_css %}">{% endif %}
     {% block extra_head %}{% endblock %}
 </head>
 <body class="replica">
     <header class="replica-header">
         <div class="replica-container replica-header-inner">
-            <a class="replica-site-name" href="/">{% block site_name %}{{ site_title }}{% endblock %}</a>
+            <a class="replica-site-name" href="/">{% block site_name %}{% if theme_logo %}<img class="replica-logo" src="{% static theme_logo %}" alt="{{ site_title }}">{% else %}{{ site_title }}{% endif %}{% endblock %}</a>
             <nav class="replica-nav" aria-label="{% trans 'Account' %}">
                 {% if user.is_authenticated %}
                     <span class="replica-user">{{ user.get_username }}</span>
@@ -52,6 +60,7 @@
                 {% for slug, label in replica_legal_pages %}
                     <a href="{% url 'markdown_page' slug=slug %}">{{ label }}</a>
                 {% endfor %}
+                {% if site_email %}<a href="mailto:{{ site_email }}">{{ site_email }}</a>{% endif %}
             {% endblock %}
         </div>
     </footer>
