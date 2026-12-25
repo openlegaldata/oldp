@@ -137,6 +137,8 @@ change them, so a mistake in a deployment's environment cannot open a replica.
 | `API_ANON_RESPONSE_CACHE`, `ANON_CACHE_ENABLED` | `False` | No shared cache for anonymous answers, no CDN cache headers. |
 | `BASE_LAYOUT_TEMPLATE`, `MICRO_LAYOUT_TEMPLATE` | `layout_replica.html` | See [Pages and layout](#pages-and-layout). |
 | Matomo, MCP registry and directory settings | empty | No tracking, no directory listing. |
+| `LOG_QUERY_TEXT` | `False` | The application log does not record what users ask for. See [Logging](#logging). |
+| `DEFAULT_EXCEPTION_REPORTER` | `oldp.utils.log_privacy.RequestFreeExceptionReporter` | Error mails contain neither the failed request nor exception messages. |
 
 Logging runs at `INFO`.
 
@@ -203,6 +205,29 @@ endpoint in its reverse proxy.
 `MCP_DISABLED_TOOLS` removes tools at start: they are not listed by
 `tools/list`, cannot be called and are left out of `get_platform_info`. The
 server instructions of a replica do not mention the feedback tool.
+
+## Logging
+
+A replica keeps a record of who used what, not of what was asked. For every
+MCP tool call the application log has the tool, the user or OAuth client,
+the duration and the size of the result; arguments, search queries, error
+texts of the search backend and the messages of exceptions are left out, and
+error mails carry no request data. The details and the test that guards them
+are in the [Configuration reference](configuration.md#what-the-logs-say-about-requests).
+
+The application is not the only thing that logs. A deployment of a replica
+has to settle the same question for the layers around it:
+
+| Layer | What it would record | What to do |
+| ----- | -------------------- | ---------- |
+| Reverse proxy (access log) | Every API request with its query string, e.g. `GET /api/cases/search/?text=…`. | Log the path without the query string (in nginx: `$uri` in place of `$request` in the `log_format`), or keep the access log only as long as it is needed against abuse. |
+| WSGI server (access log) | The same request line. | Switch the access log off (gunicorn: no `--access-logfile`), the proxy has it. |
+| Database (slow query log, general log) | SQL statements, with filter values as literals. | Leave the general log off; if the slow query log is on, treat it like the queries themselves and keep it short. |
+| Search engine (slow log) | The search request body. | Leave the search slow log off, or treat it the same way. |
+| Error tracking services | Requests and local variables. | Not configured by OLDP; adding one brings the question back. |
+
+MCP messages are `POST` bodies, so tool arguments are in none of the access
+logs.
 
 ## Pages and layout
 

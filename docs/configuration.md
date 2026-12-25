@@ -202,6 +202,46 @@ Email-domain groups and limits for `manage.py user_stats`; see
 | `DJANGO_LOG_FILE` | `oldp.log` | Name of log file (in the logs directory). |
 | `DJANGO_LOG_MAX_BYTES` | `15728640` | Max size of `oldp.log` before rotation, in bytes (default 15 MB). Raise in production if rotation churns through history faster than you can analyze it. |
 | `DJANGO_LOG_BACKUP_COUNT` | `10` | Number of rotated backups (`oldp.log.1` … `oldp.log.N`) to retain. Total disk usage is roughly `DJANGO_LOG_MAX_BYTES × (DJANGO_LOG_BACKUP_COUNT + 1)`. |
+| `DJANGO_LOG_QUERY_TEXT` | `True` | Whether the logs may contain what users ask for. See below. |
+
+### What the logs say about requests
+
+By default the application log (`oldp.log` and the console) records the
+arguments of every MCP tool call (`mcp_tool_start tool=… auth=… args=…`,
+logger `oldp.mcp.tools`) and, when a search fails, the query that failed and
+the error of the search backend. Tracebacks carry the messages of their
+exceptions, and Django's error mails to `DJANGO_ADMINS` list the parameters,
+cookies and headers of the failed request.
+
+`DJANGO_LOG_QUERY_TEXT=False` is for a deployment whose users expect their
+queries to stay unrecorded. With it:
+
+| Where | What is left |
+| ----- | ------------ |
+| MCP tool calls | `mcp_tool_start` / `mcp_tool_end` with the tool, the caller (`anon`, `user:<id>`, `oauth:<client>`), the duration and the size of the result (`total=… results=…`, or `error=yes`). `args=<not logged>`. |
+| Failed searches and tools | The class of the error (`error=RequestError`), not its message: search backends quote the query in their errors. |
+| Rejected MCP messages (`mcp_request_rejected`) | Status, method, headers and the error code. The error text can quote the body and is dropped. |
+| Tracebacks, from the application and from libraries | Files, lines, source code and the classes of the exceptions, without their messages. Done by the formatter of the log handlers, `oldp.utils.log_privacy.LogFormatter`; a handler added to `LOGGING` needs this formatter to get the same. |
+
+Error mails are a separate setting:
+`DEFAULT_EXCEPTION_REPORTER = "oldp.utils.log_privacy.RequestFreeExceptionReporter"`
+takes the request (parameters, form data, cookies, headers) out of them, and
+with `LOG_QUERY_TEXT` off also the messages of the exceptions. Replica mode
+sets both.
+
+The price is paid when debugging: an error is located by its stack, and what
+input caused it has to be found out by reproducing it.
+
+New log statements that carry user input use `loggable()` and
+`describe_exception()` from `oldp/utils/log_privacy.py`. A test
+(`oldp/api/tests/test_query_logging.py`) sends searches and tool calls with a
+marker string, also against a failing backend, and fails if the marker turns
+up in anything that is logged.
+
+The setting covers what the application writes. Request URLs with their
+query strings are also written by the web server and the WSGI server in
+front of it (access logs), and SQL statements by the database (slow query
+log, general log); those are configured there.
 
 ## Testing
 

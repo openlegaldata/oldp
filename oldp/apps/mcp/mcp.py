@@ -21,6 +21,7 @@ from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.monitoring import log_tool_call
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 from oldp.apps.references.models import Reference
+from oldp.utils.log_privacy import describe_exception
 
 logger = logging.getLogger("oldp.mcp.tools")
 
@@ -174,7 +175,10 @@ class PlatformTools(MCPToolset):
             law_hits, law_sqs = _search("Law")
             case_hits, case_sqs = _search("Case")
         except Exception as exc:
-            logger.warning("mcp_tool_search_failed tool=search_legal error=%s", exc)
+            logger.warning(
+                "mcp_tool_search_failed tool=search_legal error=%s",
+                describe_exception(exc),
+            )
             if is_search_backend_timeout(exc):
                 return {
                     "error": (

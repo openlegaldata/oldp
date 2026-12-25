@@ -368,13 +368,15 @@ def citing_cases_via_es(field: str, value: str, limit: int = 10):
 
             from django.utils.translation import gettext_lazy as _
 
+            from oldp.utils.log_privacy import describe_exception, loggable
+
             logger = logging.getLogger(__name__)
             logger.warning(
                 "Citing-cases ES lookup failed (%s=%r, timeout=%s): %s",
                 field,
-                value,
+                loggable(value),
                 is_search_backend_timeout(exc),
-                exc,
+                describe_exception(exc),
             )
             return (
                 [],

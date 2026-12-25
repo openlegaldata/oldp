@@ -19,6 +19,7 @@ from oldp.apps.mcp.utils import (
     text_snippet,
     with_limit_meta,
 )
+from oldp.utils.log_privacy import describe_exception
 from oldp.utils.statement_timeout import is_statement_timeout, statement_timeout
 
 logger = logging.getLogger("oldp.mcp.tools")
@@ -330,7 +331,10 @@ class CaseTools(MCPToolset):
         except Exception as exc:
             from oldp.apps.search.utils import is_search_backend_timeout
 
-            logger.warning("mcp_tool_search_failed tool=search_cases error=%s", exc)
+            logger.warning(
+                "mcp_tool_search_failed tool=search_cases error=%s",
+                describe_exception(exc),
+            )
             if is_search_backend_timeout(exc):
                 return {
                     "error": (
@@ -424,7 +428,8 @@ class CaseTools(MCPToolset):
             res = backend.conn.search(index=backend.index_name, body=body)
         except Exception as exc:
             logger.warning(
-                "mcp_tool_search_failed tool=get_similar_cases error=%s", exc
+                "mcp_tool_search_failed tool=get_similar_cases error=%s",
+                describe_exception(exc),
             )
             if is_search_backend_timeout(exc):
                 return {

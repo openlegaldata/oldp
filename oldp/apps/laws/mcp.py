@@ -21,6 +21,7 @@ from oldp.apps.mcp.utils import (
     with_limit_meta,
 )
 from oldp.apps.references.services.citation_lookup import section_variants
+from oldp.utils.log_privacy import describe_exception
 
 logger = logging.getLogger("oldp.mcp.tools")
 
@@ -438,7 +439,10 @@ class LawTools(MCPToolset):
         except Exception as exc:
             from oldp.apps.search.utils import is_search_backend_timeout
 
-            logger.warning("mcp_tool_search_failed tool=search_laws error=%s", exc)
+            logger.warning(
+                "mcp_tool_search_failed tool=search_laws error=%s",
+                describe_exception(exc),
+            )
             if is_search_backend_timeout(exc):
                 return {
                     "error": (

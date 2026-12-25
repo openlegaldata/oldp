@@ -20,6 +20,7 @@ from oldp.apps.search.utils import (
     prepare_search_query,
 )
 from oldp.utils.limited_paginator import LimitedPaginator
+from oldp.utils.log_privacy import describe_exception, loggable
 
 logger = logging.getLogger(__name__)
 
@@ -316,8 +317,8 @@ class CustomSearchView(FacetedSearchView):
                     logging.WARNING if is_timeout else logging.ERROR,
                     "Search backend %s (q=%r): %s",
                     "timeout" if is_timeout else "unavailable",
-                    self.request.GET.get("q", ""),
-                    exc,
+                    loggable(self.request.GET.get("q", "")),
+                    describe_exception(exc),
                 )
                 if is_timeout:
                     error_message = _(
@@ -349,7 +350,7 @@ class CustomSearchView(FacetedSearchView):
         selected_facets = self.request.GET.getlist("selected_facets")
         logger.debug(
             "Search query: %s (from=%s, facets=%s)",
-            context["query"],
+            loggable(context["query"]),
             search_from,
             selected_facets or None,
         )
@@ -423,7 +424,11 @@ def autocomplete_view(request):
         sqs = SearchQuerySet().autocomplete(title=query)[:suggestions_limit]
         suggestions = [result.title for result in sqs]
     except Exception as e:
-        logger.error("Autocomplete search failed for query '%s': %s", query, str(e))
+        logger.error(
+            "Autocomplete search failed for query '%s': %s",
+            loggable(query),
+            describe_exception(e),
+        )
         if is_search_backend_error(e):
             return JsonResponse(
                 {"error": "Search is currently unavailable."},

@@ -29,6 +29,7 @@ from oldp.apps.mcp.annotations import (
     SIGN_IN_REQUIRED_TOOLS,
 )
 from oldp.apps.mcp.throttles import MCP_THROTTLE_CLASSES, is_trusted_anon_request
+from oldp.utils.log_privacy import query_text_logged
 
 logger = logging.getLogger("oldp.mcp.transport")
 
@@ -142,6 +143,23 @@ def _jsonrpc_method(body: bytes) -> str:
     return str(message["method"])[:64]
 
 
+def _reason_code(response) -> str:
+    """The machine-readable part of a 4xx answer: an error code, no text."""
+    data = getattr(response, "data", None)
+    if data is None and not getattr(response, "streaming", False):
+        try:
+            data = json.loads(response.content)
+        except ValueError:
+            data = None
+    if isinstance(data, dict):
+        error = data.get("error")
+        if isinstance(error, dict) and "code" in error:
+            return f"jsonrpc_error={str(error['code'])[:16]}"
+        if "code" in data:
+            return f"code={str(data['code'])[:40]}"
+    return "-"
+
+
 def log_rejected_mcp_request(request, response) -> None:
     """Log why the MCP endpoint answered with a 4xx status.
 
@@ -151,7 +169,8 @@ def log_rejected_mcp_request(request, response) -> None:
     JSON-RPC message, an unsupported ``MCP-Protocol-Version``). Only the
     response body says why, and no access log keeps it. Logs that reason
     with the JSON-RPC method and the transport headers. Tool arguments are
-    not logged.
+    not logged; where ``LOG_QUERY_TEXT`` is off, the reason is cut down to
+    its error code, because an error text can quote the body.
     """
     try:
         body = request.body
@@ -163,6 +182,10 @@ def log_rejected_mcp_request(request, response) -> None:
         reason = ""
     else:
         reason = response.content[:300].decode("utf-8", "replace")
+    if not query_text_logged():
+        # The SDK's validation errors quote the body they could not read,
+        # and with it tool arguments. Keep the error code, drop the text.
+        reason = _reason_code(response)
     logger.warning(
         "mcp_request_rejected status=%s method=%s protocol_version=%s "
         "content_type=%s accept=%s body_bytes=%s user_agent=%s reason=%s",

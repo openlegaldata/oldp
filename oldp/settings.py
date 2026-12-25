@@ -675,6 +675,9 @@ class BaseConfiguration(Configuration):
         "disable_existing_loggers": False,
         "formatters": {
             "console": {
+                # Prints tracebacks without exception messages where
+                # LOG_QUERY_TEXT is off.
+                "class": "oldp.utils.log_privacy.LogFormatter",
                 "format": "%(asctime)s %(levelname)-8s %(name)-12s %(message)s",
             },
         },
@@ -869,6 +872,12 @@ class BaseConfiguration(Configuration):
         "abstract_max_length": 50000,  # Maximum abstract length
         "court_name_max_length": 255,  # Maximum court name length
     }
+
+    # Log what users ask for: the arguments of MCP tool calls, and the query
+    # of a search that failed. Off: log lines keep tool, caller, duration and
+    # result size, and placeholders for the rest (oldp/utils/log_privacy.py).
+    # Env: DJANGO_LOG_QUERY_TEXT.
+    LOG_QUERY_TEXT = values.BooleanValue(True)
 
     ########################
     # Replication (docs/replication.md)
@@ -1360,9 +1369,7 @@ class ReplicaSettings:
     django-configurations copies every setting of every base into a new
     configuration class, the first base last. A setting that only differs on
     a second ``Configuration`` base is therefore overwritten by the first
-    base's copy of the default (which is how a theme's production class can
-    end up with the default ``SECRET_KEY``). As the first base, this mixin
-    always wins.
+    base's copy of the default. As the first base, this mixin always wins.
 
     Settings that make the replica read-only and closed are constants here,
     not ``values``: the environment cannot switch them off.
@@ -1380,6 +1387,11 @@ class ReplicaSettings:
     # ships for another site.
     MARKDOWN_PAGES_DIR = values.Value(environ_required=True)
     ADMINS = values.SingleNestedTupleValue()
+
+    # What users ask for is not recorded: no tool arguments or query text in
+    # the application log, no request data in error mails.
+    LOG_QUERY_TEXT = False
+    DEFAULT_EXCEPTION_REPORTER = "oldp.utils.log_privacy.RequestFreeExceptionReporter"
 
     # A replica receives data, it never exports: no change capture. With
     # triggers on its tables every applied snapshot would be recorded.
