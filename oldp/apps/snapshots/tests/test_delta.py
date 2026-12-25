@@ -25,7 +25,8 @@ from oldp.apps.snapshots.export import (
 )
 from oldp.apps.snapshots.models import DirtyRow, PendingIndex, SnapshotState
 from oldp.apps.snapshots.snapshot import SnapshotError, read_manifest
-from oldp.apps.snapshots.tests.servers import SyncTestCase
+from oldp.apps.snapshots.tests.servers import SyncTestCase, snapshot_text
+from oldp.apps.sources.models import Source
 
 
 def pending_index():
@@ -188,6 +189,36 @@ class DeltaTests(SyncTestCase):
         self.assertEqual(manifest["tables"]["cases_case"]["rows"], 1)
         with self.servers.replica():
             self.assertEqual(Case.objects.get(pk=3).court_id, 1167)
+
+    def test_source_that_turns_private_and_public_again(self):
+        source = Source.objects.create(
+            name="Court portal", homepage="https://x.test", private=False
+        )
+        Case.objects.filter(pk=3).update(source=source)
+        self.sync()
+        with self.servers.replica():
+            self.assertEqual(Case.objects.get(pk=3).source_id, source.pk)
+
+        Source.objects.filter(pk=source.pk).update(private=True)
+        directory = self.new_dir()
+        export_delta(directory)
+        confirm_export(directory)
+        with self.servers.replica():
+            apply_snapshot(directory)
+
+        # The source is gone, its case is with the default source.
+        self.assertNotIn("Court portal", snapshot_text(directory))
+        self.assertInSync()
+        with self.servers.replica():
+            self.assertFalse(Source.objects.filter(pk=source.pk).exists())
+            self.assertEqual(Case.objects.get(pk=3).source_id, Source.DEFAULT_ID)
+
+        Source.objects.filter(pk=source.pk).update(private=False)
+        self.sync()
+
+        self.assertInSync()
+        with self.servers.replica():
+            self.assertEqual(Case.objects.get(pk=3).source_id, source.pk)
 
     def test_law_book_that_is_hidden_and_shown_again(self):
         book = LawBook.objects.get(code="BGB")

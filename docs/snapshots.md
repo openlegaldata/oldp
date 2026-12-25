@@ -30,6 +30,14 @@ in readable form. It is generated:
 python manage.py snapshot_spec > docs/snapshot-fields.md
 ```
 
+**A private source is not exported.** A source with `private=True` stays
+on the exporting server, name and homepage included, and its cases arrive
+with the default source (id 1) instead. `private` is `True` for a new
+source, also one that case ingestion creates, until somebody clears the
+flag in the admin: a source reaches a replica only after that. When the flag
+of a source changes, the next delta removes or adds the source and moves
+its cases.
+
 **Timestamps are exported as the day only**, in UTC (`created_date`,
 `updated_date`, `references_extracted_at`). When exactly a row was created,
 changed or processed stays on the exporting server. The columns are

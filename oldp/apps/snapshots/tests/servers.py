@@ -6,9 +6,11 @@ held in memory. Everything the sync reads or writes is swapped, so each side
 sees only its own rows, change-capture entries and sequence position.
 """
 
+import gzip
 import shutil
 import tempfile
 from contextlib import contextmanager
+from pathlib import Path
 
 from django.db import connection
 from django.test import TransactionTestCase, override_settings
@@ -107,6 +109,18 @@ def table_state(spec) -> dict:
         )
         state[pk] = record["h"]
     return state
+
+
+def snapshot_text(directory) -> str:
+    """Everything a snapshot directory holds, decompressed, as one string."""
+    parts = []
+    for path in sorted(Path(directory).rglob("*")):
+        if path.is_file():
+            data = path.read_bytes()
+            if path.suffix == ".gz":
+                data = gzip.decompress(data)
+            parts.append(data.decode("utf-8"))
+    return "\n".join(parts)
 
 
 class SyncTestCase(TransactionTestCase):

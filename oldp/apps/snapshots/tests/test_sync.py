@@ -9,22 +9,10 @@ from oldp.apps.courts.models import Court
 from oldp.apps.snapshots.apply import apply_snapshot
 from oldp.apps.snapshots.export import confirm_export, export_full
 from oldp.apps.snapshots.models import PendingIndex, RowState, SnapshotState
-from oldp.apps.snapshots.tests.servers import SyncTestCase
+from oldp.apps.snapshots.tests.servers import SyncTestCase, snapshot_text
 from oldp.apps.sources.models import Source
 
 UTC = datetime.timezone.utc
-
-
-def snapshot_text(directory) -> str:
-    """Everything a snapshot directory holds, decompressed, as one string."""
-    parts = []
-    for path in sorted(Path(directory).rglob("*")):
-        if path.is_file():
-            data = path.read_bytes()
-            if path.suffix == ".gz":
-                data = gzip.decompress(data)
-            parts.append(data.decode("utf-8"))
-    return "\n".join(parts)
 
 
 class SeedTests(SyncTestCase):
@@ -167,6 +155,36 @@ class SeedTests(SyncTestCase):
             source = Source.objects.get(pk=1)
             self.assertEqual(source.name, "unknown")
             self.assertTrue(source.private)
+
+    def test_cases_of_a_private_source_go_to_the_default_source(self):
+        private = Source.objects.create(
+            name="Internal crawler", homepage="https://internal.test", private=True
+        )
+        Case.objects.filter(pk=3).update(source=private)
+
+        manifest, _ = self.seed()
+
+        text = snapshot_text(self.directory)
+        self.assertNotIn("Internal crawler", text)
+        self.assertNotIn("internal.test", text)
+        self.assertEqual(manifest["dangling"], {"cases.Case.source": 1})
+        self.assertInSync()
+        with self.servers.replica():
+            self.assertFalse(Source.objects.filter(pk=private.pk).exists())
+            self.assertEqual(Case.objects.get(pk=3).source_id, Source.DEFAULT_ID)
+            self.assertEqual(Source.objects.get(pk=Source.DEFAULT_ID).name, "unknown")
+
+    def test_a_new_source_is_private_until_it_is_released(self):
+        # ``private`` is True by default: a source reaches a replica only
+        # after somebody has cleared the flag.
+        new = Source.objects.create(name="New portal", homepage="https://new.test")
+        Case.objects.filter(pk=3).update(source=new)
+
+        self.seed()
+
+        self.assertNotIn("New portal", snapshot_text(self.directory))
+        with self.servers.replica():
+            self.assertEqual(Case.objects.get(pk=3).source_id, Source.DEFAULT_ID)
 
     def test_default_court_is_exported_even_if_not_accepted(self):
         Court.objects.filter(pk=1).update(
