@@ -60,7 +60,7 @@ from oldp.apps.snapshots.public_spec import (
     referrers,
     spec_for,
 )
-from oldp.apps.snapshots.rows import chunked, exported_fields
+from oldp.apps.snapshots.rows import chunked, exported_fields, import_value
 from oldp.apps.snapshots.snapshot import (
     FULL,
     SnapshotError,
@@ -493,7 +493,7 @@ class Applier:
                     value = None
                 values.append(
                     model_field.get_db_prep_save(
-                        model_field.to_python(value), connection
+                        import_value(model_field, value), connection
                     )
                 )
             if later:

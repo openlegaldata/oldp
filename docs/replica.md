@@ -52,6 +52,11 @@ how they are made and how they are applied is described in
 [Public data: what a replica receives](snapshot-fields.md).
 `GET /api/version/` reports in `data` which snapshot a replica serves.
 
+Timestamps arrive as the day only: `created_date` and `updated_date` of a
+case, law, law book or court read `…T00:00:00Z` on a replica. Many rows
+share one value, so a list must not be paged in the order of these fields
+alone.
+
 ## Read-only, and how that is enforced
 
 Most API views of the platform set their own permission classes, and most of
@@ -112,7 +117,8 @@ What routing them takes:
   not write those tables), so they must not be shown.
 - **Fields.** A page can only show what a replica receives
   ([the field list](snapshot-fields.md)). Annotations and a case's source
-  link are not part of it.
+  link are not part of it, and timestamps have the precision of a day, so
+  "recently changed" lists order many rows alike.
 - **Counting.** Page views are not counted against a team's quota today;
   decide whether they should be.
 - **Theme.** A theme styles the replica layout only. Content pages need

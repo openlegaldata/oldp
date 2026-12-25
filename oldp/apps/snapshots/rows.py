@@ -111,18 +111,48 @@ def exported_fields(spec: ModelSpec) -> list:
     return [meta.get_field(name) for name in spec.fields]
 
 
-def to_json_value(value):
-    """Turn a database value into its JSON form.
+def export_value(model_field, value):
+    """Turn the value of a column into what a snapshot holds for it.
 
-    Datetimes keep their microseconds, which Django's JSON encoder drops.
+    A timestamp is exported as its day, in UTC: ``2026-12-25``. When exactly
+    a row was created, changed or processed stays on the exporting server. A
+    replica stores the day at midnight UTC, because the column is a
+    timestamp there as well.
+
+    Args:
+        model_field: The model field of the column.
+        value: The value as read from the database.
+
+    Returns:
+        A value that JSON can hold.
     """
     if isinstance(value, datetime.datetime):
-        return value.isoformat()
+        if value.tzinfo is not None:
+            value = value.astimezone(datetime.timezone.utc)
+        return value.date().isoformat()
     if isinstance(value, datetime.date):
         return value.isoformat()
     if isinstance(value, Decimal):
         return str(value)
     return value
+
+
+def import_value(model_field, value):
+    """Turn a value from a snapshot into the Python value of its column.
+
+    The opposite of :func:`export_value`: the day of a timestamp column
+    becomes midnight UTC of that day.
+    """
+    if (
+        isinstance(value, str)
+        and len(value) == 10
+        and model_field.get_internal_type() == "DateTimeField"
+    ):
+        day = datetime.date.fromisoformat(value)
+        return datetime.datetime(
+            day.year, day.month, day.day, tzinfo=datetime.timezone.utc
+        )
+    return model_field.to_python(value)
 
 
 def row_hash(values: dict) -> str:
@@ -175,6 +205,7 @@ class RowReader:
         fields = exported_fields(spec)
         columns = [model_field.column for model_field in fields]
         attnames = [model_field.attname for model_field in fields]
+        by_column = dict(zip(columns, fields))
         rows = []
         pks = []
         # values_list selects the listed columns only: a withheld column is
@@ -184,7 +215,13 @@ class RowReader:
             rows.append(dict(zip(columns, values)))
         self._rewrite_relations(spec, rows)
         return [
-            make_record(pk, {column: to_json_value(row[column]) for column in columns})
+            make_record(
+                pk,
+                {
+                    column: export_value(by_column[column], row[column])
+                    for column in columns
+                },
+            )
             for pk, row in zip(pks, rows)
         ]
 
@@ -202,7 +239,7 @@ class RowReader:
                 value = datetime.datetime(2000, 1, 1, tzinfo=datetime.timezone.utc)
             else:
                 value = neutral_value(model_field)
-            values[model_field.column] = to_json_value(value)
+            values[model_field.column] = export_value(model_field, value)
         self.placeholders.add(spec.label)
         return make_record(spec.model.DEFAULT_ID, values)
 

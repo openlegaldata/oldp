@@ -57,8 +57,8 @@ not listed as exported does not leave the server.
 | `name` | CharField |  |
 | `aliases` | TextField |  |
 | `court_type` | CharField |  |
-| `updated_date` | DateTimeField |  |
-| `created_date` | DateTimeField |  |
+| `updated_date` | day (the time is not exported) |  |
+| `created_date` | day (the time is not exported) |  |
 | `review_status` | CharField |  |
 | `city` | link to courts.City | that model has no hidden rows |
 | `state` | link to courts.State | that model has no hidden rows |
@@ -66,7 +66,6 @@ not listed as exported does not leave the server.
 | `slug` | SlugField |  |
 | `jurisdiction` | CharField |  |
 | `level_of_appeal` | CharField |  |
-| `wikipedia_title` | CharField |  |
 | `description` | TextField |  |
 | `homepage` | CharField |  |
 | `street_address` | CharField |  |
@@ -80,6 +79,7 @@ not listed as exported does not leave the server.
 |---|---|
 | `created_by_token` | links content to the API token, and so the user, that created it |
 | `image` | a media file, which the export does not carry |
+| `wikipedia_title` | used only to fetch the description on the exporting server; shown nowhere |
 
 ### sources.Source
 
@@ -104,8 +104,8 @@ not listed as exported does not leave the server.
 | `id` | primary key | |
 | `title` | CharField |  |
 | `slug` | SlugField |  |
-| `created_date` | DateTimeField |  |
-| `updated_date` | DateTimeField |  |
+| `created_date` | day (the time is not exported) |  |
+| `updated_date` | day (the time is not exported) |  |
 
 ### laws.LawBook
 
@@ -122,8 +122,8 @@ not listed as exported does not leave the server.
 | `order` | PositiveSmallIntegerField |  |
 | `revision_date` | DateField |  |
 | `latest` | BooleanField |  |
-| `created_date` | DateTimeField |  |
-| `updated_date` | DateTimeField |  |
+| `created_date` | day (the time is not exported) |  |
+| `updated_date` | day (the time is not exported) |  |
 | `review_status` | CharField |  |
 | `changelog` | TextField |  |
 | `footnotes` | TextField |  |
@@ -154,8 +154,8 @@ not listed as exported does not leave the server.
 |---|---|---|
 | `id` | primary key | |
 | `book` | link to laws.LawBook | the row is public only if this one is |
-| `created_date` | DateTimeField |  |
-| `updated_date` | DateTimeField |  |
+| `created_date` | day (the time is not exported) |  |
+| `updated_date` | day (the time is not exported) |  |
 | `content` | TextField |  |
 | `title` | CharField |  |
 | `slug` | SlugField |  |
@@ -167,7 +167,7 @@ not listed as exported does not leave the server.
 | `order` | PositiveSmallIntegerField |  |
 | `previous` | link to laws.Law | empty if that row is not public |
 | `review_status` | CharField |  |
-| `references_extracted_at` | DateTimeField |  |
+| `references_extracted_at` | day (the time is not exported) |  |
 
 | Withheld field | Reason |
 |---|---|
@@ -190,11 +190,11 @@ not listed as exported does not leave the server.
 | `court_level_of_appeal` | CharField |  |
 | `court_chamber` | CharField |  |
 | `date` | DateField |  |
-| `created_date` | DateTimeField |  |
-| `updated_date` | DateTimeField |  |
+| `created_date` | day (the time is not exported) |  |
+| `updated_date` | day (the time is not exported) |  |
 | `file_number` | CharField |  |
 | `type` | CharField |  |
-| `references_extracted_at` | DateTimeField |  |
+| `references_extracted_at` | day (the time is not exported) |  |
 | `citing_cases_count` | PositiveIntegerField |  |
 | `review_status` | CharField |  |
 | `abstract` | TextField |  |

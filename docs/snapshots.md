@@ -30,6 +30,12 @@ in readable form. It is generated:
 python manage.py snapshot_spec > docs/snapshot-fields.md
 ```
 
+**Timestamps are exported as the day only**, in UTC (`created_date`,
+`updated_date`, `references_extracted_at`). When exactly a row was created,
+changed or processed stays on the exporting server. The columns are
+timestamps on a replica too, so it stores the day at 00:00 UTC. A change
+that moves only the time within a day changes nothing on a replica.
+
 Every model and every field of the project must be classified. A new model
 or column fails `oldp.apps.snapshots.tests.test_public_spec` until it is
 added to the spec, so nothing reaches a replica, or silently stays behind,

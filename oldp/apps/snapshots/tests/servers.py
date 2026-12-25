@@ -20,9 +20,9 @@ from oldp.apps.snapshots.models import DirtyRow
 from oldp.apps.snapshots.public_spec import EXPORTED, exported_tables
 from oldp.apps.snapshots.rows import (
     RowReader,
+    export_value,
     exported_fields,
     make_record,
-    to_json_value,
 )
 
 BOOK_KEEPING_TABLES = [
@@ -99,11 +99,12 @@ class TwoServers:
 def table_state(spec) -> dict:
     """Hash of the exported columns of every row in a table, as it is."""
     fields = exported_fields(spec)
-    columns = [f.column for f in fields]
     state = {}
     rows = spec.model._base_manager.values_list("pk", *(f.attname for f in fields))
     for pk, *values in rows:
-        record = make_record(pk, dict(zip(columns, map(to_json_value, values))))
+        record = make_record(
+            pk, {f.column: export_value(f, v) for f, v in zip(fields, values)}
+        )
         state[pk] = record["h"]
     return state
 

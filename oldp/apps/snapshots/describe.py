@@ -49,6 +49,8 @@ def _row_rule(spec: ModelSpec) -> str:
 def _field_type(model_field) -> str:
     if model_field.is_relation:
         return f"link to {model_field.related_model._meta.label}"
+    if model_field.get_internal_type() == "DateTimeField":
+        return "day (the time is not exported)"
     return model_field.get_internal_type()
 
 

@@ -6,7 +6,8 @@ else. This module is the single place that says what "public" means:
 - :data:`EXPORTED` lists the models that are exported, and for each one the
   **fields** that are exported, the rule that decides which **rows** are
   public, and what happens to a foreign key whose target is not public.
-  A field that is not listed is not exported.
+  A field that is not listed is not exported. A timestamp is exported as
+  its day only (``rows.export_value``).
 - :data:`REPLICA_LOCAL` lists the models whose rows never leave a server and
   that a replica fills itself (users, tokens, sessions).
 - :data:`WITHHELD` lists the models that are neither exported nor used on a
@@ -147,7 +148,6 @@ EXPORTED: tuple[ModelSpec, ...] = (
             "slug",
             "jurisdiction",
             "level_of_appeal",
-            "wikipedia_title",
             "description",
             "homepage",
             "street_address",
@@ -160,6 +160,10 @@ EXPORTED: tuple[ModelSpec, ...] = (
         withheld={
             "created_by_token": _TOKEN,
             "image": "a media file, which the export does not carry",
+            "wikipedia_title": (
+                "used only to fetch the description on the exporting server; "
+                "shown nowhere"
+            ),
         },
         visible_when={"review_status": ACCEPTED},
         relations=(
