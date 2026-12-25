@@ -1,7 +1,8 @@
 """URL configuration of a replica (``ReplicaSettings``, docs/replica.md).
 
-A replica serves the REST API and MCP to signed-in users and nothing else of
-the website. Routed here:
+A replica serves a copy of the public data to signed-in users, first of all
+through the REST API and MCP. This is the list of what it routes; a route
+that is not here does not exist on a replica. Routed:
 
 - ``api/``: the read endpoints (``oldp.api.urls_replica``), each wrapped so
   that it needs a signed-in user and a safe method;
@@ -11,9 +12,11 @@ the website. Routed here:
 - the pages on which a user lists, creates and revokes API tokens;
 - ``pages/<slug>/``: the legal pages of the replica's operator.
 
-Not routed: the Django admin, the content pages (cases, laws, courts,
-search), signup and social login, profile and newsletter pages, the contact
-form, annotations, the citation pages, sitemaps and media files.
+Not routed: the Django admin, signup and social login, profile and
+newsletter pages, the contact form, annotations, the citation pages,
+sitemaps and media files. The content pages (cases, laws, courts, search)
+are not routed yet either; docs/replica.md, "Content pages", says what
+adding them takes.
 
 Pages that only show something are limited to GET and HEAD here, so that
 the routes taking a POST are exactly those listed in the test below.

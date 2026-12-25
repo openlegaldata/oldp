@@ -76,7 +76,7 @@ def applied_migrations(app_labels=None) -> dict[str, str]:
 def _database_state() -> dict:
     """Migration state and, on a replica, how current the data is."""
     # Imported here: the app registry is not ready when this module loads.
-    from oldp.apps.replication.status import data_state
+    from oldp.apps.snapshots.status import data_state
 
     return {"migrations": applied_migrations(), "data": data_state()}
 

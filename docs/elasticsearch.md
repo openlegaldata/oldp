@@ -132,7 +132,7 @@ concrete, dated index (`oldp_<YYYYmmddHHMM>`):
 | `rollback --to NAME` | Opens an earlier index again and points the alias back at it. |
 | `drop --index NAME` | Deletes an index of the alias that is not live. |
 | `refresh [--model case law]` | Sends all rows of a model again to the live index, resting between batches (`--duty`, `--max-load`); resumable with `--min-pk`. For bulk changes that leave `updated_date` alone. |
-| `sync` | A [replica](replication.md) after a delta: refreshes the documents listed in `replication_pendingindex`. |
+| `sync` | A [replica](snapshots.md) after a delta: refreshes the documents listed in `snapshots_pendingindex`. |
 
 On a server whose `oldp` is still a concrete index, the first `swap` has to
 delete it, because an alias cannot share its name. That needs `--migrate`

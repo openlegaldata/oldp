@@ -15,7 +15,7 @@ next to the one that serves queries and then moves the alias:
     drop       delete an index the alias does not point at
     status     show the alias and the indices
     refresh    send all rows of a model again to the live index, throttled
-    sync       send the documents that ``replication.PendingIndex`` lists
+    sync       send the documents that ``snapshots.PendingIndex`` lists
                (a replica, after a delta was applied)
 
 ``manage.py search_index`` is the command line of this module.
@@ -459,7 +459,7 @@ class SearchIndexer:
     def sync(self) -> dict:
         """Send the documents that the apply step of a replica marked.
 
-        Works off ``replication.PendingIndex``: rows that are in the index
+        Works off ``snapshots.PendingIndex``: rows that are in the index
         queryset are sent, the documents of all others are removed. An entry
         is deleted only after its document was written, so a failed run is
         continued by the next one.
@@ -467,7 +467,7 @@ class SearchIndexer:
         Returns:
             Per model, how many documents were sent and removed.
         """
-        from oldp.apps.replication.models import PendingIndex
+        from oldp.apps.snapshots.models import PendingIndex
 
         result = {}
         for label in MODELS:

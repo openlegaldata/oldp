@@ -214,7 +214,7 @@ key only means that an hour's count starts again.
 | `usage_usageflushbatch` | Ids of the batches written in the last seven days |
 
 The tables belong to the server they are on. They are not part of the
-[export of public data](replication.md), and on a replica they are part of
+[export of public data](snapshots.md), and on a replica they are part of
 what a backup of its accounts must contain.
 
 The counts hold how many requests a user made on a day on a surface. They do

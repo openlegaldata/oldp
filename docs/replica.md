@@ -1,10 +1,11 @@
 # Replica mode
 
-A **replica** is an OLDP instance that serves the REST API and the MCP server
-to signed-in users, read-only, and nothing else. It has no website, no Django
-admin, no signup and no way to change content. It is meant for a separate
-server that holds a copy of another instance's public data and gives it to
-known users.
+A **replica** is an OLDP instance that serves a copy of another instance's
+public data to signed-in users, read-only. It has no Django admin, no signup
+and no way to change content. The REST API and the MCP server are what the
+mode is built for first, and they are all it routes today. The content pages
+(cases, laws, courts, search) are not ruled out: see
+[Content pages](#content-pages) for what routing them takes.
 
 Replica mode is a configuration class of the same code and the same image as
 the full platform:
@@ -47,8 +48,8 @@ A replica does not ingest anything. It receives signed snapshots of the
 public data from another server and applies them with
 `apply_public_snapshot`: one full snapshot, then deltas. What is in them,
 how they are made and how they are applied is described in
-[Replication](replication.md); the exact list of models and fields in
-[Public data: what a replica receives](replication-fields.md).
+[Snapshots](snapshots.md); the exact list of models and fields in
+[Public data: what a replica receives](snapshot-fields.md).
 `GET /api/version/` reports in `data` which snapshot a replica serves.
 
 ## Read-only, and how that is enforced
@@ -90,6 +91,32 @@ message itself). They are listed as `ACCEPTS_POST` in the route-walking test.
 - Run `oldp.api.tests.test_replica_routes`. If the new route is meant to be
   open to anonymous callers or to accept a `POST`, add it to the list in that
   test and say why in a comment.
+
+### Content pages
+
+A replica has the data and the search index that the pages for cases, laws,
+courts and search need, and its URL configuration is a list of what is
+allowed, so they can be added like any other route. They are not routed yet.
+What routing them takes:
+
+- **Routes.** Add the views to `oldp/urls_replica.py` behind a sign-in and
+  `require_safe`. The route-walking test then covers them like every other
+  route.
+- **Links.** The content templates and the full layout link to routes a
+  replica does not have (signup, profile, the admin, the contact form, the
+  creation dashboards, flat pages). The replica layout avoids most of them
+  already, because the layout is a setting (`BASE_LAYOUT_TEMPLATE`); the
+  rest must be hidden or pointed elsewhere, or the page fails to render.
+- **Forms.** The pages show forms for annotations, citation suggestions and
+  feedback. A replica cannot store what they send (and its database user may
+  not write those tables), so they must not be shown.
+- **Fields.** A page can only show what a replica receives
+  ([the field list](snapshot-fields.md)). Annotations and a case's source
+  link are not part of it.
+- **Counting.** Page views are not counted against a team's quota today;
+  decide whether they should be.
+- **Theme.** A theme styles the replica layout only. Content pages need
+  their look added to it.
 
 ## Settings
 

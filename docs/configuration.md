@@ -65,15 +65,15 @@ A value that is not a commit id or a digest is reported as `null`.
 | ------------- | ------------- | ------- |
 | `DATABASE_URL` | `mysql://oldp:oldp@127.0.0.1/oldp` | Database connection (usually MySQL or SQLite). |
 
-## Replication
+## Snapshots of the public data
 
 For a server that exports the public data to [replicas](replica.md), and for
-the replicas. See [Replication](replication.md).
+the replicas. See [Snapshots](snapshots.md).
 
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
-| `DJANGO_REPLICATION_CAPTURE_CHANGES` | `False` | Record every change to an exported table with database triggers, so that deltas can be exported. Switch it on only on the server that exports. `migrate` then installs and updates the triggers; the database user needs the `TRIGGER` privilege. |
-| `DJANGO_REPLICATION_MAX_DELETE_SHARE` | `0.05` | Replica: share of the cases, laws, law books or courts that one delta may remove before `apply_public_snapshot` refuses it (`--force` overrides). |
+| `DJANGO_SNAPSHOT_CAPTURE_CHANGES` | `False` | Record every change to an exported table with database triggers, so that deltas can be exported. Switch it on only on the server that exports. `migrate` then installs and updates the triggers; the database user needs the `TRIGGER` privilege. |
+| `DJANGO_SNAPSHOT_MAX_DELETE_SHARE` | `0.05` | Replica: share of the cases, laws, law books or courts that one delta may remove before `apply_public_snapshot` refuses it (`--force` overrides). |
 
 ## Elasticsearch
 

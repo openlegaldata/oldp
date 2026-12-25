@@ -42,7 +42,7 @@ See: https://realpython.com/blog/python/testing-in-django-part-1-best-practices-
 
 ## Tests on MariaDB
 
-`make test` runs on SQLite. The replication tests (database triggers, plain
+`make test` runs on SQLite. The snapshot tests (database triggers, plain
 SQL) also run on MariaDB, in CI and locally:
 
     docker run -d --name oldp-test-db -p 3306:3306 \
@@ -50,7 +50,7 @@ SQL) also run on MariaDB, in CI and locally:
     uv sync --locked --inexact --extra mysql
     DATABASE_URL=mysql://root:root@127.0.0.1:3306/oldp \
         DJANGO_CONFIGURATION=TestConfiguration \
-        python manage.py test oldp.apps.replication --noinput
+        python manage.py test oldp.apps.snapshots --noinput
 
 ## Tests with a real Elasticsearch
 

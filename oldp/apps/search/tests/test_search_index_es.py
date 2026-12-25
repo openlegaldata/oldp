@@ -20,8 +20,8 @@ from django.test import TestCase
 
 from oldp.apps.cases.models import Case
 from oldp.apps.laws.models import Law
-from oldp.apps.replication.models import PendingIndex
 from oldp.apps.search.reindex import SearchIndexer, SearchIndexError
+from oldp.apps.snapshots.models import PendingIndex
 from oldp.utils.test_utils import real_es_test
 
 # Not the index the other search tests use.

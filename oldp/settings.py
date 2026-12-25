@@ -177,7 +177,7 @@ class BaseConfiguration(Configuration):
         "oldp.apps.sources.apps.SourcesConfig",
         "oldp.apps.pages.apps.PagesConfig",
         "oldp.apps.lib.apps.LibConfig",
-        "oldp.apps.replication.apps.ReplicationConfig",
+        "oldp.apps.snapshots.apps.SnapshotsConfig",
         "oldp.apps.usage.apps.UsageConfig",
         # third party apps
         # 'pipeline',  # build sass
@@ -925,19 +925,19 @@ class BaseConfiguration(Configuration):
     LOG_QUERY_TEXT = values.BooleanValue(True)
 
     ########################
-    # Replication (docs/replication.md)
+    # Snapshots of the public data (docs/snapshots.md)
     ########################
 
     # Record every change to an exported table with database triggers, so
     # that deltas for replicas can be exported. Only the server that exports
     # needs it. ``migrate`` installs and updates the triggers while this is
-    # on; ``manage.py replication_triggers drop`` removes them.
-    # Env: DJANGO_REPLICATION_CAPTURE_CHANGES.
-    REPLICATION_CAPTURE_CHANGES = values.BooleanValue(False)
+    # on; ``manage.py snapshot_triggers drop`` removes them.
+    # Env: DJANGO_SNAPSHOT_CAPTURE_CHANGES.
+    SNAPSHOT_CAPTURE_CHANGES = values.BooleanValue(False)
     # Share of a parent model's rows (cases, laws, law books, courts) that
     # one snapshot may delete on a replica before the apply step refuses it.
-    # Env: DJANGO_REPLICATION_MAX_DELETE_SHARE.
-    REPLICATION_MAX_DELETE_SHARE = values.FloatValue(0.05)
+    # Env: DJANGO_SNAPSHOT_MAX_DELETE_SHARE.
+    SNAPSHOT_MAX_DELETE_SHARE = values.FloatValue(0.05)
 
     ########################
     # MCP Server
@@ -1405,11 +1405,12 @@ def _replica_logging():
 
 
 class ReplicaSettings:
-    """Settings of replica mode: a read-only API and MCP server.
+    """Settings of replica mode: a read-only copy for signed-in users.
 
     A replica serves the public data of another OLDP instance to signed-in
-    users only. It has no website, no admin, no signup and no write path for
-    content; see docs/replica.md.
+    users only, first of all through the API and MCP. It has no admin, no
+    signup and no write path for content. The content pages are not routed
+    yet; see docs/replica.md, "Content pages".
 
     This is a plain mixin, **not** a ``Configuration``, and it must come first
     in the bases of the class that uses it::
@@ -1463,7 +1464,7 @@ class ReplicaSettings:
 
     # A replica receives data, it never exports: no change capture. With
     # triggers on its tables every applied snapshot would be recorded.
-    REPLICATION_CAPTURE_CHANGES = False
+    SNAPSHOT_CAPTURE_CHANGES = False
 
     ROOT_URLCONF = "oldp.urls_replica"
     BASE_LAYOUT_TEMPLATE = "layout_replica.html"

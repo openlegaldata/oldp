@@ -8,7 +8,7 @@ publishes its data — including the [HuggingFace dataset
 (produced from a dump via [`oldp-toolkit`](https://github.com/openlegaldata/oldp-toolkit)).
 
 A dump is a file for people who want the data. To keep a second server in
-step with this one, use the [replication snapshots](replication.md)
+step with this one, use [snapshots of the public data](snapshots.md)
 instead: they carry deltas and removals, and a server can apply them.
 
 ## Usage
