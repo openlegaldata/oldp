@@ -150,7 +150,9 @@ replicas cannot continue from it; they are rebuilt.
 
 `python manage.py replication_status` prints where the server stands as
 JSON: the last confirmed snapshot, an unconfirmed export, the state of the
-triggers and the number of recorded changes.
+triggers, the number of recorded changes, and the migration state of the
+exported apps (`migrations`, the value a manifest carries under the same
+name).
 
 ## Applying
 
@@ -200,7 +202,10 @@ snapshot the index is built anew.
 `GET /api/version/` on a replica reports the applied snapshot in `data`
 (lineage, sequence number, time of the data, time it was applied). The
 applied state also records the release, commit and image digest of the
-exporting server, which a deployment can use to follow its upgrades.
+exporting server, which a deployment can use to follow its upgrades. Before
+it applies a snapshot, a deployment can compare `migrations` in the
+manifest with `migrations` of `replication_status`: if they differ, the
+replica has to run the release of the exporting server first.
 
 ## Tables
 

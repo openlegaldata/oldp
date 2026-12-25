@@ -382,6 +382,9 @@ class StatusTests(SyncTestCase):
         manifest = export_delta(directory)
 
         status = replication_status()
+        # What a deployment compares before it applies a snapshot.
+        self.assertEqual(status["migrations"], manifest["migrations"])
+        self.assertIn("cases", status["migrations"])
         self.assertEqual(status["export"]["sequence"], 0)
         self.assertEqual(status["unconfirmed_export"]["sequence"], 1)
         self.assertEqual(

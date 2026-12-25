@@ -2,7 +2,9 @@
 
 from django.db.models import F
 
+from oldp.api.version import applied_migrations
 from oldp.apps.replication.models import DirtyRow, PendingIndex, ReplicationState
+from oldp.apps.replication.public_spec import exported_apps
 
 
 def data_state() -> dict | None:
@@ -62,4 +64,8 @@ def replication_status() -> dict:
             "changed": PendingIndex.objects.filter(deleted=False).count(),
             "deleted": PendingIndex.objects.filter(deleted=True).count(),
         },
+        # The same value a manifest carries. A snapshot is applied only
+        # where the two are equal, so a deployment can compare them before
+        # it tries, and upgrade first when they differ.
+        "migrations": applied_migrations(exported_apps()),
     }
