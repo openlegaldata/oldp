@@ -1,0 +1,133 @@
+name: Build image
+
+# Builds the image of one commit and pushes it to ghcr.io, tagged with the
+# full commit id. Called by the release workflow (publish.yaml) and by
+# "Publish build" (publish-image.yaml); it is not started on its own.
+#
+# One commit, one image: if an image for the commit is already in the
+# registry, it is not built again. The extra tags are then put on the
+# existing image, so its digest stays the one deployments have pinned.
+
+on:
+  workflow_call:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to build'
+        required: true
+        type: string
+      tags:
+        description: 'Extra tags for the image, separated by spaces (the commit id is always a tag)'
+        required: false
+        type: string
+        default: ''
+    outputs:
+      sha:
+        description: 'Full id of the commit that was built'
+        value: ${{ jobs.build.outputs.sha }}
+      digest:
+        description: 'Digest of the image (sha256:...)'
+        value: ${{ jobs.build.outputs.digest }}
+
+jobs:
+  build:
+    name: Build and push image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+      digest: ${{ steps.digest.outputs.digest }}
+    env:
+      IMAGE: ghcr.io/${{ github.repository_owner }}/oldp
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Resolve commit
+        id: commit
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Look for an existing image of this commit
+        id: existing
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          if docker buildx imagetools inspect "$IMAGE:$SHA" > /dev/null 2>&1; then
+            echo "found=true" >> "$GITHUB_OUTPUT"
+            echo "An image for $SHA exists; it is not built again."
+          else
+            echo "found=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Build and push
+        if: steps.existing.outputs.found != 'true'
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          docker build --build-arg GIT_SHA="$SHA" -t "$IMAGE:$SHA" .
+          docker push "$IMAGE:$SHA"
+
+      - name: Read the digest from the registry
+        id: digest
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+        run: |
+          DIGEST=$(docker buildx imagetools inspect "$IMAGE:$SHA" --format '{{json .Manifest}}' | jq -r .digest)
+          if ! printf '%s' "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "Unexpected digest: $DIGEST" >&2
+            exit 1
+          fi
+          echo "digest=$DIGEST" >> "$GITHUB_OUTPUT"
+
+      - name: Add extra tags
+        if: inputs.tags != ''
+        env:
+          TAGS: ${{ inputs.tags }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: |
+          for TAG in $TAGS; do
+            docker buildx imagetools create --tag "$IMAGE:$TAG" "$IMAGE@$DIGEST"
+          done
+
+      - name: Verify the image by digest
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+        run: |
+          docker pull "$IMAGE@$DIGEST"
+          BUILT_FROM=$(docker run --rm "$IMAGE@$DIGEST" printenv OLDP_GIT_SHA) || true
+          if [ "$BUILT_FROM" != "$SHA" ]; then
+            echo "Image reports commit '$BUILT_FROM', expected '$SHA'" >&2
+            exit 1
+          fi
+
+      - name: Summary
+        env:
+          SHA: ${{ steps.commit.outputs.sha }}
+          DIGEST: ${{ steps.digest.outputs.digest }}
+          TAGS: ${{ inputs.tags }}
+        run: |
+          {
+            echo "### Image"
+            echo ""
+            echo "| | |"
+            echo "|---|---|"
+            echo "| Commit | \`$SHA\` |"
+            echo "| Tags | \`$SHA\` $TAGS |"
+            echo "| Digest | \`$DIGEST\` |"
+            echo ""
+            echo "Pin a deployment to this build with:"
+            echo ""
+            echo "\`$IMAGE@$DIGEST\`"
+          } >> "$GITHUB_STEP_SUMMARY"

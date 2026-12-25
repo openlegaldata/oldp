@@ -145,7 +145,8 @@ docs:
 
 build-image:
 	@echo "--- 🔨 Building container image ---"
-	$(CONTAINER_ENGINE) build -t ${IMAGE_NAME}:${IMAGE_TAG} -f Dockerfile .
+	$(CONTAINER_ENGINE) build --build-arg GIT_SHA=$$(git rev-parse HEAD 2>/dev/null) \
+		-t ${IMAGE_NAME}:${IMAGE_TAG} -f Dockerfile .
 
 test-image:
 	@echo "--- 🔨 Building container image ---"

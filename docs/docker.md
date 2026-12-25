@@ -58,6 +58,56 @@ docker exec -it oldp_app_1 python manage.py shell -c \
 
 
 
+## Published images
+
+Images are published to `ghcr.io/openlegaldata/oldp` by GitHub Actions:
+
+| Workflow | When | Tags |
+|----------|------|------|
+| Publish (`publish.yaml`) | a release, started by hand | `v<version>`, the full commit id, `latest` |
+| Publish build (`publish-image.yaml`) | every push to `main`; by hand for any branch, tag or commit | the full commit id |
+
+Both call `build-image.yaml`. It builds a commit once: when an image for the
+commit is already in the registry, further tags are put on that image instead
+of building a second one.
+
+Every image records the commit it was built from (`OLDP_GIT_SHA`), which
+`GET /api/version/` reports.
+
+### Pin deployments by digest
+
+A tag can be moved to another image, and two builds of one commit are not the
+same image (the base image and the system packages are resolved at build
+time). Only the digest names one image, so a deployment should pin it:
+
+```yaml
+services:
+  app:
+    image: ghcr.io/openlegaldata/oldp@${OLDP_IMAGE_DIGEST}
+    environment:
+      OLDP_IMAGE_DIGEST: ${OLDP_IMAGE_DIGEST}
+```
+
+Passing the same value into the container lets `GET /api/version/` report the
+digest. Each workflow run prints the digest in its summary. To look it up
+later:
+
+```bash
+docker buildx imagetools inspect ghcr.io/openlegaldata/oldp:v0.19.1 \
+    --format '{{json .Manifest}}' | jq -r .digest
+```
+
+To deploy a fix before the next release, run "Publish build" for the commit
+and pin the digest it prints, instead of building an image on the server.
+`latest` is meant for trying the platform locally, not for deployments.
+
+To record the commit in an image you build yourself (`make build-image` does
+this):
+
+```bash
+docker build --build-arg GIT_SHA=$(git rev-parse HEAD) -t oldp .
+```
+
 ## Common issues
 
 ### Old image version

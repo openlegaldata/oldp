@@ -90,6 +90,35 @@ curl -s "https://de.openlegaldata.io/api/whoami/" \
 
 If you need higher limits, please contact us or consider using our data dumps for bulk access.
 
+## Version
+
+`GET /api/version/` tells which build of the platform answers. It needs no
+authentication and does not count against the rate limit.
+
+```bash
+curl -s "https://de.openlegaldata.io/api/version/"
+```
+
+```json
+{
+  "version": "0.19.1",
+  "git_sha": "ebf5e68bf12a7ab6301aa1e4c287bc7220116515",
+  "image_digest": null,
+  "migrations": {
+    "accounts": "0015_unique_email_indexes",
+    "cases": "0033_case_unique_court_file_number_date",
+    "laws": "0026_law_laws_law_status_order_idx"
+  }
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `version` | Release of the platform (`oldp.__version__`) |
+| `git_sha` | Commit the running image was built from, `null` when the build did not record it |
+| `image_digest` | Digest of the running container image, `null` unless the deployment passes it in (see [Configuration](../configuration.md#build-identity)) |
+| `migrations` | Latest applied database migration of each app (shortened above) |
+
 ## API Endpoints
 
 ### Cases

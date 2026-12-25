@@ -87,6 +87,12 @@ RUN python manage.py compilemessages --l de --l en
 # the installed copy by bind-mounting the local repo to /oldp-de and setting
 # PYTHONPATH=/oldp-de/src — see docker-compose.de-dev.yaml.
 
+# Commit this image was built from, reported by GET /api/version/. Pass it
+# with `--build-arg GIT_SHA=$(git rev-parse HEAD)`. Declared at the end so
+# that a new commit id alone does not invalidate the layers above.
+ARG GIT_SHA=""
+ENV OLDP_GIT_SHA=${GIT_SHA}
+
 # expose the port 8000
 EXPOSE 8000
 

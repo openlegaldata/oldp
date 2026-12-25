@@ -46,6 +46,18 @@ package instead — see [The OLDP ecosystem](ecosystem.md) and the
 | `DJANGO_TIME_ZONE` | `UTC` | Time zone. |
 | `DJANGO_TOP_LAW_BOOKS` | (empty) | Comma-separated `LawBook` slugs surfaced as "top books" on `/law/`, in the order listed. Empty hides the top block. Example: `gg,bgb,stgb,hgb,estg` |
 
+## Build identity
+
+Reported by [`GET /api/version/`](api/api-overview.md#version). Unlike the other
+variables these two have no `DJANGO_` prefix.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `OLDP_GIT_SHA` | (empty) | Commit the image was built from. Set inside the image by the `GIT_SHA` build argument (`docker build --build-arg GIT_SHA=$(git rev-parse HEAD)`); the published images have it. Not something a deployment sets. |
+| `OLDP_IMAGE_DIGEST` | (empty) | Digest of the running image (`sha256:` followed by 64 hex digits). An image cannot know its own digest, so a deployment that pins the image by digest passes the same value to the container. See [Docker](docker.md#published-images). |
+
+A value that is not a commit id or a digest is reported as `null`.
+
 ## Database
 
 | Variable name | Default value | Comment |

@@ -27,6 +27,7 @@ from oldp.apps.references.api_views import CitationViewSet, ReferenceViewSet
 from oldp.utils.cache_per_user import cache_per_role
 
 from . import schema_view
+from .version import VersionView
 
 router = routers.DefaultRouter()
 router.APIRootView.__doc__ = (
@@ -83,6 +84,7 @@ urlpatterns = [
     re_path(r"^token-auth/", ObtainAuthTokenView.as_view()),
     re_path(r"^me/$", MeView.as_view(), name="api-me"),
     re_path(r"^whoami/$", WhoAmIView.as_view(), name="api-whoami"),
+    re_path(r"^version/$", VersionView.as_view(), name="api-version"),
     re_path(r"^me/", include(me_router.urls)),
     re_path(r"^", include(router.urls)),
 ]

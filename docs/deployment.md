@@ -77,13 +77,16 @@ Create an administrator account:
 When rolling out new code:
 
 1. Back up the database (and review test/CI status before deploying).
-2. Pull the new code or container image.
+2. Pull the new code or container image. Pin the image by digest, not by
+   tag (see [Docker](docker.md#published-images)).
 3. Run `./manage.py migrate` for any schema changes.
 4. Rebuild assets if they changed: `./manage.py compress` and
    `./manage.py collectstatic --no-input`.
 5. Run `./manage.py update_index` (incremental) or `./manage.py rebuild_index`
    (full) if search mappings changed.
 6. Restart the application server.
+7. Check `GET /api/version/`: it shows the release, the commit and the
+   migration state of the build that now answers.
 
 ## Production checklist
 

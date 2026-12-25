@@ -71,6 +71,16 @@ class BaseConfiguration(Configuration):
     # page, so this never needs bumping per release.
     SITE_MCP_DOCS_URL = values.Value("https://openlegaldata.github.io/oldp/mcp.html")
 
+    # Build identity, reported by ``GET /api/version/``. ``OLDP_GIT_SHA`` is
+    # baked into the image by the ``GIT_SHA`` build argument. The digest of an
+    # image is not known inside it, so a deployment that pins the image by
+    # digest passes it in as ``OLDP_IMAGE_DIGEST`` (``sha256:<64 hex>``).
+    # Both are read without the ``DJANGO_`` prefix.
+    OLDP_GIT_SHA = values.Value("", environ_name="OLDP_GIT_SHA", environ_prefix=None)
+    OLDP_IMAGE_DIGEST = values.Value(
+        "", environ_name="OLDP_IMAGE_DIGEST", environ_prefix=None
+    )
+
     # Matomo analytics (self-hosted, cookieless). The tracking snippet renders
     # only when BOTH values are set, so it stays inert in dev/test by default.
     # ``MATOMO_URL`` is the Matomo base URL including trailing slash (it serves
