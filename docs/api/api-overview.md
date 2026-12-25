@@ -88,6 +88,8 @@ curl -s "https://de.openlegaldata.io/api/whoami/" \
   -H "Authorization: Token YOUR_API_TOKEN_HERE"
 ```
 
+A user can be a member of a team with a plan. The plan's hourly rate and monthly quota are then shared by all members: `whoami` reports the tier `plan` and a `plan` object with the team, the plan and the requests used and left this month. A request over the monthly quota is answered with `429` and the code `quota_exceeded`; its `Retry-After` runs until the next month begins. `GET /api/whoami/` itself does not count against a monthly quota. See [Teams, plans and request counting](../usage.md).
+
 If you need higher limits, please contact us or consider using our data dumps for bulk access.
 
 ## Version

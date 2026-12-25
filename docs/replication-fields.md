@@ -358,6 +358,10 @@ Never exported. A replica fills them itself. "Identity backup" marks what a repl
 | replication.RowState | sync book-keeping, rebuilt from the data | no |
 | replication.PendingIndex | sync book-keeping | no |
 | replication.ReplicationState | position in the sequence of deltas | yes |
+| usage.UsagePlan | limits that teams of users can have | yes |
+| usage.Team | groups of users who share a budget | yes |
+| usage.UsageDaily | counted requests per user and day | yes |
+| usage.UsageFlushBatch | book-keeping of the request counting | yes |
 
 ## Models that are withheld
 

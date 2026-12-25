@@ -393,6 +393,10 @@ REPLICA_LOCAL: dict[str, tuple[str, bool]] = {
     "replication.RowState": ("sync book-keeping, rebuilt from the data", False),
     "replication.PendingIndex": ("sync book-keeping", False),
     "replication.ReplicationState": ("position in the sequence of deltas", True),
+    "usage.UsagePlan": ("limits that teams of users can have", True),
+    "usage.Team": ("groups of users who share a budget", True),
+    "usage.UsageDaily": ("counted requests per user and day", True),
+    "usage.UsageFlushBatch": ("book-keeping of the request counting", True),
 }
 
 #: Models that are neither exported nor used on a replica, with the reason.

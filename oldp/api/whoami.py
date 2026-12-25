@@ -3,7 +3,8 @@
 Both surfaces answer the same question for the caller: am I signed in, which
 rate-limit tier applies, how much of the budget is left, and how can I get a
 larger one. The budget is read from the same throttle cache buckets that
-enforce it, so the numbers match what the throttles will do next.
+enforce it, so the numbers match what the throttles will do next. A member
+of a team also sees the team's plan and monthly quota (docs/usage.md).
 
 Reading the budget never records a request. The request asking the question
 has already been counted by the view's throttles when this runs.
@@ -18,6 +19,7 @@ from rest_framework.throttling import SimpleRateThrottle
 
 from oldp.api.throttling import TokenUserRateThrottle
 from oldp.apps.accounts.models import APIToken
+from oldp.apps.usage import metering
 
 _PERIOD_NAMES = {"s": "second", "m": "minute", "h": "hour", "d": "day"}
 
@@ -34,8 +36,8 @@ def describe_caller(request, throttles) -> dict:
     Returns:
         A dict with ``authenticated``, ``user`` (``username`` and
         ``profile_complete``, or ``None``), ``auth_method``, ``rate_limit``
-        (see :func:`rate_limit_status`) and ``upgrade`` (how to get a larger
-        budget, or ``None``).
+        (see :func:`rate_limit_status`), ``plan`` (see :func:`plan_status`)
+        and ``upgrade`` (how to get a larger budget, or ``None``).
     """
     user = getattr(request, "user", None)
     authenticated = bool(user and user.is_authenticated)
@@ -54,18 +56,47 @@ def describe_caller(request, throttles) -> dict:
         ),
         "auth_method": _auth_method(request) if authenticated else None,
         "rate_limit": status,
+        "plan": plan_status(request) if authenticated else None,
         "upgrade": _upgrade(status),
+    }
+
+
+def plan_status(request) -> dict | None:
+    """Return the plan and monthly budget of the caller's team.
+
+    The result has ``team``, ``plan``, ``active`` and ``monthly_quota``:
+    ``limit`` (``None`` without a quota), ``used``, ``remaining`` and
+    ``resets_on`` (first day of the next month). ``used`` and ``remaining``
+    are ``None`` when the server does not count requests or the count cannot
+    be read. Returns ``None`` for a user without a team.
+    """
+    team = TokenUserRateThrottle.team_of(request)
+    if team is None:
+        return None
+    quota = metering.quota_of(team) if metering.enabled() else None
+    return {
+        "team": team.name,
+        "plan": team.plan.name,
+        "active": team.active,
+        "monthly_quota": {
+            "limit": team.plan.monthly_quota,
+            "used": quota.used if quota else None,
+            "remaining": quota.remaining if quota else None,
+            "resets_on": (
+                quota.resets_on if quota else metering.next_month(metering.today())
+            ).isoformat(),
+        },
     }
 
 
 def rate_limit_status(request, throttles) -> dict | None:
     """Return the budget of the first throttle that applies to ``request``.
 
-    The result has ``tier`` (``anonymous``, ``registered``, ``enriched`` or
-    ``custom``), ``bucket`` (``ip``, ``shared`` or ``user``), ``limit`` and
-    ``window_seconds`` (``None`` when unlimited), ``used``, ``remaining``,
-    and ``retry_after_seconds`` (only set once the budget is used up).
-    Returns ``None`` when no throttle applies.
+    The result has ``tier`` (``anonymous``, ``registered``, ``enriched``,
+    ``plan`` or ``custom``), ``bucket`` (``ip``, ``shared``, ``user`` or
+    ``team``), ``limit`` and ``window_seconds`` (``None`` when unlimited),
+    ``used``, ``remaining``, and ``retry_after_seconds`` (only set once the
+    budget is used up). Returns ``None`` when no throttle applies.
     """
     if not hasattr(request, "META"):
         return None
@@ -74,6 +105,8 @@ def rate_limit_status(request, throttles) -> dict | None:
             if not (request.user and request.user.is_authenticated):
                 continue
             rate, tier = throttle.resolve_rate(request)
+            if tier == "plan":
+                return _team_budget(throttle, throttle.team_of(request), rate)
             key = throttle.get_cache_key(request, None)
             bucket = "user"
         elif isinstance(throttle, SimpleRateThrottle):
@@ -120,6 +153,26 @@ def _budget(throttle, key, rate, tier, bucket) -> dict:
     if remaining == 0 and window:
         status["retry_after_seconds"] = max(0, math.ceil(window[-1] + duration - now))
     return status
+
+
+def _team_budget(throttle, team, rate) -> dict:
+    """Read the counter of the team's current window against ``rate``."""
+    limit, duration = throttle.parse_rate(rate)
+    now = throttle.timer()
+    key = throttle.team_window_key(team.pk, duration, now)
+    used = min(limit, int(throttle.cache.get(key) or 0))
+    remaining = limit - used
+    return {
+        "tier": "plan",
+        "bucket": "team",
+        "limit": limit,
+        "window_seconds": duration,
+        "used": used,
+        "remaining": remaining,
+        "retry_after_seconds": (
+            math.ceil(duration - (now % duration)) if remaining == 0 else None
+        ),
+    }
 
 
 def _auth_method(request) -> str:

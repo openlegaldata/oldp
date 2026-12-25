@@ -379,6 +379,7 @@ Example response for an anonymous Claude connector user:
     "remaining": 288,
     "retry_after_seconds": null
   },
+  "plan": null,
   "upgrade": {
     "action": "sign_up",
     "url": "https://de.openlegaldata.io/accounts/signup/",
@@ -388,8 +389,9 @@ Example response for an anonymous Claude connector user:
 }
 ```
 
-- `tier`: `anonymous`, `registered` (default signed-in budget), `enriched` (profile-completion bonus) or `custom` (per-token limit set by an admin).
-- `bucket`: `shared` when all anonymous users of the connector share one budget (requests from a trusted connector range), `ip` for other anonymous clients, `user` for signed-in users (shared between MCP and the REST API).
+- `tier`: `anonymous`, `registered` (default signed-in budget), `enriched` (profile-completion bonus), `plan` (the hourly rate of the plan of the user's team) or `custom` (per-token limit set by an admin).
+- `bucket`: `shared` when all anonymous users of the connector share one budget (requests from a trusted connector range), `ip` for other anonymous clients, `user` for signed-in users (shared between MCP and the REST API), `team` when all members of the user's team share the budget.
+- `plan` (not in the example above) is `null` unless the user is in a team. It then holds the team, the plan and the monthly quota with the requests used and left; see [Teams, plans and request counting](usage.md#what-a-client-sees). Connection setup (`initialize`, `tools/list`, `ping`, notifications) does not count against a monthly quota; tool calls do, `whoami` included.
 - `used` / `remaining` count HTTP requests in the sliding window, including the `whoami` call itself. `retry_after_seconds` is set only when nothing is left.
 - `upgrade` suggests `sign_up` to anonymous callers and `complete_profile` to signed-in users without the bonus; it is `null` otherwise.
 

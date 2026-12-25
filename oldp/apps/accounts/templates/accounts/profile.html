@@ -13,6 +13,8 @@
 <article>
     <h5>{% trans "Dashboard" %}</h5>
 
+    {% include "accounts/_team_budget.html" %}
+
 
     {# ---- Profile-completion banner (persists until the profile is complete) ---- #}
     {% if not profile.is_profile_complete %}

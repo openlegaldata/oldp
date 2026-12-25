@@ -374,6 +374,8 @@ class SearchViewMixin:
     """
 
     search_models = []
+    #: Requests are counted as searches (docs/usage.md).
+    usage_surface = "search"
 
     def list(self, request, *args, **kwargs):
         try:

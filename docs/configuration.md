@@ -125,6 +125,16 @@ The rate values end up in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` (`anon`, `u
 
 A single API token can get its own hourly limit in the admin (`APIToken.rate_limit`), which takes precedence over these rates. The anonymous MCP rates are separate, see `DJANGO_MCP_ANON_RATE` and `DJANGO_MCP_TRUSTED_ANON_RATE` below.
 
+### Teams, plans and request counting
+
+Users can be grouped into teams whose plan sets an hourly rate and a monthly quota for all members together; see [Teams, plans and request counting](usage.md). The order of the hourly rates is: the token's own limit, the plan of the user's team, the rate for completed profiles, `DJANGO_API_USER_RATE`.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_USAGE_METERING_ENABLED` | `False` | Count the requests of signed-in users per user, team, day and surface, and enforce the monthly quota of a team's plan. Always on in [replica mode](replica.md). |
+| `DJANGO_USAGE_REDIS_URL` | (empty) | Redis for the counters, e.g. `redis://usage-redis:6379/0`. It must never evict keys, so it cannot be the Redis of the cache. Empty: the counters live in the memory of the process (tests, one-process development server). Required in replica mode. |
+| `DJANGO_API_TOKENS_PER_USER_DEFAULT` | `5` | API tokens a user may create, unless the user or the plan of the user's team has its own limit. |
+
 ## REST API search access
 
 | Variable name | Default value | Comment |

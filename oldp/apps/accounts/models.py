@@ -492,6 +492,20 @@ class UserProfile(models.Model):
         help_text=_("When the account's personal data was scrubbed (irreversible)."),
     )
 
+    # ---- Shared budget (docs/usage.md) ----
+    team = models.ForeignKey(
+        "usage.Team",
+        verbose_name=_("Team"),
+        null=True,
+        blank=True,
+        on_delete=models.SET_NULL,
+        related_name="members",
+        help_text=_(
+            "Team whose plan sets this user's rate limit and monthly quota. "
+            "Empty: the server's rate limits apply."
+        ),
+    )
+
     created = models.DateTimeField(_("Created"), auto_now_add=True)
     updated = models.DateTimeField(_("Updated"), auto_now=True)
 
@@ -505,13 +519,18 @@ class UserProfile(models.Model):
     def get_max_api_tokens(self):
         """Max application API tokens this user may have.
 
-        The per-user ``max_api_tokens`` override wins; otherwise the system
-        default ``settings.API_TOKENS_PER_USER_DEFAULT``.
+        The per-user ``max_api_tokens`` override wins, then the limit of the
+        plan of the user's team, then the system default
+        ``settings.API_TOKENS_PER_USER_DEFAULT``.
         """
         from django.conf import settings
 
         if self.max_api_tokens is not None:
             return self.max_api_tokens
+        if self.team_id is not None:
+            plan_limit = self.team.plan.max_tokens_per_user
+            if plan_limit is not None:
+                return plan_limit
         return getattr(settings, "API_TOKENS_PER_USER_DEFAULT", 5)
 
     @property

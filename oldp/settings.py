@@ -178,6 +178,7 @@ class BaseConfiguration(Configuration):
         "oldp.apps.pages.apps.PagesConfig",
         "oldp.apps.lib.apps.LibConfig",
         "oldp.apps.replication.apps.ReplicationConfig",
+        "oldp.apps.usage.apps.UsageConfig",
         # third party apps
         # 'pipeline',  # build sass
         "compressor",
@@ -405,6 +406,20 @@ class BaseConfiguration(Configuration):
     # user via UserProfile.max_api_tokens. (Rate limiting is per-user, so this
     # is hygiene/blast-radius control, not a rate-limit lever.)
     API_TOKENS_PER_USER_DEFAULT = values.IntegerValue(5)
+
+    # ###### Request counting and quotas (docs/usage.md) ######
+    # Count the requests of signed-in users per user, team, day and surface,
+    # and enforce the monthly quota of a team's plan. Off: nothing is
+    # counted and no monthly quota is enforced; the hourly rate limit of a
+    # plan applies either way. Env: DJANGO_USAGE_METERING_ENABLED.
+    USAGE_METERING_ENABLED = values.BooleanValue(False)
+    # Redis that holds the counters between two runs of ``flush_usage``,
+    # e.g. redis://usage-redis:6379/0. It must never evict keys
+    # (maxmemory-policy noeviction), so it cannot be the instance of the
+    # view cache. Empty: the counters live in the memory of the process,
+    # which is only right for tests and a one-process development server.
+    # Env: DJANGO_USAGE_REDIS_URL.
+    USAGE_REDIS_URL = values.Value("")
 
     # ###### Inactive-account lifecycle (manual cleanup commands) ######
     # Powers ``manage.py warn_inactive_users`` + ``purge_inactive_users``.
@@ -1441,6 +1456,11 @@ class ReplicaSettings:
     LOG_QUERY_TEXT = False
     DEFAULT_EXCEPTION_REPORTER = "oldp.utils.log_privacy.RequestFreeExceptionReporter"
 
+    # Every request of a user is counted, and the quotas of the teams' plans
+    # are enforced (docs/usage.md). The counters need a Redis of their own.
+    USAGE_METERING_ENABLED = True
+    USAGE_REDIS_URL = values.Value(environ_required=True)
+
     # A replica receives data, it never exports: no change capture. With
     # triggers on its tables every applied snapshot would be recorded.
     REPLICATION_CAPTURE_CHANGES = False
@@ -1523,6 +1543,13 @@ class ReplicaSettings:
             raise ImproperlyConfigured(
                 "Replica mode needs DJANGO_ALLOWED_HOSTS set to its own host "
                 "names; '*' is not accepted."
+            )
+        if not str(cls.USAGE_REDIS_URL).startswith(
+            ("redis://", "rediss://", "unix://")
+        ):
+            raise ImproperlyConfigured(
+                "DJANGO_USAGE_REDIS_URL must be the URL of the Redis that holds "
+                "the request counters (redis://, rediss:// or unix://)."
             )
         cls._apply_theme()
 

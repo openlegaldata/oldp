@@ -120,6 +120,7 @@ A replica does not start without these:
 | `DJANGO_SITE_EMAIL` | The address users write to. Shown in the footer and in the API documentation. |
 | `DJANGO_DEFAULT_FROM_EMAIL` | Sender of the mails, e.g. `Example Law Data <no-reply@example.org>`. |
 | `DJANGO_MARKDOWN_PAGES_DIR` | Directory with the operator's legal pages (see below). Must exist. |
+| `DJANGO_USAGE_REDIS_URL` | Redis that holds the request counters, e.g. `redis://usage-redis:6379/0`. Not the Redis of the cache; see [Teams, plans and request counting](usage.md#how-the-counting-works). |
 
 The name and the two addresses are required because their defaults name
 another site. See [Theme](#theme) for the look.
@@ -145,6 +146,7 @@ change them, so a mistake in a deployment's environment cannot open a replica.
 | Matomo, MCP registry and directory settings | empty | No tracking, no directory listing. |
 | `LOG_QUERY_TEXT` | `False` | The application log does not record what users ask for. See [Logging](#logging). |
 | `DEFAULT_EXCEPTION_REPORTER` | `oldp.utils.log_privacy.RequestFreeExceptionReporter` | Error mails contain neither the failed request nor exception messages. |
+| `USAGE_METERING_ENABLED` | `True` | Every request of a user is counted, and the monthly quotas of the teams' plans are enforced. See [Accounts](#accounts). |
 
 Logging runs at `INFO`.
 
@@ -188,6 +190,24 @@ python manage.py replica_user list
   that shows and renews it is not routed.
 
 The command refuses to run outside replica mode.
+
+### Teams, plans and quotas
+
+Users can be put into teams whose plan sets a shared hourly rate limit and a
+monthly quota. `replica_user add jane@example.com --team "Example Firm"`
+creates a user in a team. Plans and teams are managed with `manage.py
+usage_plan` and `manage.py team`, and `manage.py export_usage` writes the
+counted requests of a month as CSV; see
+[Teams, plans and request counting](usage.md).
+
+A replica always counts requests. It needs:
+
+- a Redis for the counters (`DJANGO_USAGE_REDIS_URL`) that never evicts keys
+  and keeps its data over a restart,
+- `manage.py flush_usage` every few minutes from cron.
+
+A user without a team is counted as well and has the server's rate limits and
+no monthly quota.
 
 Mails from allauth (password reset) take the site's name from Django's `Site`
 row. Every `migrate` on a replica writes `SITE_TITLE` and the host of

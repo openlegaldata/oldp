@@ -91,6 +91,9 @@ def replica_overrides(**extra) -> dict:
         MCP_SERVER_NAME="",
         MCP_PLATFORM_NAME="",
         MARKDOWN_PAGES_DIR=pages_dir(),
+        # Requests are counted; the counters stay in the test process.
+        USAGE_METERING_ENABLED=True,
+        USAGE_REDIS_URL="",
         ADMINS=(),
         SOCIALACCOUNT_PROVIDERS={},
     )

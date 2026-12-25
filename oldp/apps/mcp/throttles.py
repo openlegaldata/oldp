@@ -207,7 +207,16 @@ class MCPUserThrottle(TokenUserRateThrottle):
     enriched tier, default ``user`` rate) as ``TokenUserRateThrottle``. A
     request to either surface consumes the same quota, and the account
     dashboard shows the combined consumption.
+
+    Requests are counted under the surface ``mcp``. Connection setup
+    (:func:`is_connection_setup_request`) is rate limited like every request
+    but not counted: a client that reconnects often would otherwise use up
+    a monthly quota without reading anything.
     """
+
+    def surface_of(self, request, view):
+        """Return ``"mcp"``, or ``None`` for connection setup."""
+        return None if is_connection_setup_request(request) else "mcp"
 
     def throttle_failure(self):
         """Log rate-limit hits with the applied rate and throttle key."""

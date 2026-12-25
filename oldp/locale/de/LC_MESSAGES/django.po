@@ -3144,3 +3144,49 @@ msgstr "Stunde"
 #: oldp/apps/pages/variables.py:51
 msgid "day"
 msgstr "Tag"
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:6
+#, python-format
+msgid "Team %(team)s"
+msgstr "Team %(team)s"
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:8
+msgid ""
+"The access of your team is suspended. Requests to the API and the MCP server "
+"are refused."
+msgstr ""
+"Der Zugang Ihres Teams ist gesperrt. Anfragen an die API und den MCP-Server "
+"werden abgelehnt."
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:11
+#, python-format
+msgid "Plan: %(plan)s"
+msgstr "Plan: %(plan)s"
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:12
+#, python-format
+msgid "%(limit)s requests per hour"
+msgstr "%(limit)s Anfragen pro Stunde"
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:17
+#, python-format
+msgid "%(used)s of %(limit)s requests used this month."
+msgstr "%(used)s von %(limit)s Anfragen in diesem Monat verbraucht."
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:19
+#, python-format
+msgid "%(used)s requests this month."
+msgstr "%(used)s Anfragen in diesem Monat."
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:21
+#, python-format
+msgid "The count starts again on %(date)s."
+msgstr "Die Zählung beginnt am %(date)s neu."
+
+#: oldp/apps/accounts/templates/accounts/_team_budget.html:24
+msgid ""
+"All members of the team share this budget. Requests to the REST API and the "
+"MCP server count alike."
+msgstr ""
+"Alle Mitglieder des Teams teilen sich dieses Kontingent. Anfragen an die "
+"REST-API und den MCP-Server zählen gleichermaßen."

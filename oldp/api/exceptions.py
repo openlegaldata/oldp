@@ -6,6 +6,38 @@ from rest_framework.views import exception_handler
 from oldp.apps.accounts.models import APIToken
 
 
+class QuotaExceeded(Throttled):
+    """The monthly quota of the caller's team is used up (HTTP 429).
+
+    A kind of throttling: the answer carries ``Retry-After`` with the seconds
+    until the next month begins. The code ``quota_exceeded`` tells clients
+    that waiting an hour will not help.
+    """
+
+    default_code = "quota_exceeded"
+
+    def __init__(self, team, quota):
+        self.team = team
+        self.quota = quota
+        detail = (
+            f"The monthly quota of {quota.limit} requests of {team.name} is used "
+            f"up. It is available again on {quota.resets_on.isoformat()}."
+        )
+        # Not Throttled.__init__: it appends "Expected available in N seconds".
+        APIException.__init__(self, detail, self.default_code)
+        self.wait = quota.seconds_until_reset()
+
+    def as_dict(self):
+        """The quota as it is added to the answer."""
+        return {
+            "team": self.team.name,
+            "plan": self.team.plan.name,
+            "limit": self.quota.limit,
+            "used": self.quota.used,
+            "resets_on": self.quota.resets_on.isoformat(),
+        }
+
+
 def _site_url(path):
     """Absolute URL for a site-relative path, based on SITE_URL."""
     base = getattr(settings, "SITE_URL", "") or ""
@@ -141,7 +173,15 @@ def full_details_exception_handler(exc, context):
         and isinstance(response.data, dict)
     ):
         request = context.get("request")
-        if request is not None:
+        if isinstance(exc, QuotaExceeded):
+            response.data["quota"] = exc.as_dict()
+            response.data["upgrade"] = {
+                "message": (
+                    "The monthly quota of your team's plan is used up. Ask the "
+                    "operator of this service for a larger plan."
+                )
+            }
+        elif request is not None:
             response.data["upgrade"] = _throttle_upgrade(request, context.get("view"))
         if exc.wait is not None:
             response.data["retry_after"] = int(exc.wait)

@@ -80,6 +80,8 @@ print(json.dumps({
         for tool in global_mcp_server._tool_manager.list_tools()
     ],
     "site_title": settings.SITE_TITLE,
+    "usage_metering": settings.USAGE_METERING_ENABLED,
+    "usage_redis_url": settings.USAGE_REDIS_URL,
     "template_dirs": [str(d) for d in settings.TEMPLATES[0]["DIRS"]],
     "static_dirs": [str(d) for d in settings.STATICFILES_DIRS],
     "admin_routed": routed("/admin/"),
@@ -112,6 +114,8 @@ def boot(script=PROBE, **env):
         DJANGO_SITE_EMAIL=TEST_SITE_EMAIL,
         DJANGO_DEFAULT_FROM_EMAIL=TEST_FROM_EMAIL,
         DJANGO_MARKDOWN_PAGES_DIR=pages_dir(),
+        # Never connected to: the configuration only checks the URL.
+        DJANGO_USAGE_REDIS_URL="redis://usage-redis.invalid:6379/0",
     )
     for name, value in env.items():
         if value is None:
@@ -159,6 +163,12 @@ class ReplicaConfigurationBootTests(SimpleTestCase):
         self.assertTrue(self.state["mcp_require_auth"])
         self.assertEqual(self.state["social_providers"], {})
         self.assertNotIn("submit_feedback", self.state["tools"])
+
+    def test_requests_are_counted_in_a_store_of_their_own(self):
+        self.assertTrue(self.state["usage_metering"])
+        self.assertEqual(
+            self.state["usage_redis_url"], "redis://usage-redis.invalid:6379/0"
+        )
 
     def test_environment_still_sets_what_is_meant_to_be_set(self):
         self.assertEqual(self.state["throttle_rates"]["user"], "77/hour")
@@ -245,6 +255,17 @@ class ReplicaConfigurationRefusalTests(SimpleTestCase):
 
     def test_wildcard_host(self):
         self.assertRefused("ALLOWED_HOSTS", DJANGO_ALLOWED_HOSTS="*")
+
+    def test_counting_cannot_be_switched_off(self):
+        process = boot(DJANGO_USAGE_METERING_ENABLED="false")
+        self.assertEqual(process.returncode, 0, process.stderr)
+        state = json.loads(process.stdout.strip().splitlines()[-1])
+        self.assertTrue(state["usage_metering"])
+
+    def test_missing_counter_store(self):
+        self.assertRefused("USAGE_REDIS_URL", DJANGO_USAGE_REDIS_URL=None)
+        self.assertRefused("USAGE_REDIS_URL", DJANGO_USAGE_REDIS_URL="")
+        self.assertRefused("USAGE_REDIS_URL", DJANGO_USAGE_REDIS_URL="localhost:6379")
 
     def test_missing_name_or_address(self):
         for name in ("SITE_TITLE", "SITE_EMAIL", "DEFAULT_FROM_EMAIL"):

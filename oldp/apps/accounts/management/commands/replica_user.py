@@ -5,6 +5,7 @@ here:
 
     python manage.py replica_user add jane@example.com     # create and invite
     python manage.py replica_user add jane@example.com --no-mail
+    python manage.py replica_user add jane@example.com --team "Example Firm"
     python manage.py replica_user invite jane@example.com  # send the link again
     python manage.py replica_user disable jane@example.com
     python manage.py replica_user enable jane@example.com
@@ -18,9 +19,11 @@ user sets one. The user then signs in and creates API tokens on the web.
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.management.base import BaseCommand, CommandError
+from django.db import transaction
 
 from oldp.apps.accounts import replica_users
 from oldp.apps.accounts.models import APIToken
+from oldp.apps.usage import teams
 
 User = get_user_model()
 
@@ -34,6 +37,10 @@ class Command(BaseCommand):
         add = actions.add_parser("add", help="Create a user and mail an invitation.")
         add.add_argument("email")
         add.add_argument("--username", help="Username (default: the email address).")
+        add.add_argument(
+            "--team",
+            help="Team the user joins (manage.py team); its plan sets the budget.",
+        )
         add.add_argument(
             "--no-mail",
             action="store_true",
@@ -61,12 +68,19 @@ class Command(BaseCommand):
             )
         try:
             getattr(self, f"_{options['action']}")(options)
-        except replica_users.ReplicaUserError as error:
+        except (replica_users.ReplicaUserError, teams.UsageError) as error:
             raise CommandError(str(error)) from error
 
     def _add(self, options):
-        user = replica_users.create_user(options["email"], options["username"])
-        self.stdout.write(self.style.SUCCESS(f"Created {user.email}."))
+        # The team is looked up first and joined in the same transaction: a
+        # wrong name or a full team leaves no user behind.
+        team = teams.find_team(options["team"]) if options["team"] else None
+        with transaction.atomic():
+            user = replica_users.create_user(options["email"], options["username"])
+            if team is not None:
+                teams.assign(user, team)
+        in_team = f" in {team.name}" if team is not None else ""
+        self.stdout.write(self.style.SUCCESS(f"Created {user.email}{in_team}."))
         if options["no_mail"]:
             self.stdout.write(
                 "No mail sent. Link to set a password (give it to the user "
@@ -103,14 +117,16 @@ class Command(BaseCommand):
         self.stdout.write(self.style.SUCCESS(f"Removed {email}."))
 
     def _list(self, options):
-        users = User.objects.order_by("email")
+        users = User.objects.select_related("profile__team").order_by("email")
         for user in users:
+            team = getattr(getattr(user, "profile", None), "team", None)
+            in_team = f", team {team.name}" if team is not None else ""
             tokens = APIToken.objects.filter(user=user, is_active=True).count()
             state = "active" if user.is_active else "disabled"
             password = "" if user.has_usable_password() else ", no password yet"
             last_login = f"{user.last_login:%Y-%m-%d}" if user.last_login else "never"
             self.stdout.write(
-                f"{user.email}  {state}{password}, {tokens} token(s), "
+                f"{user.email}  {state}{password}{in_team}, {tokens} token(s), "
                 f"last login {last_login}"
             )
         self.stdout.write(f"{users.count()} user(s).")

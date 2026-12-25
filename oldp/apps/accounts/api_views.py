@@ -58,11 +58,15 @@ class WhoAmIView(APIView):
 
     Shows whether the request is authenticated, the rate-limit tier that
     applies, how many requests are left in the current window, and how to
-    get a larger budget. Unlike `/api/me/` it also answers anonymous
-    requests. The request itself counts against the budget it reports.
+    get a larger budget. For a member of a team it also shows the plan and
+    the monthly quota. Unlike `/api/me/` it also answers anonymous requests.
+    The request itself counts against the rate limit it reports, but not
+    against a monthly quota.
     """
 
     permission_classes = (permissions.AllowAny,)
+    #: Asking for the budget does not use up the monthly quota.
+    usage_surface = None
 
     def get(self, request):
         response = Response(describe_caller(request, self.get_throttles()))

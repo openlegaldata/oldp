@@ -12,6 +12,8 @@
     <h5>{% trans 'Manage Application API Tokens' %}</h5>
     <p class="text-muted">{% trans 'Create and manage multiple API tokens for different applications and services.' %}</p>
 
+    {% include "accounts/_team_budget.html" %}
+
 
 
     {% if new_token_key %}
