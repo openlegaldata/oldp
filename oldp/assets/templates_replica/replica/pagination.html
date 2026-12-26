@@ -1,0 +1,44 @@
+{% load mathfilters %}{% load qstring %}{% load string_filters %}{% load i18n %}
+{% comment %}
+    Page links that keep the query string. Context: page (a Page object);
+    max_display_count (optional).
+{% endcomment %}
+{% qstring as current_qstring %}
+{% if page.paginator.num_pages > 1 %}
+<nav class="replica-pagination" aria-label="{% trans 'Pages' %}">
+    {% if page.has_previous %}
+        {% with 'page='|add_str:page.previous_page_number as page_param %}
+            <a href="?{{ current_qstring|qstring_set:page_param }}" rel="prev">&laquo; {% trans 'Previous' %}</a>
+        {% endwith %}
+    {% endif %}
+    {% for number in page.paginator.page_range %}
+        {% with page_dif=number|sub:page.number|abs %}
+            {% if page_dif < 4 %}
+                {% if number == page.number %}
+                    <span class="current" aria-current="page">{{ number }}</span>
+                {% else %}
+                    {% with 'page='|add_str:number as page_param %}
+                        <a href="?{{ current_qstring|qstring_set:page_param }}">{{ number }}</a>
+                    {% endwith %}
+                {% endif %}
+            {% endif %}
+        {% endwith %}
+    {% endfor %}
+    {% if page.has_next %}
+        {% with 'page='|add_str:page.next_page_number as page_param %}
+            <a href="?{{ current_qstring|qstring_set:page_param }}" rel="next">{% trans 'Next' %} &raquo;</a>
+        {% endwith %}
+    {% endif %}
+</nav>
+{% endif %}
+{% if page.paginator.count %}
+<p class="replica-pagination-meta">
+    {% with start=page.start_index end=page.end_index count=page.paginator.count %}
+        {% if max_display_count and count >= max_display_count %}
+            {% blocktrans with max_count=max_display_count %}{{ start }}-{{ end }} of > {{ max_count }} items{% endblocktrans %}
+        {% else %}
+            {% blocktrans %}{{ start }}-{{ end }} of {{ count }} items{% endblocktrans %}
+        {% endif %}
+    {% endwith %}
+</p>
+{% endif %}

@@ -1,0 +1,9 @@
+{% for col in columns %}
+    <th{% if col.order == 'asc' %} aria-sort="ascending"{% elif col.order == 'desc' %} aria-sort="descending"{% endif %}>
+        {% if col.sortable %}
+            <a href="?{{ col.url }}">{{ col.label }}{% if col.order == 'asc' %} &uarr;{% elif col.order == 'desc' %} &darr;{% endif %}</a>
+        {% else %}
+            {{ col.label }}
+        {% endif %}
+    </th>
+{% endfor %}

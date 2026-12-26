@@ -8,6 +8,8 @@ each one that
 
 - a request without credentials gets no content (401/403, or a redirect to
   the login page), unless the route is on the short list of open routes;
+  that holds for the content pages (cases, laws, courts, search) as for
+  the API;
 - a signed-in user gets an answer to a GET;
 - a writing request is refused (401/403/405), also from a superuser with a
   token that may write everything, unless the route is on the list of routes
@@ -33,6 +35,7 @@ from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.oauth_views import DynamicClientRegistrationView
 from oldp.apps.mcp.views import OLDPMCPView
 from oldp.apps.references.models import Reference
+from oldp.utils.replica_pages import is_content_page
 from oldp.utils.replica_testing import TEST_SITE_TITLE, replica_overrides
 
 User = get_user_model()
@@ -90,8 +93,10 @@ GET_STATUS = {
     "oauth2_provider:token": {405},
     "oauth2_provider:revoke-token": {405},
     "oauth2_provider:authorize": {400},  # no client_id in the bare request
-    "replica_home": {302},
     "account_login": {302},  # already signed in
+    # The numeric forms of a case URL lead to the page with the slug.
+    "cases:case_by_id": {301},
+    "cases_short_url": {301},
     "account_set_password": {302},  # has a password: sent to "change password"
     "account_reset_password_done": {200, 302},
     "account_inactive": {200, 302},
@@ -106,11 +111,20 @@ GET_PARAMS = {
     "case-search-list": {"text": "test"},
     "law-search-list": {"text": "test"},
     "case-stats-by-court": {"state_slug": "baden-wurttemberg"},
+    "haystack_search": {"q": "test"},
 }
+
+# Where the content pages live. Each route below one of these prefixes must
+# be wrapped with ``oldp.utils.replica_pages.content_page``.
+CONTENT_PAGE_PREFIXES = ("case/", "c/", "law/", "court/", "search/")
 
 
 # Names of the site the code comes from. A replica shows its own.
 FOREIGN_NAMES = re.compile(r"open\s*legal\s*data|openlegaldata|\boldp\b", re.I)
+
+
+# A named parameter in a route's pattern: ``<int:pk>`` or ``(?P<pk>...)``.
+ROUTE_PARAMETER = re.compile(r"<(?:\w+:)?(\w+)>")
 
 
 def collect_routes(resolver=None, prefix="", namespace=""):
@@ -160,8 +174,8 @@ class ReplicaRouteWalkTests(TestCase):
         LawBook.objects.update(review_status="accepted")
         Law.objects.update(review_status="accepted")
         Court.objects.update(review_status="accepted")
-        case = Case.objects.first()
-        cls.reference = Reference.objects.create(to="§ 1 BGB", case=case)
+        cls.case = Case.objects.select_related("court").first()
+        cls.reference = Reference.objects.create(to="§ 1 BGB", case=cls.case)
         cls.routes = sorted(collect_routes(), key=lambda route: route[1])
 
     def setUp(self):
@@ -198,8 +212,24 @@ class ReplicaRouteWalkTests(TestCase):
         for possibility, _pattern, _defaults, _converters in candidates:
             for _result, names in possibility:
                 params.update(names)
+        # Routes of an included URLconf are not in the root's reverse dict.
+        for route_name, text, _callback in self.routes:
+            if route_name == name:
+                params.update(ROUTE_PARAMETER.findall(text))
         kwargs = {}
-        if "pk" in params:
+        law = Law.objects.filter(book__latest=True).select_related("book").first()
+        samples = {
+            "case_slug": self.case.slug,
+            "case_id": self.case.pk,
+            "book_slug": law.book.slug,
+            "law_slug": law.slug,
+            "court_slug": self.case.court.slug,
+            "char": law.book.slug[0],
+        }
+        kwargs.update({key: samples[key] for key in params if key in samples})
+        if name == "cases_short_url":
+            kwargs["pk"] = self.case.pk
+        elif "pk" in params:
             kwargs["pk"] = self._pk_for(callback)
         if "format" in params:
             kwargs["format"] = ".json" if name == "schema-json" else "json"
@@ -235,9 +265,15 @@ class ReplicaRouteWalkTests(TestCase):
             "mcp_endpoint",
             "account_api_tokens",
             "markdown_page",
+            "cases:index",
+            "cases:case",
+            "laws:law",
+            "courts:detail",
+            "haystack_search",
+            "replica_home",
         ):
             self.assertIn(expected, names)
-        self.assertGreater(len(self.routes), 60)
+        self.assertGreater(len(self.routes), 70)
 
     def test_no_website_admin_or_write_only_routes(self):
         from django.urls import Resolver404, resolve
@@ -245,10 +281,14 @@ class ReplicaRouteWalkTests(TestCase):
         for path in (
             "/admin/",
             "/admin/login/",
-            "/case/",
-            "/law/",
-            "/court/",
-            "/search/",
+            # Of the website's content routes a replica has the pages for
+            # cases, laws, courts and search, and nothing else.
+            "/case/stats/",
+            "/case/stats/by_court/",
+            "/court/state/bayern/",
+            "/court/autocomplete/state/",
+            "/search/autocomplete",
+            "/sources/stats",
             "/contact/",
             "/accounts/signup/",
             "/accounts/profile/",
@@ -294,6 +334,32 @@ class ReplicaRouteWalkTests(TestCase):
                 )
                 is_oauth = view_class.__module__.startswith("oauth2_provider")
                 self.assertTrue(wrapped or declared or is_oauth, view_class)
+
+    def test_every_content_page_is_wrapped(self):
+        """Content pages need a login, are read-only and counted."""
+        wrapped = 0
+        for name, text, callback in self.routes:
+            if not text.startswith(CONTENT_PAGE_PREFIXES):
+                continue
+            with self.subTest(route=name):
+                self.assertTrue(is_content_page(callback), text)
+            wrapped += 1
+            self.assertNotIn(name, OPEN_TO_ANONYMOUS)
+            self.assertNotIn(name, ACCEPTS_POST)
+        self.assertGreaterEqual(wrapped, 10)
+
+    def test_only_listed_pages_take_no_login(self):
+        """Outside the API, a page is open only if it is on the list."""
+        for name, text, callback in self.routes:
+            if text.startswith(("api/", "mcp", "oauth/", ".well-known", "mcp/")):
+                continue
+            if name in OPEN_TO_ANONYMOUS:
+                continue
+            url = self._url(name, callback)
+            response = Client().get(url)
+            with self.subTest(route=name, url=url):
+                self.assertEqual(response.status_code, 302)
+                self.assertTrue(response["Location"].startswith("/accounts/login/"))
 
     # -- anonymous -------------------------------------------------------
 

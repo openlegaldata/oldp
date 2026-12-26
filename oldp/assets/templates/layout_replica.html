@@ -2,21 +2,23 @@
 {% comment %}
     Frame of every page in replica mode (settings BASE_LAYOUT_TEMPLATE and
     MICRO_LAYOUT_TEMPLATE): the login and password pages, the API token
-    pages, the OAuth consent page, the legal pages and the error pages.
+    pages, the OAuth consent page, the legal pages, the error pages and the
+    content pages (templates_replica/).
 
     It is independent of the website's layout: no Bootstrap build, no
     compress block, no search form, and no link to a page that a replica
     does not route. It includes no template that a theme package overrides
     (header.html, footer.html, header_countries.html).
 
-    Blocks: head_title, extra_head, site_name, wrap_content, content,
-    footer_links, footer_js. The shared account templates fill head_title
+    Blocks: head_title, extra_head, site_name, sections, wrap_content,
+    content, footer_links, footer_js. The shared account templates fill head_title
     and content; their sidebar and search_form blocks are not rendered here,
     because the header carries the links to the account pages.
 
-    Look: css/replica.css uses CSS custom properties; theme.css sets them to
-    the colours of the THEME_* settings. THEME_LOGO, THEME_FAVICON and
-    THEME_CUSTOM_CSS name static files. A theme directory (THEME_DIR) can
+    Look: css/replica.css uses CSS custom properties; theme.css sets them
+    from the THEME_* settings (base colours, and the shades, gradients and
+    dark scheme derived from them in scss/replica/_palette.scss).
+    THEME_LOGO, THEME_FAVICON and THEME_CUSTOM_CSS name static files. A theme directory (THEME_DIR) can
     override this template or its blocks. See docs/replica.md, "Theme".
 {% endcomment %}
 <html lang="{{ LANGUAGE_CODE }}">
@@ -34,7 +36,7 @@
 <body class="replica">
     <header class="replica-header">
         <div class="replica-container replica-header-inner">
-            <a class="replica-site-name" href="/">{% block site_name %}{% if theme_logo %}<img class="replica-logo" src="{% static theme_logo %}" alt="{{ site_title }}">{% else %}{{ site_title }}{% endif %}{% endblock %}</a>
+            <a class="replica-site-name" href="/">{% block site_name %}{% if theme_logo %}<img class="replica-logo" src="{% static theme_logo %}" alt="{% if theme_show_title %}{% else %}{{ site_title }}{% endif %}">{% if theme_show_title %}<span>{{ site_title }}</span>{% endif %}{% else %}{{ site_title }}{% endif %}{% endblock %}</a>
             <nav class="replica-nav" aria-label="{% trans 'Account' %}">
                 {% if user.is_authenticated %}
                     <span class="replica-user">{{ user.get_username }}</span>
@@ -47,6 +49,22 @@
             </nav>
         </div>
     </header>
+    {% block sections %}
+    {% if user.is_authenticated %}
+    <nav class="replica-sections" aria-label="{% trans 'Content' %}">
+        <div class="replica-container replica-sections-inner">
+            <a {% if nav == 'cases' %}class="current" aria-current="true" {% endif %}href="{% url 'cases:index' %}">{% trans 'Cases' %}</a>
+            <a {% if nav == 'laws' %}class="current" aria-current="true" {% endif %}href="{% url 'laws:index' %}">{% trans 'Laws' %}</a>
+            <a {% if nav == 'courts' %}class="current" aria-current="true" {% endif %}href="{% url 'courts:index' %}">{% trans 'Courts' %}</a>
+            <form class="replica-sections-search" action="{% url 'haystack_search' %}" method="get" role="search">
+                <label class="sr-only" for="nav-q">{% trans 'Search' %}</label>
+                <input id="nav-q" type="search" name="q" placeholder="{% trans 'Search' %}">
+                <button class="btn btn-sm" type="submit">{% trans 'Search' %}</button>
+            </form>
+        </div>
+    </nav>
+    {% endif %}
+    {% endblock %}
 
     <main class="replica-container replica-main" role="main">
         {% block wrap_content %}

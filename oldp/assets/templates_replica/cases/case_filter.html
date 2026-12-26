@@ -1,0 +1,21 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}
+
+{% block content %}
+<section>
+    <h1>{% trans 'Cases' %}</h1>
+    {% url 'cases:index' as reset_url %}
+    {% with form=filter.form %}{% include 'replica/filter_form.html' %}{% endwith %}
+
+    {% with cases=object_list %}
+        {% if cases %}
+            {% include 'replica/case_table.html' %}
+        {% else %}
+            <p class="replica-empty">{% trans 'Sorry, we could not find any results.' %}</p>
+        {% endif %}
+    {% endwith %}
+
+    {% if page_obj %}{% with page=page_obj %}{% include 'replica/pagination.html' %}{% endwith %}{% endif %}
+    <p class="replica-api-hint">{% trans 'API' %}: <a href="{{ api_url }}"><code>{{ api_url }}</code></a></p>
+</section>
+{% endblock %}

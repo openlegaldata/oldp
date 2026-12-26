@@ -12,8 +12,12 @@ from django.views.decorators.http import require_safe
 
 from oldp.utils.theme import (
     color_problems,
+    compile_problems,
+    compiler_missing,
     directory_problems,
     file_problems,
+    scheme_problems,
+    scss_problems,
     theme_css,
     theme_version,
 )
@@ -25,7 +29,9 @@ SHORT = "public, max-age=300"
 
 @require_safe
 def theme_css_view(request):
-    """Serve the configured colours as CSS custom properties.
+    """Serve the configured look as CSS custom properties.
+
+    Compiled from the theme's SCSS (``oldp.utils.theme.theme_css``).
 
     The layout links the stylesheet with its fingerprint (``?v=...``), so a
     browser may keep it for good: other colours give another URL.
@@ -43,7 +49,8 @@ def theme_context() -> dict:
     Returns:
         ``theme_css_url`` (empty where the stylesheet is not routed),
         ``theme_logo``, ``theme_favicon`` and ``theme_custom_css`` (static
-        paths, or empty).
+        paths, or empty), and ``theme_show_title`` (whether the site title
+        stands next to the logo).
     """
     try:
         url = f"{reverse('theme_css')}?v={theme_version(settings)}"
@@ -52,6 +59,7 @@ def theme_context() -> dict:
     return {
         "theme_css_url": url,
         "theme_logo": settings.THEME_LOGO,
+        "theme_show_title": settings.THEME_SHOW_TITLE,
         "theme_favicon": settings.THEME_FAVICON,
         "theme_custom_css": settings.THEME_CUSTOM_CSS,
     }
@@ -61,14 +69,33 @@ def check_theme(app_configs, **kwargs):
     """System check: the theme settings are usable.
 
     Colours must be hex values, because they are written into a stylesheet.
-    ``THEME_DIR`` and the static files that the settings name must exist.
+    ``THEME_DIR`` and the files that the settings name must exist. Where
+    the theme is in use (replica mode), its SCSS must compile; a missing
+    Sass compiler is a warning, because the layout then falls back to its
+    built-in shades.
     """
     problems = (
         color_problems(settings)
+        + scheme_problems(settings)
         + directory_problems(settings)
+        + scss_problems(settings)
         + file_problems(settings, lambda path: finders.find(path) is not None)
     )
-    return [
+    results = []
+    if not problems and getattr(settings, "REPLICA_MODE", False):
+        if compiler_missing(settings):
+            results.append(
+                checks.Warning(
+                    f"No Sass compiler ({settings.THEME_SASS_COMMAND!r}) is "
+                    "installed: /theme.css carries the base colours only, "
+                    "without derived shades, gradients, the dark scheme or "
+                    "the theme's own SCSS.",
+                    id="oldp.theme.W001",
+                )
+            )
+        else:
+            problems = compile_problems(settings)
+    return results + [
         checks.Error(problem, id=f"oldp.theme.E{number:03d}")
         for number, problem in enumerate(problems, start=1)
     ]

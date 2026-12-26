@@ -19,6 +19,7 @@ from oldp.apps.search.utils import (
     parse_citation_params,
     prepare_search_query,
 )
+from oldp.utils.cache_per_user import shared_cache_allowed
 from oldp.utils.limited_paginator import LimitedPaginator
 from oldp.utils.log_privacy import describe_exception, loggable
 
@@ -296,6 +297,8 @@ class CustomSearchView(FacetedSearchView):
         return facets
 
     def get_search_facets(self, context):
+        if not shared_cache_allowed(self.request):
+            return self._build_search_facets(context)
         cache_key = self._get_search_facets_cache_key()
         cached_facets = cache.get(cache_key)
         if cached_facets is not None:

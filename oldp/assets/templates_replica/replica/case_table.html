@@ -1,0 +1,29 @@
+{% load i18n %}
+{% comment %}
+    Table of cases. Context: cases; columns (optional): the sortable columns
+    of a filter view, else plain headings.
+{% endcomment %}
+<div class="table-responsive">
+<table class="replica-table">
+    <thead>
+    <tr>
+        {% if columns %}
+            {% include 'replica/sortable_head.html' %}
+        {% else %}
+            <th>{% trans 'Case' %}</th>
+            <th>{% trans 'File number' %}</th>
+            <th>{% trans 'Publication date' %}</th>
+        {% endif %}
+    </tr>
+    </thead>
+    <tbody>
+    {% for case in cases %}
+        <tr>
+            <td><a href="{{ case.get_absolute_url }}">{{ case.get_title }}</a></td>
+            <td>{{ case.file_number }}</td>
+            <td class="text-nowrap">{{ case.date|date:'Y-m-d' }}</td>
+        </tr>
+    {% endfor %}
+    </tbody>
+</table>
+</div>

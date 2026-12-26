@@ -1,0 +1,31 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}
+
+{% block content %}
+<section>
+    <h1>{% trans 'Courts' %}</h1>
+    {% url 'courts:index' as reset_url %}
+    {% with form=filter.form %}{% include 'replica/filter_form.html' %}{% endwith %}
+
+    {% if object_list %}
+    <div class="table-responsive">
+    <table class="replica-table">
+        <thead><tr>{% include 'replica/sortable_head.html' %}</tr></thead>
+        <tbody>
+        {% for obj in object_list %}
+            <tr>
+                <td><a href="{{ obj.get_absolute_url }}">{{ obj.name }}</a></td>
+                <td class="text-nowrap">{{ obj.code }}</td>
+                <td class="text-nowrap">{{ obj.state.name }}</td>
+            </tr>
+        {% endfor %}
+        </tbody>
+    </table>
+    </div>
+    {% else %}
+        <p class="replica-empty">{% trans 'Sorry, we could not find any results.' %}</p>
+    {% endif %}
+
+    {% if page_obj %}{% with page=page_obj %}{% include 'replica/pagination.html' %}{% endwith %}{% endif %}
+</section>
+{% endblock %}

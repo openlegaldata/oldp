@@ -1,0 +1,56 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}{% load html_filters %}
+
+{% block content %}
+<nav class="replica-breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+    <a href="{% url 'laws:index' %}">{% trans 'Laws' %}</a>
+    <a href="{{ item.book.get_absolute_url }}">{{ item.book.code }}</a>
+    <span>{{ item.section }}</span>
+</nav>
+
+<div class="alert alert-warning">
+    <strong>{% trans 'Warning:' %}</strong> {% trans 'law_outdated_warning' %}
+</div>
+{% if not item.book.latest %}
+<div class="alert alert-warning">
+    {% blocktrans with url=item.get_latest_revision_url %}You are currently viewing an <strong>outdated revision</strong> of this law. Click <a href="{{ url }}">here</a> to view the latest revision.{% endblocktrans %}
+</div>
+{% endif %}
+
+<article class="replica-document">
+    <h1>{{ item.get_title }}</h1>
+    <p class="replica-subtitle">{{ item.book.title }}</p>
+
+    {% if item.is_disabled %}
+        <p class="replica-empty">{% trans 'This law is deprecated.' %}</p>
+    {% else %}
+        <div class="replica-document-text">
+            {{ item.get_html_content|sanitize_html }}
+        </div>
+        {% if item.get_footnotes %}
+            <hr>
+            {% for footnote in item.get_footnotes %}<p class="small">{{ footnote }}</p>{% endfor %}
+        {% endif %}
+    {% endif %}
+
+    <nav class="replica-prev-next" aria-label="{% trans 'Sections' %}">
+        {% if item.has_previous %}<a rel="prev" href="{{ item.get_previous.get_absolute_url }}">&laquo; {{ item.get_previous.get_short_title }}</a>{% else %}<span></span>{% endif %}
+        {% if item.has_next %}<a rel="next" href="{{ item.get_next.get_absolute_url }}">{{ item.get_next.get_short_title }} &raquo;</a>{% endif %}
+    </nav>
+
+    <dl class="replica-meta">
+        {% if item.book.get_changelog_text %}<dt>{% trans 'Changelog' %}</dt><dd>{{ item.book.get_changelog_text }}</dd>{% endif %}
+        <dt>{% trans 'API' %}</dt><dd><a href="{{ item.get_api_url }}"><code>{{ item.get_api_url }}</code></a></dd>
+    </dl>
+</article>
+
+{% include 'replica/references.html' %}
+
+{% trans 'Referenced by' as heading %}
+{% trans 'No cases cite this section yet.' as empty_text %}
+{% include 'replica/citing_cases.html' %}
+
+{% if revision_dates|length > 1 %}
+<section>{% include 'replica/revisions.html' with selected=item.book.revision_date %}</section>
+{% endif %}
+{% endblock %}

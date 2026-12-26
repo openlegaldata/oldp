@@ -18,7 +18,7 @@ from pathlib import Path
 from configurations.values import Value
 from django.conf import settings
 
-from oldp.settings import ReplicaSettings
+from oldp.settings import REPLICA_TEMPLATES_DIR, ReplicaSettings
 
 #: A key that passes the replica's start-up check.
 TEST_SECRET_KEY = "replica-test-secret-key-0123456789abcdef"
@@ -71,6 +71,11 @@ def replica_overrides(**extra) -> dict:
         # Filled in at start-up from the rate settings; keep the test rates.
         "DEFAULT_THROTTLE_RATES": settings.REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"],
     }
+    # What ReplicaSettings.post_setup does at start: the templates of the
+    # replica's content pages come before the website's.
+    engine = settings.TEMPLATES[0]
+    dirs = [d for d in engine["DIRS"] if str(d) != REPLICA_TEMPLATES_DIR]
+    overrides["TEMPLATES"] = [{**engine, "DIRS": [REPLICA_TEMPLATES_DIR, *dirs]}]
     overrides.update(
         # The test run uses a dummy cache. Replica tests get a real one, so
         # that they also show what a cached answer would do.

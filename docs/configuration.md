@@ -216,9 +216,14 @@ of the API documentation is "`<title>` API", and its contact address is
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
 | `DJANGO_API_TERMS_URL` | `https://openlegaldata.io/` | "More information" and terms link of the API documentation. Empty: `DJANGO_SITE_URL`. |
-| `DJANGO_THEME_DIR` | (empty) | Directory with `templates/` and `static/` that come before the shipped ones. Read in [replica mode](replica.md#theme). |
-| `DJANGO_THEME_PRIMARY_COLOR`, `DJANGO_THEME_ACCENT_COLOR`, `DJANGO_THEME_HEADER_BG`, `DJANGO_THEME_HEADER_TEXT` | `#1f4e79`, `#b8860b`, `#1f2933`, `#ffffff` | Colours of the replica layout, as hex values. |
+| `DJANGO_THEME_DIR` | (empty) | Directory with `templates/`, `static/` and `scss/` that come before the shipped ones. Read in [replica mode](replica.md#theme). |
+| `DJANGO_THEME_PRIMARY_COLOR`, `DJANGO_THEME_ACCENT_COLOR`, `DJANGO_THEME_HEADER_BG`, `DJANGO_THEME_HEADER_TEXT`, `DJANGO_THEME_PAGE_BG`, `DJANGO_THEME_TEXT_COLOR` | `#404040`, `#737373`, `#2b2b2b`, `#ffffff`, `#f4f4f4`, `#1f1f1f` | Base colours of the replica layout, as hex values. Shades, borders and gradients are derived from them. |
+| `DJANGO_THEME_GRADIENT` | `true` | Gradients on the header and primary buttons of the replica layout. |
+| `DJANGO_THEME_COLOR_SCHEME` | `light` | `light`, `dark` or `auto`. |
+| `DJANGO_THEME_SCSS` | (empty) | SCSS file of the theme directory that is compiled into `/theme.css`. |
+| `DJANGO_THEME_SASS_COMMAND` | `sass` | Sass compiler for `/theme.css`. |
 | `DJANGO_THEME_LOGO`, `DJANGO_THEME_FAVICON`, `DJANGO_THEME_CUSTOM_CSS` | (empty) | Static paths of logo, favicon and one more stylesheet of the replica layout. |
+| `DJANGO_THEME_SHOW_TITLE` | `false` | Show the site title next to the logo. |
 
 The theme settings change the pages of a replica only; see
 [Replica mode, Theme](replica.md#theme).

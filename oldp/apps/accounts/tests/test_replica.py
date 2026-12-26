@@ -44,10 +44,13 @@ WEBSITE_LINKS = (
     "/accounts/email/",
     "/accounts/3rdparty/",
     "/contact/",
-    "/search/",
-    "/case/",
-    "/law/",
+    "/sources/",
+    "/case/stats/",
+    "/accounts/data-export/",
 )
+
+# The sections of a replica. Their links are for signed-in users.
+CONTENT_LINKS = ("/case/", "/law/", "/court/")
 
 
 def run(*args):
@@ -110,6 +113,9 @@ class ReplicaPagesTests(TestCase):
         self.assertIn('content="noindex, nofollow"', html)
         for link in WEBSITE_LINKS:
             self.assertNotIn(f'href="{link}', html)
+        signed_in = response.wsgi_request.user.is_authenticated
+        for link in CONTENT_LINKS:
+            self.assertEqual(f'href="{link}"' in html, signed_in, link)
         return html
 
     def test_login_page(self):
@@ -158,13 +164,12 @@ class ReplicaPagesTests(TestCase):
 
     def test_unknown_page_is_a_replica_404(self):
         self.assertReplicaPage(self.client.get("/pages/nothing-here/"), status=404)
-        self.assertReplicaPage(self.client.get("/case/"), status=404)
+        self.assertReplicaPage(self.client.get("/contact/"), status=404)
 
     def test_home_leads_to_the_login_page(self):
         response = self.client.get("/", follow=True)
 
-        self.assertEqual(response.redirect_chain[0][0], "/accounts/api/tokens/")
-        self.assertTrue(response.redirect_chain[-1][0].startswith("/accounts/login/"))
+        self.assertEqual(response.redirect_chain, [("/accounts/login/?next=/", 302)])
 
     def test_robots_txt_keeps_crawlers_out(self):
         response = self.client.get("/robots.txt")

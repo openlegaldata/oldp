@@ -937,22 +937,44 @@ class BaseConfiguration(Configuration):
     # Theme of the replica layout (docs/replica.md, "Theme")
     ########################
 
-    # Directory with templates/ and static/ that come before the ones
-    # shipped with the code. Read in replica mode. Env: DJANGO_THEME_DIR.
+    # Directory with templates/, static/ and scss/ that come before the
+    # ones shipped with the code. Read in replica mode. Env: DJANGO_THEME_DIR.
     THEME_DIR = values.Value("")
-    # Colours of the replica layout, as hex values. They reach the pages as
-    # CSS custom properties from /theme.css. Env: DJANGO_THEME_PRIMARY_COLOR,
+    # Colours of the replica layout, as hex values; neutral grays unless
+    # set. They reach the pages as CSS custom properties from /theme.css.
+    # Env: DJANGO_THEME_PRIMARY_COLOR,
     # DJANGO_THEME_ACCENT_COLOR, DJANGO_THEME_HEADER_BG,
     # DJANGO_THEME_HEADER_TEXT.
-    THEME_PRIMARY_COLOR = values.Value("#1f4e79")
-    THEME_ACCENT_COLOR = values.Value("#b8860b")
-    THEME_HEADER_BG = values.Value("#1f2933")
+    THEME_PRIMARY_COLOR = values.Value("#404040")
+    THEME_ACCENT_COLOR = values.Value("#737373")
+    THEME_HEADER_BG = values.Value("#2b2b2b")
     THEME_HEADER_TEXT = values.Value("#ffffff")
+    # Background of the page and colour of the text. Env:
+    # DJANGO_THEME_PAGE_BG, DJANGO_THEME_TEXT_COLOR.
+    THEME_PAGE_BG = values.Value("#f4f4f4")
+    THEME_TEXT_COLOR = values.Value("#1f1f1f")
+    # Shades, borders and gradients are derived from the colours above in
+    # SCSS (static/scss/replica/_palette.scss). Gradients on the header, the
+    # start page and the buttons, or flat colours. Env: DJANGO_THEME_GRADIENT.
+    THEME_GRADIENT = values.BooleanValue(True)
+    # light, dark, or auto (follows the visitor's system setting).
+    # Env: DJANGO_THEME_COLOR_SCHEME.
+    THEME_COLOR_SCHEME = values.Value("light")
+    # An SCSS file of the theme, compiled after the palette into /theme.css:
+    # its name below THEME_DIR/scss without the extension, e.g. "theme".
+    # Env: DJANGO_THEME_SCSS.
+    THEME_SCSS = values.Value("")
+    # The Sass compiler. Without one, /theme.css carries the base colours
+    # only. Env: DJANGO_THEME_SASS_COMMAND.
+    THEME_SASS_COMMAND = values.Value("sass")
     # Static paths (e.g. "theme/logo.svg") of the logo in the header, the
     # favicon and one more stylesheet. Empty: the site title as text, no
     # favicon, no extra stylesheet. Env: DJANGO_THEME_LOGO,
     # DJANGO_THEME_FAVICON, DJANGO_THEME_CUSTOM_CSS.
     THEME_LOGO = values.Value("")
+    # Show the site title next to the logo (for a logo without the name).
+    # Env: DJANGO_THEME_SHOW_TITLE.
+    THEME_SHOW_TITLE = values.BooleanValue(False)
     THEME_FAVICON = values.Value("")
     THEME_CUSTOM_CSS = values.Value("")
 
@@ -1439,6 +1461,13 @@ class ProdConfiguration(BaseConfiguration):
         return config
 
 
+#: Templates of the content pages in replica mode. They come before the
+#: website's templates of the same names (``ReplicaSettings.post_setup``).
+REPLICA_TEMPLATES_DIR = os.path.join(
+    os.path.dirname(os.path.abspath(__file__)), "assets", "templates_replica"
+)
+
+
 def _replica_logging():
     """Base logging with the application loggers at INFO, as in production."""
     config = copy.deepcopy(BaseConfiguration.LOGGING)
@@ -1452,8 +1481,9 @@ class ReplicaSettings:
 
     A replica serves the public data of another OLDP instance to signed-in
     users only, first of all through the API and MCP. It has no admin, no
-    signup and no write path for content. The content pages are not routed
-    yet; see docs/replica.md, "Content pages".
+    signup and no write path for content. Its content pages (cases, laws,
+    courts, search) are for signed-in users too and use the replica layout;
+    see docs/replica.md, "Content pages".
 
     This is a plain mixin, **not** a ``Configuration``, and it must come first
     in the bases of the class that uses it::
@@ -1599,6 +1629,10 @@ class ReplicaSettings:
                 "DJANGO_USAGE_REDIS_URL must be the URL of the Redis that holds "
                 "the request counters (redis://, rediss:// or unix://)."
             )
+        # The content pages use the replica layout: their templates come
+        # before the website's. A theme directory comes before both.
+        if REPLICA_TEMPLATES_DIR not in cls.TEMPLATES[0]["DIRS"]:
+            cls.TEMPLATES[0]["DIRS"].insert(0, REPLICA_TEMPLATES_DIR)
         cls._apply_theme()
 
     @classmethod
@@ -1611,7 +1645,12 @@ class ReplicaSettings:
         """
         from oldp.utils import theme
 
-        problems = theme.color_problems(cls) + theme.directory_problems(cls)
+        problems = (
+            theme.color_problems(cls)
+            + theme.scheme_problems(cls)
+            + theme.directory_problems(cls)
+            + theme.scss_problems(cls)
+        )
         if not problems and cls.THEME_DIR:
             templates = os.path.join(cls.THEME_DIR, "templates")
             static = os.path.join(cls.THEME_DIR, "static")

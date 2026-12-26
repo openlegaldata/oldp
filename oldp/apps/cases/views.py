@@ -18,6 +18,7 @@ from oldp.apps.cases.models import Case
 from oldp.apps.lib.apps import Counter
 from oldp.apps.lib.markers import insert_markers
 from oldp.apps.lib.views import SortableColumn, SortableFilterView
+from oldp.utils.cache_per_user import shared_cache_allowed
 from oldp.utils.limited_paginator import LimitedPaginator
 
 logger = logging.getLogger(__name__)
@@ -133,8 +134,11 @@ def case_view(request, case_slug):
     # The entry holds no texts: ``content`` is loaded on demand below and the
     # anonymous rendering has its own cache entry. Keeping the text out keeps
     # the entry small, so many more cases fit into the shared cache budget.
+    # A request that must follow the database at once (a replica's pages:
+    # a removed case is gone with the next request) skips this cache.
+    use_cache = shared_cache_allowed(request)
     case_cache_key = CASE_DATA_KEY % case_slug
-    cached = cache.get(case_cache_key)
+    cached = cache.get(case_cache_key) if use_cache else None
     if cached is None:
         qs = (
             Case.get_queryset(request)
@@ -147,7 +151,7 @@ def case_view(request, case_slug):
         # only need user-specific annotation queries.
         item.references = list(item.get_references())
         cached = (item, ref_markers)
-        if item.review_status == "accepted":
+        if use_cache and item.review_status == "accepted":
             cache.set(case_cache_key, cached, settings.CACHE_TTL)
     else:
         item, ref_markers = cached

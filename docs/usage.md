@@ -8,8 +8,8 @@ users a shared budget:
   of all members together, how many members the team may have and how many
   API tokens each member may create.
 - Requests are **counted** per user, team, day and surface (REST API, search
-  API, MCP). The counts are the basis of the monthly quota and of a usage
-  report.
+  API, MCP, and the content pages of a [replica](replica.md#content-pages)).
+  The counts are the basis of the monthly quota and of a usage report.
 
 A user without a team is not affected: the server's
 [rate limits](configuration.md#rest-api-rate-limits) apply as before.
@@ -90,6 +90,12 @@ Every other request counts as one, whatever it returns. The surface is `mcp`
 for the MCP endpoint, `search` for `/api/cases/search/` and
 `/api/laws/search/`, and `api` for the rest of the REST API.
 
+On a [replica](replica.md#content-pages), a view of a content page (a case,
+a law, a court, a list of them, a search) counts as one request on the
+surface `web`. It draws on the same hourly rate and the same monthly quota
+as the member's API requests. The start page, the account pages and the
+legal pages are not counted. The website's pages are never counted.
+
 Months are calendar months in the server's time zone (`TIME_ZONE`).
 
 ## Commands
@@ -124,9 +130,10 @@ python manage.py export_usage --month 2026-11 --team "Example Firm" --by-day \
 - `team assign` refuses when the team is full (`max_users`). It looks up
   every address first, so a mistyped address assigns nobody.
 - `team set` refuses a plan that allows fewer members than the team has.
-- `team suspend` refuses the team's requests at the API and the MCP endpoint
-  with `403`. Members can still sign in on the web, where the token page
-  tells them. Nothing is deleted; `team resume` lets the team in again.
+- `team suspend` refuses the team's requests at the API, the MCP endpoint
+  and a replica's content pages with `403`. Members can still sign in on the
+  web, where the token page tells them. Nothing is deleted; `team resume`
+  lets the team in again.
 - Teams and plans cannot be deleted, because counted requests point to them.
   Suspend a team instead.
 - On a [replica](replica.md), `replica_user add jane@example.com --team

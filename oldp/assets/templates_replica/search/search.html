@@ -1,0 +1,94 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}{% load search %}{% load html_filters %}
+
+{% block content %}
+<section class="replica-search-page">
+    <h1>{% trans 'Search' %}</h1>
+
+    <form class="replica-search" action="" method="get" role="search">
+        <label class="sr-only" for="search-q">{% trans 'Search' %}</label>
+        <input id="search-q" type="search" name="q" value="{{ query }}" placeholder="{% trans 'search_query_placeholder' %}">
+        <button class="btn btn-primary" type="submit">{% trans 'Search' %}</button>
+        <div class="replica-search-options">
+            <label for="search-order">{% trans 'Sort by' %}</label>
+            <select id="search-order" name="order_by">
+                <option value=""{% if not order_by %} selected{% endif %}>{% trans 'Relevance' %}</option>
+                <option value="date"{% if order_by == 'date' %} selected{% endif %}>{% trans 'Date (newest first)' %}</option>
+                <option value="most_cited"{% if order_by == 'most_cited' %} selected{% endif %}>{% trans 'Most cited first' %}</option>
+            </select>
+            <label for="search-from">{% trans 'After' %}</label>
+            <input id="search-from" type="date" name="start_date" value="{{ request.GET.start_date }}">
+            <label for="search-to">{% trans 'Before' %}</label>
+            <input id="search-to" type="date" name="end_date" value="{{ request.GET.end_date }}">
+        </div>
+        {% if citation_filter %}{% for key, value in citation_filter.params.items %}
+            <input type="hidden" name="{{ key }}" value="{{ value }}">
+        {% endfor %}{% endif %}
+        {% for facet in selected_facets %}<input type="hidden" name="selected_facets" value="{{ facet }}">{% endfor %}
+    </form>
+
+    <details class="replica-search-tips">
+        <summary>{% trans 'Search tips' %}</summary>
+        <ul>
+            <li>{% blocktrans %}<b>Exact phrase</b>: put it in quotes — <code>"Treu und Glauben"</code>.{% endblocktrans %}</li>
+            <li>{% blocktrans %}<b>Exclude a word</b>: prefix it with a minus — <code>Kündigung -Strafrecht</code>.{% endblocktrans %}</li>
+            <li>{% blocktrans %}German word forms, umlauts and ß are matched automatically — you don't need the exact spelling.{% endblocktrans %}</li>
+        </ul>
+    </details>
+
+    {% if citation_filter %}
+        <p class="replica-active-filter">
+            {% if citation_filter.kind == 'law' %}{% trans 'Cases citing' %}{% else %}{% trans 'Cases citing case' %}{% endif %}
+            {% if citation_filter.label %}<strong>{{ citation_filter.label }}</strong>{% else %}<em>{% trans '(unknown)' %}</em>{% endif %}
+            <a href="{{ clear_citation_url }}">{% trans 'Remove filter' %}</a>
+        </p>
+    {% endif %}
+</section>
+
+{% if search_error %}
+    <div class="alert alert-danger"><strong>{% trans 'Error' %}</strong> {{ search_error }}</div>
+{% elif object_list and query or object_list and citation_filter or object_list and selected_facets %}
+<div class="replica-search-layout">
+    <aside class="replica-facets" aria-label="{% trans 'Filter' %}">
+        {% include 'replica/facet.html' with facet=search_facets.facet_model_name label=_('Document type') %}
+        {% include 'replica/facet.html' with facet=search_facets.book_code label=_('Law book') %}
+        {% include 'replica/facet.html' with facet=search_facets.decision_type label=_('Decision type') %}
+        {% include 'replica/facet.html' with facet=search_facets.court label=_('Court') %}
+        {% include 'replica/facet.html' with facet=search_facets.court_jurisdiction label=_('Jurisdiction') %}
+        {% include 'replica/facet.html' with facet=search_facets.court_level_of_appeal label=_('Level of Appeal') %}
+    </aside>
+    <section class="replica-results">
+        <p class="replica-result-count">
+            {% if order_by == 'date' %}
+                {% blocktrans with count=page_obj.paginator.count %}{{ count }} documents sorted by <b>date</b>.{% endblocktrans %}
+            {% elif order_by == 'most_cited' %}
+                {% blocktrans with count=page_obj.paginator.count %}{{ count }} documents sorted by <b>most cited</b>.{% endblocktrans %}
+            {% else %}
+                {% blocktrans with count=page_obj.paginator.count %}{{ count }} documents sorted by <b>relevance</b>.{% endblocktrans %}
+            {% endif %}
+        </p>
+        <ol class="replica-result-list">
+            {% for result in object_list %}
+                <li>
+                    <a href="{{ result.absolute_url }}">{{ result.title }}</a>
+                    {% if result.model_type %}<span class="badge">{% trans result.model_type %}</span>{% endif %}
+                    <p>{{ result|get_search_snippet:query|sanitize_html }}</p>
+                </li>
+            {% endfor %}
+        </ol>
+        {% with page=page_obj %}{% include 'replica/pagination.html' %}{% endwith %}
+    </section>
+</div>
+{% elif query or citation_filter or selected_facets %}
+    <section>
+        <h2>{% trans 'No results' %}</h2>
+        <p>{% blocktrans %}Your search <strong>{{ query }}</strong> did not match any documents.{% endblocktrans %}</p>
+        <ul>
+            <li>{% trans 'Make sure that all words are spelled correctly.' %}</li>
+            <li>{% trans 'Try different keywords.' %}</li>
+            <li>{% trans 'Try more general keywords.' %}</li>
+            <li>{% trans 'Try fewer keywords.' %}</li>
+        </ul>
+    </section>
+{% endif %}
+{% endblock %}

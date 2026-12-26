@@ -20,6 +20,16 @@ logger = logging.getLogger(__name__)
 _HOMEPAGE_VIEW_ALL_LAWS_LABEL = _("View all laws")
 
 
+def start_view(request):
+    """Start page of a site without the website's home page.
+
+    Shows the search box and the ways into the content and to the API
+    tokens, and no content itself. Routed in replica mode
+    (``oldp.urls_replica``), for signed-in users.
+    """
+    return render(request, "replica/home.html", {"title": _("Start"), "nav": "home"})
+
+
 @cache_per_role(settings.CACHE_TTL)
 def index_view(request):
     # Surface the same curated set used by /law/ (settings.TOP_LAW_BOOKS).

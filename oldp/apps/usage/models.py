@@ -98,10 +98,12 @@ class UsageDaily(models.Model):
     API = "api"
     SEARCH = "search"
     MCP = "mcp"
+    WEB = "web"
     SURFACES = (
         (API, _("REST API")),
         (SEARCH, _("Search API")),
         (MCP, _("MCP")),
+        (WEB, _("Web pages")),
     )
 
     team = models.ForeignKey(

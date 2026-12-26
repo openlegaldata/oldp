@@ -13,6 +13,7 @@ cannot show three things, which are checked here by starting Django with
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -92,6 +93,21 @@ print(json.dumps({
 """
 
 
+def expected_checks() -> list[str]:
+    """What the system checks say about a sound replica.
+
+    Nothing where the Sass compiler of the image is installed. Without it
+    the stylesheet of the layout cannot be compiled, which is a warning.
+    """
+    if shutil.which("sass"):
+        return []
+    return [
+        "?: (oldp.theme.W001) No Sass compiler ('sass') is installed: "
+        "/theme.css carries the base colours only, without derived shades, "
+        "gradients, the dark scheme or the theme's own SCSS."
+    ]
+
+
 def boot(script=PROBE, **env):
     """Start Django as a replica and return the finished process.
 
@@ -155,7 +171,10 @@ class ReplicaConfigurationBootTests(SimpleTestCase):
         self.assertTrue(self.state["replica_mode"])
         self.assertEqual(self.state["secret_key"], TEST_SECRET_KEY)
         self.assertEqual(self.state["allowed_hosts"], ["replica.example"])
-        self.assertEqual(self.state["checks"], [])
+        self.assertEqual(self.state["checks"], expected_checks())
+
+    def test_templates_of_the_content_pages_come_first(self):
+        self.assertTrue(self.state["template_dirs"][0].endswith("templates_replica"))
 
     def test_environment_cannot_open_it(self):
         self.assertFalse(self.state["debug"])
@@ -229,13 +248,14 @@ class ReplicaThemeDirectoryBootTests(SimpleTestCase):
         static = str(Path(self.theme.name, "static"))
 
         self.assertEqual(self.state["template_dirs"][0], templates)
+        self.assertTrue(self.state["template_dirs"][1].endswith("templates_replica"))
         self.assertEqual(self.state["static_dirs"][0], static)
         # The directories shipped with the code are still searched after it.
         self.assertGreater(len(self.state["template_dirs"]), 1)
         self.assertGreater(len(self.state["static_dirs"]), 1)
 
     def test_theme_passes_the_checks(self):
-        self.assertEqual(self.state["checks"], [])
+        self.assertEqual(self.state["checks"], expected_checks())
 
 
 class ReplicaConfigurationRefusalTests(SimpleTestCase):

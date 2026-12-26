@@ -3190,3 +3190,89 @@ msgid ""
 msgstr ""
 "Alle Mitglieder des Teams teilen sich dieses Kontingent. Anfragen an die "
 "REST-API und den MCP-Server zählen gleichermaßen."
+
+#: oldp/assets/templates/layout_replica.html
+msgid "API tokens"
+msgstr "API-Tokens"
+
+#: oldp/assets/templates/layout_replica.html
+msgid "Content"
+msgstr "Inhalte"
+
+#: oldp/assets/templates_replica/replica/pagination.html
+msgid "Pages"
+msgstr "Seiten"
+
+#: oldp/assets/templates_replica/replica/pagination.html
+msgid "Previous"
+msgstr "Zurück"
+
+#: oldp/assets/templates_replica/replica/pagination.html
+msgid "Next"
+msgstr "Weiter"
+
+#: oldp/assets/templates_replica/replica/home.html
+msgid "Court decisions by court, state and date."
+msgstr "Gerichtsentscheidungen nach Gericht, Bundesland und Datum."
+
+#: oldp/assets/templates_replica/replica/home.html
+msgid "Law books and their sections."
+msgstr "Gesetzbücher und ihre Vorschriften."
+
+#: oldp/assets/templates_replica/replica/home.html
+msgid "Courts and their decisions."
+msgstr "Gerichte und ihre Entscheidungen."
+
+#: oldp/assets/templates_replica/replica/home.html
+msgid "Tokens for the REST API and MCP."
+msgstr "Tokens für die REST-API und MCP."
+
+#: oldp/assets/templates_replica/replica/refused.html
+msgid "Not available"
+msgstr "Nicht verfügbar"
+
+#: oldp/assets/templates_replica/replica/refused.html
+msgid "Too many requests"
+msgstr "Zu viele Anfragen"
+
+#: oldp/assets/templates_replica/replica/refused.html
+msgid "The request limit of your account is reached. Please try again later."
+msgstr ""
+"Das Anfragelimit Ihres Kontos ist erreicht. Bitte versuchen Sie es später "
+"erneut."
+
+#: oldp/assets/templates_replica/laws/law.html
+msgid "Breadcrumb"
+msgstr "Navigationspfad"
+
+#: oldp/assets/templates_replica/laws/law.html
+msgid "Sections"
+msgstr "Vorschriften"
+
+#: oldp/assets/templates_replica/laws/book.html
+msgid "Latest revision"
+msgstr "Aktuelle Fassung"
+
+#: oldp/assets/templates_replica/laws/book.html
+msgid "You are viewing an older revision of this law book."
+msgstr "Sie sehen eine ältere Fassung dieses Gesetzbuchs."
+
+#: oldp/assets/templates_replica/laws/index.html
+msgid "First letter"
+msgstr "Anfangsbuchstabe"
+
+#: oldp/assets/templates_replica/courts/cases_list.html
+msgid "Homepage"
+msgstr "Webseite"
+
+#: oldp/assets/templates_replica/courts/cases_list.html
+msgid "Court type"
+msgstr "Gerichtstyp"
+
+#: oldp/apps/usage/models.py
+msgid "Web pages"
+msgstr "Webseiten"
+
+#: oldp/apps/homepage/views.py
+msgid "Start"
+msgstr "Start"

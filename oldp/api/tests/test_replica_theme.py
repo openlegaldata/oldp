@@ -10,8 +10,11 @@ tested by booting the configuration, in ``test_replica_configuration``.
 """
 
 import json
+import re
+import shutil
 import tempfile
 from pathlib import Path
+from unittest import skipUnless
 
 from django.apps import apps
 from django.conf import settings
@@ -19,6 +22,7 @@ from django.contrib.auth import get_user_model
 from django.core import mail
 from django.core.cache import cache
 from django.core.checks import run_checks
+from django.template.loader import get_template
 from django.test import Client, SimpleTestCase, TestCase, override_settings
 from mcp_server.djangomcp import global_mcp_server
 from rest_framework.test import APIClient
@@ -28,12 +32,24 @@ from oldp.apps.accounts import replica_users
 from oldp.apps.accounts.models import APIToken
 from oldp.apps.mcp.annotations import apply_server_identity, platform_name, server_name
 from oldp.utils.replica_testing import replica_overrides
-from oldp.utils.theme import theme_css, theme_version
+from oldp.utils.theme import (
+    is_dark,
+    plain_css,
+    reset_cache,
+    scss_entry,
+    theme_css,
+    theme_version,
+)
 
 TITLE = "Second Name Law"
 EMAIL = "help@second.example"
 SENDER = "Second Name Law <mail@second.example>"
 SITE = "https://second.example"
+
+#: The compiled stylesheet needs Dart Sass, which the image ships. Where
+#: the tests run without it, the stylesheet's fallback is tested alone.
+HAS_SASS = shutil.which("sass") is not None
+needs_sass = skipUnless(HAS_SASS, "no Sass compiler installed")
 
 _theme_dir = None
 
@@ -49,6 +65,17 @@ def theme_dir() -> str:
             static.joinpath(name).write_text("/* test */", encoding="utf-8")
         templates = Path(_theme_dir, "templates", "includes")
         templates.mkdir(parents=True)
+        scss = Path(_theme_dir, "scss")
+        scss.mkdir()
+        scss.joinpath("own.scss").write_text(
+            '@use "replica/palette" as palette;\n'
+            ".own-rule { color: palette.$primary; }\n"
+            "@if palette.$gradient { .own-gradient { top: 0; } }\n",
+            encoding="utf-8",
+        )
+        scss.joinpath("broken.scss").write_text(
+            ".broken { color: $no-such-variable; }\n", encoding="utf-8"
+        )
     return _theme_dir
 
 
@@ -66,6 +93,8 @@ def theme_overrides(**extra) -> dict:
         THEME_ACCENT_COLOR="#00bb22",
         THEME_HEADER_BG="#0c0d0e",
         THEME_HEADER_TEXT="#f0f1f2",
+        THEME_PAGE_BG="#fafbfc",
+        THEME_TEXT_COLOR="#101112",
         THEME_LOGO="second/logo.svg",
         THEME_FAVICON="second/favicon.ico",
         THEME_CUSTOM_CSS="second/extra.css",
@@ -155,6 +184,15 @@ class ThemedPagesTests(TestCase):
 
         self.assertIn(f"{SITE}/api/cases/", html)
 
+    def test_title_stands_next_to_the_logo_only_if_asked_for(self):
+        without = self.browser.get("/accounts/login/").content.decode()
+        with override_settings(THEME_SHOW_TITLE=True):
+            with_title = self.browser.get("/accounts/login/").content.decode()
+
+        self.assertNotIn(f"<span>{TITLE}</span>", without)
+        # The title is read once: the image next to it has no text then.
+        self.assertIn(f'alt=""><span>{TITLE}</span>', with_title)
+
     @override_settings(THEME_LOGO="", THEME_FAVICON="", THEME_CUSTOM_CSS="")
     def test_without_logo_the_title_is_shown_as_text(self):
         html = self.browser.get("/accounts/login/").content.decode()
@@ -174,7 +212,7 @@ class ThemeDirectoryTemplateTests(TestCase):
             '{% extends "layout_replica_base.html" %}', encoding="utf-8"
         )
         self.addCleanup(directory.joinpath("layout_replica.html").unlink)
-        shipped = Path(settings.TEMPLATES[0]["DIRS"][0], "layout_replica.html")
+        shipped = Path(get_template("layout_replica.html").origin.name)
         directory.joinpath("layout_replica_base.html").write_text(
             shipped.read_text(encoding="utf-8").replace(
                 "{% block footer_links %}", "{% block footer_links %}THEME FOOTER "
@@ -192,23 +230,36 @@ class ThemeDirectoryTemplateTests(TestCase):
         self.assertIn(TITLE, html)
 
 
-@override_settings(**theme_overrides())
+PLAIN_CSS = (
+    ":root {\n"
+    "    --theme-primary: #aa0011;\n"
+    "    --theme-accent: #00bb22;\n"
+    "    --theme-header-bg: #0c0d0e;\n"
+    "    --theme-header-text: #f0f1f2;\n"
+    "    --theme-page: #fafbfc;\n"
+    "    --theme-text: #101112;\n"
+    "}\n"
+)
+
+
+def properties(css: str, block: int = 0) -> dict:
+    """Custom properties of the ``block``-th ``:root`` rule of a stylesheet."""
+    body = css.split(":root{")[block + 1].split("}")[0]
+    pairs = (item.split(":", 1) for item in body.split(";") if ":" in item)
+    return {name.strip(): value.strip() for name, value in pairs}
+
+
+@override_settings(**theme_overrides(THEME_SASS_COMMAND=""))
 class ThemeStylesheetTests(SimpleTestCase):
+    """The stylesheet where no Sass compiler is installed."""
+
     def test_stylesheet_sets_the_configured_colours(self):
         response = self.client.get("/theme.css")
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Content-Type"], "text/css; charset=utf-8")
         self.assertEqual(response["X-Content-Type-Options"], "nosniff")
-        self.assertEqual(
-            response.content.decode(),
-            ":root {\n"
-            "    --theme-primary: #aa0011;\n"
-            "    --theme-accent: #00bb22;\n"
-            "    --theme-header-bg: #0c0d0e;\n"
-            "    --theme-header-text: #f0f1f2;\n"
-            "}\n",
-        )
+        self.assertEqual(response.content.decode(), PLAIN_CSS)
 
     def test_shipped_stylesheet_uses_every_variable(self):
         shipped = Path(settings.STATICFILES_DIRS[-1], "css", "replica.css").read_text(
@@ -220,8 +271,44 @@ class ThemeStylesheetTests(SimpleTestCase):
             "--theme-accent",
             "--theme-header-bg",
             "--theme-header-text",
+            "--theme-page",
+            "--theme-text",
         ):
             self.assertIn(f"var({variable})", shipped)
+
+    def test_shipped_stylesheet_has_a_default_for_every_property_it_uses(self):
+        """Without a compiled stylesheet the layout falls back to these."""
+        shipped = Path(settings.STATICFILES_DIRS[-1], "css", "replica.css").read_text(
+            encoding="utf-8"
+        )
+        defaults = shipped.split(":root {")[1].split("}")[0]
+
+        # ``var(--a, var(--b))`` names its own fallback and needs no default.
+        used = set(re.findall(r"var\((--theme-[a-z-]+)\)", shipped))
+
+        self.assertGreater(len(used), 12)
+        for variable in sorted(used):
+            self.assertIn(f"{variable}:", defaults)
+
+    def test_shipped_defaults_are_gray(self):
+        """The look that the code ships has no hue of its own."""
+        shipped = Path(settings.STATICFILES_DIRS[-1], "css", "replica.css").read_text(
+            encoding="utf-8"
+        )
+        defaults = shipped.split(":root {")[1].split("}")[0]
+        neutral = ("--theme-success", "--theme-warning", "--theme-danger")
+        lines = [
+            line
+            for line in defaults.splitlines()
+            if "--theme-" in line and not line.strip().startswith(neutral)
+        ]
+
+        colours = re.findall(r"#([0-9a-f]{6})\b", "\n".join(lines))
+
+        self.assertGreater(len(colours), 12)
+        for colour in colours:
+            red, green, blue = colour[0:2], colour[2:4], colour[4:6]
+            self.assertTrue(red == green == blue, f"#{colour} is not gray")
 
     def test_fingerprinted_url_may_be_kept_for_good(self):
         version = theme_version(settings)
@@ -250,15 +337,193 @@ class ThemeStylesheetTests(SimpleTestCase):
     def test_an_invalid_colour_is_never_written(self):
         with override_settings(THEME_PRIMARY_COLOR="red;} body{display:none"):
             css = theme_css(settings)
+            entry = scss_entry(settings)
 
         self.assertNotIn("display", css)
         self.assertNotIn("--theme-primary", css)
+        self.assertNotIn("display", entry)
+        self.assertNotIn("$primary:", entry)
+
+    def test_dark_colours_carry_white_text(self):
+        for colour, dark in (
+            ("#000000", True),
+            ("#404040", True),
+            ("#1d4e89", True),
+            ("#aa0011", True),
+            ("#d0d0d0", False),
+            ("#ffd400", False),
+            ("#fff", False),
+        ):
+            with self.subTest(colour=colour):
+                self.assertEqual(is_dark(colour), dark)
+
+
+@needs_sass
+@override_settings(**theme_overrides())
+class CompiledStylesheetTests(SimpleTestCase):
+    """The stylesheet as the image serves it: compiled from SCSS."""
+
+    def setUp(self):
+        reset_cache()
+        self.addCleanup(reset_cache)
+
+    def test_base_colours_and_derived_shades(self):
+        css = self.client.get("/theme.css").content.decode()
+        root = properties(css)
+
+        self.assertEqual(root["--theme-primary"], "#aa0011")
+        self.assertEqual(root["--theme-accent"], "#00bb22")
+        self.assertEqual(root["--theme-header-bg"], "#0c0d0e")
+        self.assertEqual(root["--theme-header-text"], "#f0f1f2")
+        self.assertEqual(root["--theme-page"], "#fafbfc")
+        self.assertEqual(root["--theme-text"], "#101112")
+        self.assertEqual(root["--theme-on-primary"], "#fff")
+        self.assertEqual(root["color-scheme"], "light")
+        for derived in (
+            "--theme-primary-dark",
+            "--theme-primary-light",
+            "--theme-accent-light",
+            "--theme-muted",
+            "--theme-border",
+            "--theme-border-strong",
+            "--theme-surface",
+            "--theme-highlight",
+        ):
+            self.assertRegex(root[derived], r"^#[0-9a-f]{3,6}$")
+        self.assertNotEqual(root["--theme-primary-dark"], root["--theme-primary"])
+
+    def test_compiled_stylesheet_sets_every_property_the_layout_uses(self):
+        shipped = Path(settings.STATICFILES_DIRS[-1], "css", "replica.css").read_text(
+            encoding="utf-8"
+        )
+        root = properties(theme_css(settings))
+
+        for variable in sorted(set(re.findall(r"var\((--theme-[a-z-]+)", shipped))):
+            self.assertIn(variable, root)
+
+    def test_gradients_can_be_switched_off(self):
+        with_gradient = properties(theme_css(settings))
+        with override_settings(THEME_GRADIENT=False):
+            flat = properties(theme_css(settings))
+
+        self.assertIn("linear-gradient", with_gradient["--theme-header-background"])
+        self.assertIn("linear-gradient", with_gradient["--theme-primary-background"])
+        self.assertEqual(flat["--theme-header-background"], "#0c0d0e")
+        self.assertEqual(flat["--theme-primary-background"], "#aa0011")
+        self.assertNotIn("gradient", theme_css_without_spaces(flat))
+
+    def test_dark_scheme_turns_the_page_dark_and_keeps_the_hues(self):
+        light = properties(theme_css(settings))
+        with override_settings(THEME_COLOR_SCHEME="dark"):
+            dark = properties(theme_css(settings))
+
+        self.assertEqual(dark["color-scheme"], "dark")
+        self.assertTrue(is_dark(dark["--theme-page"]))
+        self.assertTrue(is_dark(dark["--theme-surface"]))
+        self.assertFalse(is_dark(dark["--theme-text"]))
+        self.assertFalse(is_dark(light["--theme-page"]))
+        # The header keeps its colour; links get a lighter shade of primary.
+        self.assertEqual(dark["--theme-header-bg"], "#0c0d0e")
+        self.assertNotEqual(dark["--theme-primary"], light["--theme-primary"])
+
+    def test_auto_scheme_follows_the_reader(self):
+        with override_settings(THEME_COLOR_SCHEME="auto"):
+            css = theme_css(settings)
+
+        self.assertIn("@media(prefers-color-scheme: dark){:root{", css)
+        self.assertEqual(properties(css, 0)["color-scheme"], "light")
+        self.assertEqual(properties(css, 1)["color-scheme"], "dark")
+        self.assertNotIn("prefers-color-scheme", theme_css(settings))
+
+    def test_a_light_primary_colour_carries_dark_text(self):
+        with override_settings(THEME_PRIMARY_COLOR="#ffd400"):
+            root = properties(theme_css(settings))
+
+        self.assertTrue(is_dark(root["--theme-on-primary"]))
+
+    def test_the_themes_own_scss_follows_the_palette(self):
+        with override_settings(THEME_SCSS="own"):
+            css = theme_css(settings)
+            flat = None
+            with override_settings(THEME_GRADIENT=False):
+                flat = theme_css(settings)
+
+        self.assertIn(".own-rule{color:#a01}", css)
+        self.assertLess(css.index(":root{"), css.index(".own-rule"))
+        self.assertIn(".own-gradient", css)
+        self.assertNotIn(".own-gradient", flat)
+        self.assertNotIn(".own-rule", theme_css(settings))
+
+    def test_other_settings_give_another_fingerprint(self):
+        versions = {theme_version(settings)}
+        for change in (
+            {"THEME_GRADIENT": False},
+            {"THEME_COLOR_SCHEME": "dark"},
+            {"THEME_SCSS": "own"},
+            {"THEME_PAGE_BG": "#eeeeee"},
+        ):
+            with override_settings(**change):
+                versions.add(theme_version(settings))
+
+        self.assertEqual(len(versions), 5)
+
+    def test_scss_that_does_not_compile_leaves_the_base_colours(self):
+        with override_settings(THEME_SCSS="broken"):
+            with self.assertLogs("oldp.utils.theme", "ERROR") as logs:
+                css = theme_css(settings)
+            errors = [m for m in run_checks() if m.id.startswith("oldp.theme.E")]
+
+        self.assertEqual(css, plain_css(settings))
+        self.assertIn("theme_scss_failed", logs.output[0])
+        self.assertEqual(len(errors), 1)
+        self.assertIn("does not compile", errors[0].msg)
+        self.assertIn("no-such-variable", errors[0].msg)
+
+
+def theme_css_without_spaces(root: dict) -> str:
+    """The values of a rule's properties as one string."""
+    return "".join(root.values())
 
 
 @override_settings(**theme_overrides())
 class ThemeCheckTests(SimpleTestCase):
     def _theme_errors(self):
-        return [m for m in run_checks() if m.id.startswith("oldp.theme.")]
+        return [m for m in run_checks() if m.id.startswith("oldp.theme.E")]
+
+    def test_a_missing_compiler_is_a_warning_in_replica_mode_only(self):
+        def warnings():
+            return [m for m in run_checks() if m.id == "oldp.theme.W001"]
+
+        with override_settings(THEME_SASS_COMMAND="no-such-sass-binary"):
+            in_replica = warnings()
+            with override_settings(REPLICA_MODE=False):
+                elsewhere = warnings()
+
+        self.assertEqual(len(in_replica), 1)
+        self.assertIn("base colours only", in_replica[0].msg)
+        self.assertEqual(elsewhere, [])
+
+    def test_invalid_colour_scheme_is_reported(self):
+        with override_settings(THEME_COLOR_SCHEME="sepia"):
+            errors = self._theme_errors()
+
+        self.assertEqual(len(errors), 1)
+        self.assertIn(
+            "THEME_COLOR_SCHEME must be one of light, dark, auto", errors[0].msg
+        )
+
+    def test_scss_file_must_exist_and_have_a_plain_name(self):
+        for value, message in (
+            ("none", "THEME_DIR/scss has no none.scss"),
+            ("../own", "must name an SCSS file below THEME_DIR/scss"),
+            ("own.scss", "must name an SCSS file below THEME_DIR/scss"),
+            ('own"; @import "x', "must name an SCSS file below THEME_DIR/scss"),
+        ):
+            with self.subTest(value=value):
+                with override_settings(THEME_SCSS=value):
+                    errors = self._theme_errors()
+                self.assertEqual(len(errors), 1)
+                self.assertIn(message, errors[0].msg)
 
     def test_valid_theme_passes(self):
         self.assertEqual(self._theme_errors(), [])

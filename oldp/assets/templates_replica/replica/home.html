@@ -1,0 +1,32 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}
+
+{% block content %}
+<section class="replica-start">
+    <h1>{{ site_title }}</h1>
+    <form class="replica-search" action="{% url 'haystack_search' %}" method="get" role="search">
+        <label class="sr-only" for="start-q">{% trans 'Search' %}</label>
+        <input id="start-q" type="search" name="q" placeholder="{% trans 'search_query_placeholder' %}" autofocus>
+        <button class="btn btn-primary" type="submit">{% trans 'Search' %}</button>
+    </form>
+</section>
+
+<div class="replica-cards">
+    <a class="replica-card" href="{% url 'cases:index' %}">
+        <h2>{% trans 'Cases' %}</h2>
+        <p>{% trans 'Court decisions by court, state and date.' %}</p>
+    </a>
+    <a class="replica-card" href="{% url 'laws:index' %}">
+        <h2>{% trans 'Laws' %}</h2>
+        <p>{% trans 'Law books and their sections.' %}</p>
+    </a>
+    <a class="replica-card" href="{% url 'courts:index' %}">
+        <h2>{% trans 'Courts' %}</h2>
+        <p>{% trans 'Courts and their decisions.' %}</p>
+    </a>
+    <a class="replica-card" href="{% url 'account_api_tokens' %}">
+        <h2>{% trans 'API' %}</h2>
+        <p>{% trans 'Tokens for the REST API and MCP.' %}</p>
+    </a>
+</div>
+{% endblock %}

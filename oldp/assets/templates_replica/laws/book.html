@@ -1,0 +1,40 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}
+
+{% block content %}
+<nav class="replica-breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+    <a href="{% url 'laws:index' %}">{% trans 'Laws' %}</a>
+    <span>{{ book.code }}</span>
+</nav>
+
+<section>
+    <h1>{{ book.title }} ({{ book.code }})</h1>
+    {% if not book.latest %}
+        <div class="alert alert-warning">{% trans 'You are viewing an older revision of this law book.' %}
+            <a href="{{ book.get_absolute_url }}">{% trans 'Latest revision' %}</a></div>
+    {% endif %}
+
+    {% if items %}
+    <ul class="replica-section-list">
+        {% for item in items %}
+            {% if item.display_section %}<li class="replica-section-heading">{{ item.display_section }}</li>{% endif %}
+            <li><a href="{{ item.get_absolute_url }}{% if not book.latest %}?revision_date={{ book.revision_date|date:'Y-m-d' }}{% endif %}">{{ item.get_list_title }}</a></li>
+        {% endfor %}
+    </ul>
+    {% else %}
+        <p class="replica-empty">{% trans 'Sorry, we could not find any results.' %}</p>
+    {% endif %}
+</section>
+
+{% if book.get_changelog or revision_dates %}
+<section>
+    {% if book.get_changelog %}
+        <h2>{% trans 'Changelog' %}</h2>
+        <ul>
+            {% for log in book.get_changelog %}<li>{{ log.text }} ({{ log.type }})</li>{% endfor %}
+        </ul>
+    {% endif %}
+    {% include 'replica/revisions.html' with selected=book.revision_date %}
+</section>
+{% endif %}
+{% endblock %}

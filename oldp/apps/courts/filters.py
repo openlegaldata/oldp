@@ -6,7 +6,7 @@ from django_filters import FilterSet
 from django_filters.rest_framework import FilterSet as RESTFilterSet
 
 from oldp.apps.courts.models import Court, State
-from oldp.apps.lib.filters import LazyOrderingFilter
+from oldp.apps.lib.filters import LazyOrderingFilter, use_plain_select
 from oldp.apps.lib.widgets import AutocompleteWidget, CheckboxLinkWidget
 
 
@@ -60,6 +60,18 @@ class CourtFilter(FilterSet):
     def __init__(self, **kwargs):
         super().__init__(**kwargs)
         # self.get_filters()
+
+
+class PlainCourtFilter(CourtFilter):
+    """The court filters with plain HTML widgets, for a layout without JavaScript."""
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        use_plain_select(
+            self.filters["state"], State.objects.only("id", "name").order_by("name")
+        )
+        use_plain_select(self.filters["jurisdiction"])
+        use_plain_select(self.filters["level_of_appeal"])
 
 
 class CourtAPIFilter(RESTFilterSet):

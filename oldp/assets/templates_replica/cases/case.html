@@ -1,0 +1,39 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}{% load html_filters %}
+
+{% block content %}
+<nav class="replica-breadcrumb" aria-label="{% trans 'Breadcrumb' %}">
+    <a href="{% url 'cases:index' %}">{% trans 'Cases' %}</a>
+    <a href="{{ item.court.get_absolute_url }}">{{ item.court.name }}</a>
+    <span>{{ item.file_number }}</span>
+</nav>
+
+<article class="replica-document">
+    <h1>{{ item.get_title }}</h1>
+    <dl class="replica-meta">
+        <dt>{% trans 'Court' %}</dt>
+        <dd><a href="{{ item.court.get_absolute_url }}">{{ item.court.name }}</a></dd>
+        {% if item.court_chamber %}
+            <dt>{% trans 'Court chamber' %}</dt><dd>{{ item.court_chamber }}</dd>
+        {% endif %}
+        <dt>{% trans 'Decision type' %}</dt><dd>{{ item.get_case_type }}</dd>
+        <dt>{% trans 'Published on' %}</dt><dd>{{ item.get_date }}</dd>
+        <dt>{% trans 'File number' %}</dt><dd>{{ item.file_number }}</dd>
+        {% if item.ecli %}<dt>{% trans 'ECLI' %}</dt><dd>{{ item.ecli }}</dd>{% endif %}
+        {% if item.source and not item.source.private and item.source.name %}
+            <dt>{% trans 'Found at' %}</dt>
+            <dd>{% if item.source.homepage %}<a href="{{ item.source.homepage }}" rel="noopener noreferrer">{{ item.source.name }}</a>{% else %}{{ item.source.name }}{% endif %}</dd>
+        {% endif %}
+        <dt>{% trans 'API' %}</dt><dd><a href="{{ item.get_api_url }}"><code>{{ item.get_api_url }}</code></a></dd>
+    </dl>
+    <div class="replica-document-text">
+        {{ content|sanitize_html }}
+    </div>
+</article>
+
+{% trans 'Cited by' as heading %}
+{% trans 'No other cases cite this decision yet.' as empty_text %}
+{% include 'replica/citing_cases.html' %}
+
+{% include 'replica/references.html' %}
+{% endblock %}

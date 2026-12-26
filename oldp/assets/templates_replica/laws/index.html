@@ -1,0 +1,39 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}
+
+{% block content %}
+<section>
+    <h1>{% trans 'Laws' %}</h1>
+
+    {% if top_items %}
+    <ul class="replica-top-books">
+        {% for item in top_items %}
+        <li>
+            <a href="{{ item.get_absolute_url }}"><strong>{{ item.code }}</strong></a>
+            <span>{{ item.title }}</span>
+        </li>
+        {% endfor %}
+    </ul>
+    <h2>{% trans 'More Laws' %}</h2>
+    {% endif %}
+
+    <nav class="replica-letters" aria-label="{% trans 'First letter' %}">
+        {% for c in chars %}
+            <a {% if char == c %}class="current" aria-current="true" {% endif %}href="{% url 'laws:index_char' c %}">{{ c|upper }}</a>
+        {% endfor %}
+        {% if char %}<a href="{% url 'laws:index' %}">{% trans 'All' %}</a>{% endif %}
+    </nav>
+
+    {% if items %}
+        <ul class="replica-book-list">
+            {% for item in items %}
+            <li><a href="{{ item.get_absolute_url }}">{{ item.code }}</a> <span>{{ item.title }}</span></li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p class="replica-empty">{% trans 'Sorry, we could not find any results.' %}</p>
+    {% endif %}
+
+    {% with page=items %}{% include 'replica/pagination.html' %}{% endwith %}
+</section>
+{% endblock %}

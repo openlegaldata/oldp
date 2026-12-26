@@ -3,9 +3,8 @@
 A **replica** is an OLDP instance that serves a copy of another instance's
 public data to signed-in users, read-only. It has no Django admin, no signup
 and no way to change content. The REST API and the MCP server are what the
-mode is built for first, and they are all it routes today. The content pages
-(cases, laws, courts, search) are not ruled out: see
-[Content pages](#content-pages) for what routing them takes.
+mode is built for first. The content pages (cases, laws, courts, search) are
+served too, to signed-in users only: see [Content pages](#content-pages).
 
 Replica mode is a configuration class of the same code and the same image as
 the full platform:
@@ -25,17 +24,18 @@ replica is a separate topic and not part of this page.
 | ------ | ----- |
 | `api/` | The read endpoints: cases, laws, law books, courts, cities, states, countries, references, citations, both searches, statistics, `whoami`, `version`, schema and docs. |
 | `mcp` | The MCP endpoint, plus the OAuth endpoints and discovery documents that MCP clients use to sign a user in. |
+| `/`, `case/`, `law/`, `court/`, `search/` | The start page and the [content pages](#content-pages): lists and single pages of cases, laws and courts, and the search. |
 | `accounts/login/`, `logout/`, `password/…` | Login and the password pages. |
 | `accounts/api/tokens/…` | The pages on which a user lists, creates and revokes API tokens. |
 | `pages/<slug>/` | The legal pages of the replica's operator (imprint, privacy policy, terms). |
 | `robots.txt` | Disallows everything. |
 
-Not routed, so they answer 404: the Django admin, the content pages (cases,
-laws, courts, search), signup and social login, the profile, email and
-newsletter pages, data export and account deletion, the legacy single-token
-page, the contact form, annotations, `api/users/`, `api/me/…`,
-`api/token-auth/`, the citation pages, sitemaps, the OAuth application
-management pages, and the registry verification endpoints.
+Not routed, so they answer 404: the Django admin, signup and social login,
+the profile, email and newsletter pages, data export and account deletion,
+the legacy single-token page, the contact form, annotations, the statistics
+pages, `api/users/`, `api/me/…`, `api/token-auth/`, the citation pages,
+sitemaps, the OAuth application management pages, and the registry
+verification endpoints.
 
 Open without credentials are only: `api/version/` (build identity for
 monitors), the login and password-reset pages, the legal pages, `robots.txt`
@@ -92,46 +92,78 @@ message itself). They are listed as `ACCEPTS_POST` in the route-walking test.
 ### Adding a route
 
 - Add API views through `read_only()` or `ReplicaRouter`, never directly.
-- A page that only shows something gets `require_safe`.
+- A page that only shows something gets `require_safe`; a page that shows
+  content goes through `content_page` (see [Content pages](#content-pages)).
 - Run `oldp.api.tests.test_replica_routes`. If the new route is meant to be
   open to anonymous callers or to accept a `POST`, add it to the list in that
   test and say why in a comment.
 
 ### Content pages
 
-A replica has the data and the search index that the pages for cases, laws,
-courts and search need, and its URL configuration is a list of what is
-allowed, so they can be added like any other route. They are not routed yet.
+A replica serves the pages for cases, laws, courts and search to its
+signed-in users. The rule for them is the rule of the mode: **signed-in
+users only, and no registration.** Every content page sends a visitor
+without a session to the login page; accounts come from the `replica_user`
+command, never from a form. Open without a sign-in stay only the login and
+password-reset pages and the legal pages, which the footer of every page
+links and which a visitor must be able to read before signing in.
 
-The rule for them is the rule of the mode: **signed-in users only, and no
-registration.** Every content page sends a visitor without a session to the
-login page; accounts come from the `replica_user` command, never from a
-form. Open without a sign-in stay only the login and password-reset pages
-and the legal pages, which the footer of every page links and which a
-visitor must be able to read before signing in.
+| Page | Route |
+| ---- | ----- |
+| Start page with a search box and the sections | `/` |
+| Cases, filtered by court, state, jurisdiction, level of appeal and date | `/case/` |
+| A case | `/case/<slug>`, also `/case/<id>` and `/c/<id>` (redirects) |
+| Law books, by first letter | `/law/`, `/law/b/<char>` |
+| A law book, a section | `/law/<book>/`, `/law/<book>/<section>` |
+| Courts, filtered by state, jurisdiction and level of appeal | `/court/` |
+| A court and its cases | `/court/<slug>/` |
+| Search over cases and laws | `/search/?q=…` |
 
-What routing them takes:
+The pages are the website's views with other templates.
+`oldp/urls_replica.py` routes each view through
+`oldp.utils.replica_pages.content_page`, which
 
-- **Routes.** Add the views to `oldp/urls_replica.py` behind a sign-in
-  (`login_required`) and `require_safe`. Do not add them to
-  `OPEN_TO_ANONYMOUS` in the route-walking test: it then fails for a content
-  page that answers a visitor without a session.
-- **Links.** The content templates and the full layout link to routes a
-  replica does not have (signup, profile, the admin, the contact form, the
-  creation dashboards, flat pages). The replica layout avoids most of them
-  already, because the layout is a setting (`BASE_LAYOUT_TEMPLATE`); the
-  rest must be hidden or pointed elsewhere, or the page fails to render.
-- **Forms.** The pages show forms for annotations, citation suggestions and
-  feedback. A replica cannot store what they send (and its database user may
-  not write those tables), so they must not be shown.
-- **Fields.** A page can only show what a replica receives
-  ([the field list](snapshot-fields.md)). Annotations and a case's source
-  link are not part of it, and timestamps have the precision of a day, so
-  "recently changed" lists order many rows alike.
-- **Counting.** Page views are not counted against a team's quota today;
-  decide whether they should be.
-- **Theme.** A theme styles the replica layout only. Content pages need
-  their look added to it.
+- requires a sign-in (`login_required`) and answers only `GET` and `HEAD`,
+- applies the checks of the API to the page view: the hourly rate and the
+  monthly quota of the user's [team](usage.md) hold for pages and API
+  requests together, a suspended team gets `403`, and the page view is
+  counted on the surface `web`. A refused page view shows a short page with
+  status `429` (and `Retry-After`) or `403` and is not counted. The start
+  page and the account pages are not counted;
+- switches the shared caches off for the request
+  (`oldp.utils.cache_per_user.shared_cache_allowed`): the page cache, the
+  cache of a case's data and the cache of the search facets. A page carries
+  the name of the signed-in user, so a response cached for one user must not
+  reach another, and a document that a snapshot removes is gone with the
+  next request.
+
+**Templates.** The directory `oldp/assets/templates_replica/` is searched
+before the apps' templates in replica mode (and nowhere else), so
+`cases/case.html` there replaces the website's template of that name. The
+replica's templates extend the replica layout, need no JavaScript, link only
+to routes a replica has, and show only what a replica receives
+([the field list](snapshot-fields.md)): no annotations, no form that stores
+something, no link to where a document was collected. The filters of the
+list pages are plain HTML selects and date inputs
+(`PlainCaseFilter`, `PlainCourtFilter`) in place of the website's
+autocomplete widgets. Shared parts (table of cases, pagination, filter form,
+references) are in `templates_replica/replica/`.
+
+Not routed: the statistics pages, the autocomplete endpoints of the
+website's filter forms, the list of courts by state (the court list has a
+state filter), the citation pages and the source pages.
+
+When you add a content page:
+
+- Route it through `content_page` in `oldp/urls_replica.py`. The route test
+  fails for a page below `/case/`, `/law/`, `/court/` or `/search/` that is
+  not wrapped, and for any page that answers a visitor without a session
+  and is not on the list of open routes.
+- Give it a template in `templates_replica/` under the name the view
+  renders. Without one the view renders the website's template, which links
+  to routes a replica does not have and fails to render.
+- A view that caches for all users must ask `shared_cache_allowed(request)`
+  first.
 
 ## Settings
 
@@ -308,12 +340,14 @@ logs.
 
 ## Pages and layout
 
-The few HTML pages of a replica are rendered through
+The HTML pages of a replica are rendered through
 `oldp/assets/templates/layout_replica.html` (`BASE_LAYOUT_TEMPLATE` and
 `MICRO_LAYOUT_TEMPLATE`). It does not depend on the website's layout, its
 Bootstrap build or its header and footer, and it links only to routes a
-replica has. Its styles are in `oldp/assets/static/css/replica.css`, which
-defines the colours and fonts as CSS custom properties (`--theme-*`).
+replica has. A signed-in user gets a bar with the sections (cases, laws,
+courts) and a search box below the header. The styles are in
+`oldp/assets/static/css/replica.css`, which takes every colour from CSS
+custom properties (`--theme-*`) and has gray defaults for all of them.
 
 The shared account templates extend the layout named by the setting, so the
 same templates serve the website and the replica. A template that a replica
@@ -355,23 +389,59 @@ in the title and description of the API documentation, and in
 | `DJANGO_MCP_SERVER_NAME` | made from the title | `serverInfo.name` of the MCP handshake. |
 | `DJANGO_MCP_PLATFORM_NAME` | the title | Name of the platform in `get_platform_info`. |
 
-**Colours, logo, favicon.**
+**Look.** Every value is a setting, read from the environment. The defaults
+are shades of gray, so a replica without a theme has no hue of its own.
 
 | Variable | Default | Comment |
 | -------- | ------- | ------- |
-| `DJANGO_THEME_PRIMARY_COLOR` | `#1f4e79` | Links and primary buttons. |
-| `DJANGO_THEME_ACCENT_COLOR` | `#b8860b` | Focus outline. |
-| `DJANGO_THEME_HEADER_BG` | `#1f2933` | Background of the header. |
+| `DJANGO_THEME_PRIMARY_COLOR` | `#404040` | Links and primary buttons. |
+| `DJANGO_THEME_ACCENT_COLOR` | `#737373` | Focus outline, highlighted search terms. |
+| `DJANGO_THEME_HEADER_BG` | `#2b2b2b` | Background of the header. |
 | `DJANGO_THEME_HEADER_TEXT` | `#ffffff` | Text of the header. |
+| `DJANGO_THEME_PAGE_BG` | `#f4f4f4` | Background of the page around the cards. |
+| `DJANGO_THEME_TEXT_COLOR` | `#1f1f1f` | Text. |
+| `DJANGO_THEME_GRADIENT` | `true` | Header, primary buttons and the start page's box get a gradient made from their colour. `false`: flat colours. |
+| `DJANGO_THEME_COLOR_SCHEME` | `light` | `light`, `dark`, or `auto` (dark for readers whose system asks for it). |
+| `DJANGO_THEME_SCSS` | (empty) | Name of an SCSS file of the theme directory, compiled into `/theme.css` after the palette, e.g. `theme` for `scss/theme.scss`. |
 | `DJANGO_THEME_LOGO` | (empty) | Static path of the logo in the header, e.g. `logo.svg`. Empty: the title as text. |
+| `DJANGO_THEME_SHOW_TITLE` | `false` | Show the title next to the logo. |
 | `DJANGO_THEME_FAVICON` | (empty) | Static path of the favicon. |
 | `DJANGO_THEME_CUSTOM_CSS` | (empty) | Static path of one more stylesheet, loaded last. |
+| `DJANGO_THEME_SASS_COMMAND` | `sass` | The Sass compiler. The image ships Dart Sass. |
 
-The colours must be hex values (`#rgb`, `#rrggbb` or `#rrggbbaa`). They are
-served as CSS custom properties by `/theme.css`, which the layout links after
-`css/replica.css`; the shipped stylesheet uses only the variables, so no
-stylesheet has to be rebuilt. The layout links `theme.css` with a fingerprint
-of its content, so browsers may keep it until the colours change.
+The colours must be hex values (`#rgb`, `#rrggbb` or `#rrggbbaa`).
+
+**How the stylesheet is made.** `/theme.css` is compiled from SCSS when it is
+first asked for, once per process. The module
+`oldp/assets/static/scss/replica/_palette.scss` takes the six colours and
+derives the rest as CSS custom properties: darker and lighter shades of the
+primary and the accent colour, the colour of text on a primary button
+(white or dark, by the colour's luminance), muted text, borders, the card
+surface, the gradients, and the same set again for the dark scheme, where
+the page turns dark and links get a lighter shade of the primary colour.
+The layout links `theme.css` after `css/replica.css` with a fingerprint of
+its content, so browsers may keep it until a value changes.
+
+A theme's own SCSS file (`DJANGO_THEME_SCSS`) is compiled into the same
+stylesheet after the palette. It can read the palette's variables:
+
+```scss
+@use "replica/palette" as palette;
+
+.replica-header { border-bottom: 3px solid var(--theme-accent); }
+@if palette.$gradient {
+    .replica-card { border-top: 3px solid palette.$primary; }
+}
+```
+
+Changed settings take effect with the next start, as all settings do; a
+changed SCSS file needs a restart too, because a process compiles once.
+
+Without a Sass compiler (a development machine without the image),
+`/theme.css` carries the six base colours only and the layout uses its
+built-in gray shades for everything derived: no gradients, no dark scheme,
+no SCSS of the theme. `manage.py check` warns about that in replica mode
+(`oldp.theme.W001`).
 
 **Theme directory.** `DJANGO_THEME_DIR` names a directory, typically mounted
 read-only into the container:
@@ -379,6 +449,7 @@ read-only into the container:
 ```
 theme/
 ├── static/      logo, favicon, extra stylesheet; found by collectstatic
+├── scss/        SCSS of the theme (DJANGO_THEME_SCSS)
 └── templates/   templates that replace shipped ones of the same path
 ```
 
@@ -389,17 +460,23 @@ at start. The legal pages are a separate setting
 (`DJANGO_MARKDOWN_PAGES_DIR`), which may point into the same directory.
 
 A theme template can replace `layout_replica.html` or change single blocks of
-it (`site_name`, `footer_links`, `extra_head`, `footer_js`): save the shipped
-layout under another name in the theme, extend that, and override the block.
+it (`site_name`, `sections`, `footer_links`, `extra_head`, `footer_js`): save
+the shipped layout under another name in the theme, extend that, and override
+the block. The templates of the [content pages](#content-pages) can be
+replaced the same way (`cases/case.html`, `replica/home.html`, …).
 Mail texts are templates too (`accounts/email/…`, `account/email/…`). Theme
 templates must not use `{% compress %}`: the image's offline manifest does
 not know them. They are rendered inside the application, so review them like
 code.
 
 **Checked at start.** A replica does not start with a colour that is no hex
-value, with a `THEME_DIR` that does not exist, or with a logo, favicon or
-stylesheet that cannot be found; the message names the setting. The same
-checks run as Django system checks (`manage.py check`, ids `oldp.theme.E…`).
+value, with an unknown colour scheme, with a `THEME_DIR` that does not
+exist, or with a logo, favicon, stylesheet or SCSS file that cannot be
+found; the message names the setting. The same checks run as Django system
+checks (`manage.py check`, ids `oldp.theme.E…`), which also compile the
+theme's SCSS and report what the compiler says. Should the SCSS fail to
+compile in a running process all the same, the error is logged
+(`theme_scss_failed`) and the stylesheet carries the base colours.
 
 The website does not use these settings: its look is the compiled Bootstrap
 theme, and `/theme.css` is routed on a replica only.
