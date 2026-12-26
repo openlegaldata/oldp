@@ -102,11 +102,20 @@ message itself). They are listed as `ACCEPTS_POST` in the route-walking test.
 A replica has the data and the search index that the pages for cases, laws,
 courts and search need, and its URL configuration is a list of what is
 allowed, so they can be added like any other route. They are not routed yet.
+
+The rule for them is the rule of the mode: **signed-in users only, and no
+registration.** Every content page sends a visitor without a session to the
+login page; accounts come from the `replica_user` command, never from a
+form. Open without a sign-in stay only the login and password-reset pages
+and the legal pages, which the footer of every page links and which a
+visitor must be able to read before signing in.
+
 What routing them takes:
 
-- **Routes.** Add the views to `oldp/urls_replica.py` behind a sign-in and
-  `require_safe`. The route-walking test then covers them like every other
-  route.
+- **Routes.** Add the views to `oldp/urls_replica.py` behind a sign-in
+  (`login_required`) and `require_safe`. Do not add them to
+  `OPEN_TO_ANONYMOUS` in the route-walking test: it then fails for a content
+  page that answers a visitor without a session.
 - **Links.** The content templates and the full layout link to routes a
   replica does not have (signup, profile, the admin, the contact form, the
   creation dashboards, flat pages). The replica layout avoids most of them
@@ -153,6 +162,7 @@ A replica does not start without these:
 | `DJANGO_SITE_EMAIL` | The address users write to. Shown in the footer and in the API documentation. |
 | `DJANGO_DEFAULT_FROM_EMAIL` | Sender of the mails, e.g. `Example Law Data <no-reply@example.org>`. |
 | `DJANGO_MARKDOWN_PAGES_DIR` | Directory with the operator's legal pages (see below). Must exist. |
+| `DJANGO_OPERATOR_<KEY>` | Optional, any number: details of the operator for the legal pages, e.g. `DJANGO_OPERATOR_NAME` for `{{ operator.name }}`. |
 | `DJANGO_USAGE_REDIS_URL` | Redis that holds the request counters, e.g. `redis://usage-redis:6379/0`. Not the Redis of the cache; see [Teams, plans and request counting](usage.md#how-the-counting-works). |
 
 The name and the two addresses are required because their defaults name
@@ -315,6 +325,14 @@ the operator's own [Markdown pages](static-pages.md): `imprint.md`,
 `privacy.md` and `terms.md`. The footer links to those that exist. The
 setting is required so that a replica never shows the legal pages that a
 theme package ships for another site.
+
+The details of whoever runs the replica (name, address, contact, register
+entry) need not be written into these files. A page writes
+`{{ operator.name }}`, and the deployment sets `DJANGO_OPERATOR_NAME` in its
+environment; any `DJANGO_OPERATOR_<KEY>` works the same way. See
+[Static pages, Operator details](static-pages.md#operator-details). A
+detail without a value stays on the page as `{{ operator.… }}`, so check the
+rendered legal pages for `{{` before going live.
 
 ## Theme
 

@@ -6,8 +6,10 @@ pages a replica does not have.
 """
 
 import re
+import tempfile
 from datetime import timedelta
 from io import StringIO
+from pathlib import Path
 
 from allauth.account.models import EmailAddress
 from django.contrib.auth import get_user_model
@@ -28,6 +30,7 @@ from oldp.apps.accounts.adapters import (
     CustomSocialAccountAdapter,
 )
 from oldp.apps.accounts.models import APIToken
+from oldp.apps.pages import renderer as pages_renderer
 from oldp.utils.replica_testing import TEST_SITE_URL, replica_overrides
 
 User = get_user_model()
@@ -133,6 +136,25 @@ class ReplicaPagesTests(TestCase):
             with self.subTest(page=slug):
                 html = self.assertReplicaPage(self.client.get(f"/pages/{slug}/"))
                 self.assertIn(title, html)
+
+    def test_imprint_shows_the_operator_from_the_environment(self):
+        with tempfile.TemporaryDirectory() as directory:
+            Path(directory, "imprint.md").write_text(
+                "title: Imprint\n\n# Imprint\n\n"
+                "{{ operator.name }}, {{ operator.city }}\n",
+                encoding="utf-8",
+            )
+            with override_settings(
+                MARKDOWN_PAGES_DIR=directory,
+                SITE_OPERATOR={"name": "Example e.V.", "city": "Sample Town"},
+            ):
+                pages_renderer._render.cache_clear()
+                # No session: a visitor reads it before signing in.
+                html = self.assertReplicaPage(self.client.get("/pages/imprint/"))
+        pages_renderer._render.cache_clear()
+
+        self.assertIn("Example e.V., Sample Town", html)
+        self.assertIn('href="/pages/imprint/"', html)
 
     def test_unknown_page_is_a_replica_404(self):
         self.assertReplicaPage(self.client.get("/pages/nothing-here/"), status=404)

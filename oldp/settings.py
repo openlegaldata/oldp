@@ -36,6 +36,39 @@ LEGAL_SYNONYMS, CONCEPT_SYNONYMS = load_search_synonyms(
 LAW_SYNONYMS = load_law_synonyms(os.environ.get("OLDP_LAW_SYNONYMS_FILE", ""))
 
 
+# Environment variables with this prefix describe whoever runs the site.
+OPERATOR_ENV_PREFIX = "DJANGO_OPERATOR_"
+
+
+def operator_details(environ=None) -> dict[str, str]:
+    """Collect the site operator's details from the environment.
+
+    ``DJANGO_OPERATOR_NAME=Example e.V.`` becomes ``{"name": "Example e.V."}``,
+    which a static page shows with ``{{ operator.name }}``
+    (docs/static-pages.md). The part after the prefix is free, so a deployment
+    sets exactly the details its legal pages need.
+
+    Args:
+        environ: Mapping to read (default: ``os.environ``).
+
+    Returns:
+        Lower-cased key to value. A variable without a value is left out, so
+        that its placeholder stays visible on the page instead of rendering
+        as nothing. A key with other characters than letters, digits and
+        underscores is ignored: no placeholder could name it.
+    """
+    environ = os.environ if environ is None else environ
+    details = {}
+    for name, value in environ.items():
+        if not name.startswith(OPERATOR_ENV_PREFIX):
+            continue
+        key = name[len(OPERATOR_ENV_PREFIX) :].lower()
+        value = value.strip()
+        if value and key.replace("_", "").isalnum() and key.isascii():
+            details[key] = value
+    return details
+
+
 # A DRF throttle rate: "<count>/<period>", e.g. "500/hour". DRF only looks at
 # the first letter of the period (s, m, h, d).
 API_RATE_REGEX = r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$"
@@ -239,6 +272,11 @@ class BaseConfiguration(Configuration):
     # DJANGO_MARKDOWN_PAGES_DIR env var to keep the texts in a private repo and
     # mount them into the container — no code/theme release needed to edit them.
     MARKDOWN_PAGES_DIR = values.Value(str(APPS_DIR / "pages" / "content"))
+
+    # Who runs this site, for its static pages (an imprint above all): every
+    # environment variable DJANGO_OPERATOR_<KEY> is the placeholder
+    # {{ operator.<key> }} of a markdown page. See docs/static-pages.md.
+    SITE_OPERATOR = operator_details()
 
     # Email settings
     # Prod points these at the all-inkl (KAS) SMTP relay via DJANGO_EMAIL_*

@@ -223,6 +223,12 @@ of the API documentation is "`<title>` API", and its contact address is
 The theme settings change the pages of a replica only; see
 [Replica mode, Theme](replica.md#theme).
 
+### Operator details for the static pages
+
+| Variable | Default | Description |
+|---|---|---|
+| `DJANGO_OPERATOR_<KEY>` | unset | A detail of whoever runs the site, shown by a [static page](static-pages.md#operator-details) that writes `{{ operator.<key> }}`, e.g. `DJANGO_OPERATOR_NAME` for `{{ operator.name }}`. Any number of them; the key is free. |
+
 ## Logging
 
 | Variable name | Default value | Comment |

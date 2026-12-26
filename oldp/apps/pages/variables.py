@@ -1,7 +1,8 @@
 """Settings-derived values that markdown pages can reference as ``{{ key }}``.
 
 Pages such as the API page mention numbers and URLs that are configured in
-Django settings (rate limits, the MCP endpoint, ...). Writing them into the
+Django settings (rate limits, the MCP endpoint, the details of whoever runs
+the site, ...). Writing them into the
 markdown means the page goes stale whenever a setting changes. Instead a page
 writes a placeholder, e.g. ``{{ limits.user.count }}``, and the renderer fills
 it from :func:`page_variables` at request time.
@@ -110,6 +111,10 @@ def page_variables() -> dict[str, str]:
     follow the active language and any settings override.
     """
     variables: dict[str, str] = {"version": oldp.__version__}
+
+    # Who runs the site: one placeholder per DJANGO_OPERATOR_<KEY> variable.
+    for key, value in (getattr(settings, "SITE_OPERATOR", None) or {}).items():
+        variables[f"operator.{key}"] = value
 
     rates = api_settings.DEFAULT_THROTTLE_RATES or {}
     for name in ("anon", "user", "enriched"):
