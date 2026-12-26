@@ -615,6 +615,8 @@ class ThemedApiAndMcpTests(TestCase):
             "reader", "reader@second.example", "a-long-password-1"
         )
         cls.token = APIToken.objects.create(user=cls.user, name="test")
+        # So that the version endpoint answers this user too.
+        replica_users.grant(cls.user, "version")
 
     def setUp(self):
         cache.clear()

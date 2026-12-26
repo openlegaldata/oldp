@@ -23,11 +23,18 @@ import re
 from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import Client, TestCase, override_settings
-from django.urls import URLPattern, URLResolver, get_resolver
+from django.urls import (
+    Resolver404,
+    URLPattern,
+    URLResolver,
+    get_resolver,
+    resolve,
+    reverse,
+)
 from rest_framework.test import APIClient
 
 from oldp.api.replica import is_read_only
-from oldp.api.version import VersionView
+from oldp.apps.accounts import replica_users
 from oldp.apps.accounts.models import APIToken
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.models import City, Country, Court, State
@@ -45,7 +52,6 @@ URLCONF = "oldp.urls_replica"
 # Routes a request without credentials may read. Everything else must refuse
 # it. Keep this list short and say why an entry is on it.
 OPEN_TO_ANONYMOUS = {
-    "api-version",  # build and data age for monitors; nothing about content
     "account_login",
     "account_inactive",
     "account_reset_password",
@@ -84,10 +90,11 @@ ACCEPTS_POST = {
 }
 
 # DRF views that are deliberately not wrapped with ``read_only``.
-UNWRAPPED_API_VIEWS = {VersionView, OLDPMCPView, DynamicClientRegistrationView}
+UNWRAPPED_API_VIEWS = {OLDPMCPView, DynamicClientRegistrationView}
 
 # Routes that answer a GET with something other than 200 for a signed-in user.
 GET_STATUS = {
+    "api-version": {403},  # needs a permission of its own, see below
     "mcp_endpoint": {405},  # POST-only transport
     "oauth_dcr": {405},
     "oauth2_provider:token": {405},
@@ -204,8 +211,6 @@ class ReplicaRouteWalkTests(TestCase):
 
     def _url(self, name, callback):
         """A concrete URL for the route, with sample arguments filled in."""
-        from django.urls import reverse
-
         resolver = get_resolver(URLCONF)
         candidates = resolver.reverse_dict.getlist(callback)
         params = set()
@@ -276,8 +281,6 @@ class ReplicaRouteWalkTests(TestCase):
         self.assertGreater(len(self.routes), 70)
 
     def test_no_website_admin_or_write_only_routes(self):
-        from django.urls import Resolver404, resolve
-
         for path in (
             "/admin/",
             "/admin/login/",
@@ -419,6 +422,24 @@ class ReplicaRouteWalkTests(TestCase):
             with self.subTest(route=name, url=url):
                 self.assertIn(response.status_code, GET_STATUS.get(name, {200}))
         self.assertEqual(browser.get("/accounts/logout/").status_code, 200)
+
+    def test_version_needs_its_own_permission(self):
+        """Being signed in is not enough to learn which build a server runs."""
+        url = reverse("api-version", urlconf=URLCONF)
+        self.assertTrue(is_read_only(resolve(url, urlconf=URLCONF).func.cls))
+        self.assertEqual(Client().get(url).status_code, 401)
+        self.assertEqual(self._api_client(self.token).get(url).status_code, 403)
+
+        monitor = User.objects.create_user("monitor", "monitor@example.com", "pw-3")
+        replica_users.grant(monitor, "version")
+        token = APIToken.objects.create(user=monitor, name="probe")
+        response = self._api_client(token).get(url)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("git_sha", response.json())
+        self.assertEqual(self._api_client(self.super_token).get(url).status_code, 200)
+
+        # Still read-only: the permission opens nothing but GET.
+        self.assertIn(self._api_client(token).post(url, {}).status_code, (403, 405))
 
     def test_no_answer_names_another_site(self):
         """A replica runs under its own name, on every route.

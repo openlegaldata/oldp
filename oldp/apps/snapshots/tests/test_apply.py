@@ -5,6 +5,7 @@ import json
 from io import StringIO
 from pathlib import Path
 
+from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -406,6 +407,9 @@ class StatusTests(SyncTestCase):
 
     def test_version_endpoint_tells_how_current_a_replica_is(self):
         url = reverse("api-version")
+        self.client.force_login(
+            get_user_model().objects.create_superuser("root", "root@example.com")
+        )
         self.assertIsNone(self.client.get(url).json()["data"])
 
         manifest, _ = self.seed()

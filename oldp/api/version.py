@@ -2,8 +2,14 @@
 
 Answers for an operator or a deploy script: which release is this, which
 commit was the image built from, how far the database schema has been
-migrated and, on a replica, how current its copy of the data is. It reports nothing about the caller and reads no
-content, so it needs no authentication and is the same for everybody.
+migrated and, on a replica, how current its copy of the data is.
+
+That tells a stranger exactly which code a server runs, so the endpoint is
+closed to visitors and to ordinary users. It answers a user who holds the
+permission ``accounts.view_version`` (:data:`VIEW_VERSION_PERMISSION`), and
+a superuser. Give the permission to the account a monitor or a deploy
+script signs in with: in the Django admin, or on a replica with
+``manage.py replica_user grant <email> version``.
 
 The commit comes from the image (``OLDP_GIT_SHA``, set by the ``GIT_SHA``
 build argument). The image digest cannot be known inside the image; a
@@ -17,15 +23,19 @@ from django.conf import settings
 from django.core.cache import cache
 from django.db import connection
 from django.db.migrations.recorder import MigrationRecorder
-from rest_framework.permissions import AllowAny
+from rest_framework.permissions import BasePermission
 from rest_framework.renderers import JSONRenderer
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
 import oldp
 
-# The endpoint is open and unthrottled, so the one query it needs is cached
-# briefly. Short enough that a deploy script sees a finished migration soon.
+#: The Django permission a user needs to read the endpoint. It is declared
+#: on ``accounts.APIToken`` (``Meta.permissions``).
+VIEW_VERSION_PERMISSION = "accounts.view_version"
+
+# The endpoint is unthrottled, so the one query it needs is cached briefly.
+# Short enough that a deploy script sees a finished migration soon.
 MIGRATION_STATE_CACHE_KEY = "api:version:state"
 MIGRATION_STATE_CACHE_SECONDS = 15
 
@@ -98,18 +108,36 @@ def version_info() -> dict:
     }
 
 
+class CanViewVersion(BasePermission):
+    """Lets in users who hold :data:`VIEW_VERSION_PERMISSION`.
+
+    A signed-in user without the permission is refused, staff included; a
+    superuser holds every permission. The permission belongs to the user,
+    so it holds for each of the user's API tokens and for a session.
+    """
+
+    message = "This account may not read the version of the server."
+
+    def has_permission(self, request, view):
+        user = getattr(request, "user", None)
+        return bool(
+            user and user.is_authenticated and user.has_perm(VIEW_VERSION_PERMISSION)
+        )
+
+
 class VersionView(APIView):
     """Version.
 
     Shows the release, the commit the running image was built from, the
     image digest (when the deployment provides it) and the latest applied
     database migration of each app. On a replica, ``data`` tells which
-    snapshot of the public data it serves and from when that is. Needs no
-    authentication and does not count against the rate limit.
+    snapshot of the public data it serves and from when that is. Needs an
+    account with the permission to view the version; does not count
+    against the rate limit.
     """
 
-    authentication_classes = ()
-    permission_classes = (AllowAny,)
+    permission_classes = (CanViewVersion,)
+    # A monitor asks every few minutes; that must not use up a budget.
     throttle_classes = ()
     renderer_classes = (JSONRenderer,)
 

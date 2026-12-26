@@ -49,8 +49,9 @@ package instead — see [The OLDP ecosystem](ecosystem.md) and the
 
 ## Build identity
 
-Reported by [`GET /api/version/`](api/api-overview.md#version). Unlike the other
-variables these two have no `DJANGO_` prefix.
+Reported by [`GET /api/version/`](api/api-overview.md#version), to accounts
+with the permission to read it. Unlike the other variables these two have no
+`DJANGO_` prefix.
 
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |

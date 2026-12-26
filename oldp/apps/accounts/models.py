@@ -201,6 +201,14 @@ class APIToken(models.Model):
         verbose_name = _("API Token")
         verbose_name_plural = _("API Tokens")
         ordering = ["-created"]
+        permissions = [
+            # Checked by oldp.api.version; given to the accounts of monitors
+            # and deploy scripts.
+            (
+                "view_version",
+                "Can read the version of the server (GET /api/version/)",
+            ),
+        ]
         indexes = [
             models.Index(fields=["user", "is_active"]),
             models.Index(fields=["expires_at"]),

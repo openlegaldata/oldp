@@ -466,6 +466,34 @@ class ReplicaUserCommandTests(TestCase):
         self.assertFalse(APIToken.objects.exists())
         self.assertFalse(EmailAddress.objects.exists())
 
+    def test_grant_and_revoke_the_right_to_read_the_version(self):
+        run("add", "monitor@example.com", "--no-mail")
+        user = User.objects.get(email="monitor@example.com")
+        token = APIToken.objects.create(user=user, name="probe")
+        client = APIClient()
+        client.credentials(HTTP_AUTHORIZATION=f"Token {token.key}")
+        self.assertEqual(client.get("/api/version/").status_code, 403)
+
+        self.assertIn(
+            "may now read: version", run("grant", "monitor@example.com", "version")
+        )
+        self.assertEqual(client.get("/api/version/").status_code, 200)
+        self.assertIn("may read: version", run("list"))
+
+        run("revoke", "monitor@example.com", "version")
+        self.assertEqual(client.get("/api/version/").status_code, 403)
+        self.assertNotIn("may read", run("list"))
+
+    def test_grant_knows_only_its_rights(self):
+        run("add", "monitor@example.com", "--no-mail")
+        with self.assertRaises(CommandError):
+            run("grant", "monitor@example.com", "everything")
+        with self.assertRaises(CommandError):
+            run("grant", "nobody@example.com", "version")
+        self.assertFalse(
+            User.objects.get(email="monitor@example.com").user_permissions.exists()
+        )
+
     def test_list(self):
         user = make_user()
         APIToken.objects.create(user=user, name="t")

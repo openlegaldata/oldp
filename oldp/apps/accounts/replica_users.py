@@ -13,6 +13,7 @@ from allauth.account.models import EmailAddress
 from allauth.account.utils import user_pk_to_url_str
 from django.conf import settings
 from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Permission
 from django.contrib.sessions.models import Session
 from django.core.mail import send_mail
 from django.db import transaction
@@ -31,8 +32,39 @@ logger = logging.getLogger(__name__)
 User = get_user_model()
 
 
+#: Rights beyond reading the data, by the name the command uses. Each is a
+#: Django permission (app label, codename) given to the user directly.
+RIGHTS = {
+    # GET /api/version/: for the account of a monitor or a deploy script.
+    "version": ("accounts", "view_version"),
+}
+
+
 class ReplicaUserError(Exception):
     """A request the command cannot carry out, with a message for the operator."""
+
+
+def _permission(right):
+    app_label, codename = RIGHTS[right]
+    return Permission.objects.get(content_type__app_label=app_label, codename=codename)
+
+
+def grant(user, right):
+    """Give ``user`` one of :data:`RIGHTS`. Giving it twice changes nothing."""
+    user.user_permissions.add(_permission(right))
+    logger.info("replica_user_granted user=%s right=%s", user.pk, right)
+
+
+def revoke(user, right):
+    """Take one of :data:`RIGHTS` from ``user``."""
+    user.user_permissions.remove(_permission(right))
+    logger.info("replica_user_revoked user=%s right=%s", user.pk, right)
+
+
+def rights_of(user) -> list[str]:
+    """Return the names of the :data:`RIGHTS` that ``user`` was given."""
+    held = set(user.user_permissions.values_list("content_type__app_label", "codename"))
+    return sorted(name for name, permission in RIGHTS.items() if permission in held)
 
 
 def find_user(email):

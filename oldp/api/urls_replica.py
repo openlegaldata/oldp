@@ -1,9 +1,9 @@
 """API routes of a replica: the read endpoints of ``oldp.api.urls`` only.
 
 Every view is registered through ``oldp.api.replica`` and so needs a signed-in
-user and a safe HTTP method. The one exception is ``version/``, which
-reports the running build and the data's age to monitors and deploy scripts
-and shows nothing about content or callers.
+user and a safe HTTP method. ``version/``, which reports the running build
+and the data's age to monitors and deploy scripts, also needs a permission
+of its own (``oldp.api.version``).
 
 Not routed here: ``users``, ``me/`` and its sub-resources, ``token-auth/``,
 the annotation endpoints, and with them every create, update and delete
@@ -97,7 +97,6 @@ urlpatterns = [
         name="schema-redoc",
     ),
     re_path(r"^whoami/$", read_only(WhoAmIView).as_view(), name="api-whoami"),
-    # Open on purpose, see the module docstring.
-    re_path(r"^version/$", VersionView.as_view(), name="api-version"),
+    re_path(r"^version/$", read_only(VersionView).as_view(), name="api-version"),
     re_path(r"^", include(router.urls)),
 ]

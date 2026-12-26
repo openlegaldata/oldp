@@ -85,8 +85,9 @@ When rolling out new code:
 5. Run `./manage.py update_index` (incremental) or `./manage.py rebuild_index`
    (full) if search mappings changed.
 6. Restart the application server.
-7. Check `GET /api/version/`: it shows the release, the commit and the
-   migration state of the build that now answers.
+7. Check `GET /api/version/` with the token of an account that may read it
+   (see [API overview](api/api-overview.md#version)): it shows the release,
+   the commit and the migration state of the build that now answers.
 
 ## Production checklist
 

@@ -94,12 +94,21 @@ If you need higher limits, please contact us or consider using our data dumps fo
 
 ## Version
 
-`GET /api/version/` tells which build of the platform answers. It needs no
-authentication and does not count against the rate limit.
+`GET /api/version/` tells which build of the platform answers. It is for
+the operators of a server, their monitors and deploy scripts: a request
+without credentials gets `401`, an ordinary account `403`. The account needs
+the permission `accounts.view_version` ("Can read the version of the
+server"), or must be a superuser. The permission belongs to the user and so
+holds for each of the user's API tokens. Requests to this endpoint do not
+count against the rate limit.
 
 ```bash
-curl -s "https://de.openlegaldata.io/api/version/"
+curl -s -H "Authorization: Token $TOKEN" "https://de.openlegaldata.io/api/version/"
 ```
+
+To let an account in, give its user the permission in the Django admin
+(user → user permissions), or on a [replica](../replica.md#accounts), which
+has no admin, with `manage.py replica_user grant <email> version`.
 
 ```json
 {

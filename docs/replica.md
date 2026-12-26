@@ -37,10 +37,14 @@ pages, `api/users/`, `api/me/…`, `api/token-auth/`, the citation pages,
 sitemaps, the OAuth application management pages, and the registry
 verification endpoints.
 
-Open without credentials are only: `api/version/` (build identity for
-monitors), the login and password-reset pages, the legal pages, `robots.txt`
-and the OAuth discovery documents. Everything else answers a request without
-credentials with `401` (API, MCP) or a redirect to the login page.
+Open without credentials are only: the login and password-reset pages, the
+legal pages, `robots.txt`, the stylesheet of the theme and the OAuth
+discovery documents. Everything else answers a request without credentials
+with `401` (API, MCP) or a redirect to the login page.
+
+`api/version/` (build identity and age of the data, for monitors and deploy
+scripts) is closed to ordinary users as well: it needs an account with the
+right `version`, see [Accounts](#accounts).
 
 ## Where the data comes from
 
@@ -50,7 +54,8 @@ public data from another server and applies them with
 how they are made and how they are applied is described in
 [Snapshots](snapshots.md); the exact list of models and fields in
 [Public data: what a replica receives](snapshot-fields.md).
-`GET /api/version/` reports in `data` which snapshot a replica serves.
+`GET /api/version/` reports in `data` which snapshot a replica serves, to
+an account with the right to read it.
 
 Timestamps arrive as the day only: `created_date` and `updated_date` of a
 case, law, law book or court read `…T00:00:00Z` on a replica. Many rows
@@ -245,9 +250,18 @@ python manage.py replica_user invite jane@example.com   # send a new link
 python manage.py replica_user disable jane@example.com
 python manage.py replica_user enable jane@example.com
 python manage.py replica_user remove jane@example.com --yes
+python manage.py replica_user grant monitor@example.com version
+python manage.py replica_user revoke monitor@example.com version
 python manage.py replica_user list
 ```
 
+- `grant` gives an account a right that ordinary users do not have, and
+  `revoke` takes it back. The only right is `version`: reading
+  `GET /api/version/`, which tells which build runs and how old the data
+  is. Give it to the account whose token a monitor or a deploy script uses,
+  not to the accounts of people who read the data. `list` shows who holds
+  it. The right is stored with the user (a Django permission,
+  `accounts.view_version`) and is part of the identity backup.
 - `add` creates the user without a password and with the email address
   marked as verified, and mails a link on which the user sets a password. The
   link is valid for `PASSWORD_RESET_TIMEOUT` (three days by default). With

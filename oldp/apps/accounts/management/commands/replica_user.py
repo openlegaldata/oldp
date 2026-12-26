@@ -10,10 +10,14 @@ here:
     python manage.py replica_user disable jane@example.com
     python manage.py replica_user enable jane@example.com
     python manage.py replica_user remove jane@example.com --yes
+    python manage.py replica_user grant monitor@example.com version
+    python manage.py replica_user revoke monitor@example.com version
     python manage.py replica_user list
 
 ``add`` creates the user without a password and mails a link on which the
 user sets one. The user then signs in and creates API tokens on the web.
+``grant`` gives an account a right that ordinary users do not have:
+``version`` lets it read ``GET /api/version/``, which a monitor needs.
 """
 
 from django.conf import settings
@@ -57,6 +61,19 @@ class Command(BaseCommand):
         remove = actions.add_parser("remove", help="Delete a user for good.")
         remove.add_argument("email")
         remove.add_argument("--yes", action="store_true", help="Confirm the deletion.")
+
+        for name, text in (
+            ("grant", "Give a user a special right."),
+            ("revoke", "Take a special right from a user."),
+        ):
+            action = actions.add_parser(name, help=text)
+            action.add_argument("email")
+            action.add_argument(
+                "right",
+                choices=sorted(replica_users.RIGHTS),
+                help="version: read GET /api/version/ (for the account of a "
+                "monitor or a deploy script).",
+            )
 
         actions.add_parser("list", help="List all users.")
 
@@ -116,6 +133,20 @@ class Command(BaseCommand):
         replica_users.remove_user(user)
         self.stdout.write(self.style.SUCCESS(f"Removed {email}."))
 
+    def _grant(self, options):
+        user = replica_users.find_user(options["email"])
+        replica_users.grant(user, options["right"])
+        self.stdout.write(
+            self.style.SUCCESS(f"{user.email} may now read: {options['right']}.")
+        )
+
+    def _revoke(self, options):
+        user = replica_users.find_user(options["email"])
+        replica_users.revoke(user, options["right"])
+        self.stdout.write(
+            self.style.SUCCESS(f"{user.email} may no longer read: {options['right']}.")
+        )
+
     def _list(self, options):
         users = User.objects.select_related("profile__team").order_by("email")
         for user in users:
@@ -125,8 +156,10 @@ class Command(BaseCommand):
             state = "active" if user.is_active else "disabled"
             password = "" if user.has_usable_password() else ", no password yet"
             last_login = f"{user.last_login:%Y-%m-%d}" if user.last_login else "never"
+            rights = replica_users.rights_of(user)
+            may_read = f", may read: {', '.join(rights)}" if rights else ""
             self.stdout.write(
                 f"{user.email}  {state}{password}{in_team}, {tokens} token(s), "
-                f"last login {last_login}"
+                f"last login {last_login}{may_read}"
             )
         self.stdout.write(f"{users.count()} user(s).")

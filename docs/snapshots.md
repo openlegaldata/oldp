@@ -218,7 +218,9 @@ and laws, and cases whose references or court changed). After a full
 snapshot the index is built anew.
 
 `GET /api/version/` on a replica reports the applied snapshot in `data`
-(lineage, sequence number, time of the data, time it was applied). The
+(lineage, sequence number, time of the data, time it was applied), to an
+account that may read it (see [API overview](api/api-overview.md#version));
+`manage.py snapshot_status` prints the same on the server itself. The
 applied state also records the release, commit and image digest of the
 exporting server, which a deployment can use to follow its upgrades. Before
 it applies a snapshot, a deployment can compare `migrations` in the
