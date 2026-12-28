@@ -416,7 +416,7 @@ class SearchBackend(Elasticsearch7SearchBackend):
 
         return kwargs
 
-    def search_ids(self, query_string, max_results, model_ct, **kwargs):
+    def search_ids(self, query_string, max_results, model_ct, offset=0, **kwargs):
         """Resolve matching primary keys without fetching document bodies.
 
         Haystack's :meth:`search` always requests ``_source=True`` and sizes
@@ -440,8 +440,12 @@ class SearchBackend(Elasticsearch7SearchBackend):
             max_results: Maximum number of ids to return.
             model_ct: ``"<app_label>.<model_name>"`` of the indexed model;
                 hits of other models are ignored.
+            offset: Number of hits to skip (in ES sort order), to page through
+                the result. ``offset + max_results`` must stay within the
+                index's result window (10,000 by default).
             **kwargs: Search params from ``SearchQuery.build_params()``
-                (``sort_by``, ``narrow_queries``, ...). Offsets are ignored.
+                (``sort_by``, ``narrow_queries``, ...). Their offsets are
+                ignored; use ``offset``.
 
         Returns:
             Tuple ``(pks, total)``: the matching primary keys (as ``str``) in
@@ -454,6 +458,8 @@ class SearchBackend(Elasticsearch7SearchBackend):
         kwargs.pop("end_offset", None)
         body = self.build_search_kwargs(query_string, **kwargs)
         body["size"] = max_results
+        if offset:
+            body["from"] = offset
         body["track_total_hits"] = True
 
         raw = self.conn.search(body=body, index=self.index_name, _source=False)

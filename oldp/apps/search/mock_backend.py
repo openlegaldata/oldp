@@ -207,7 +207,7 @@ class MockElasticsearchBackend(BaseSearchBackend):
             "spelling_suggestion": None,
         }
 
-    def search_ids(self, query_string, max_results, model_ct, **kwargs):
+    def search_ids(self, query_string, max_results, model_ct, offset=0, **kwargs):
         """Mirror ``SearchBackend.search_ids``: ``(pks, total)`` for ``model_ct``."""
         kwargs.pop("start_offset", None)
         kwargs.pop("end_offset", None)
@@ -217,7 +217,7 @@ class MockElasticsearchBackend(BaseSearchBackend):
             for r in found["results"]
             if "%s.%s" % (r.app_label, r.model_name) == model_ct
         ]
-        return pks[:max_results], found["hits"]
+        return pks[offset : offset + max_results], found["hits"]
 
     def _match_documents(self, query_string, models=None):
         """Find documents matching the query string.

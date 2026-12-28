@@ -146,13 +146,16 @@ class ReferenceTools(MCPToolset):
 
         try:
             qs, total = citing_cases_queryset_via_es(
-                "cited_cases", str(case_id), order_by=_citing_order_by(sort)
+                "cited_cases",
+                str(case_id),
+                order_by=_citing_order_by(sort),
+                prefetch=limit,
             )
+            sliced = list(qs[:limit])
         except Exception as exc:
             if is_search_backend_error(exc):
                 return _es_outage_error(exc)
             raise
-        sliced = list(qs[:limit])
 
         return with_limit_meta(
             {
@@ -258,12 +261,13 @@ class ReferenceTools(MCPToolset):
                 "cited_laws",
                 cited_law_token(primary.book.slug, primary.slug),
                 order_by=_citing_order_by(sort),
+                prefetch=limit,
             )
+            sliced = list(qs[:limit])
         except Exception as exc:
             if is_search_backend_error(exc):
                 return _es_outage_error(exc)
             raise
-        sliced = list(qs[:limit])
 
         return with_limit_meta(
             {
