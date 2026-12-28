@@ -16,6 +16,7 @@ from oldp.apps.cases.cache import (
 from oldp.apps.cases.filters import CaseFilter
 from oldp.apps.cases.models import Case
 from oldp.apps.lib.apps import Counter
+from oldp.apps.lib.html_sanitizer import sanitize_html_safe
 from oldp.apps.lib.markers import insert_markers
 from oldp.apps.lib.views import SortableColumn, SortableFilterView
 from oldp.utils.limited_paginator import LimitedPaginator
@@ -172,7 +173,12 @@ def case_view(request, case_slug):
         content_cache_key = CASE_CONTENT_ANON_KEY % case_slug
         content = cache.get(content_cache_key)
         if content is None:
-            content = insert_markers(_case_content(item), ref_markers + user_markers)
+            # Sanitized here and cached that way; the template filter passes
+            # ``SanitizedHtml`` through, so a warm view does not run the
+            # sanitizer over the whole decision again.
+            content = sanitize_html_safe(
+                insert_markers(_case_content(item), ref_markers + user_markers)
+            )
             if can_cache_anon:
                 cache.set(content_cache_key, content, settings.CACHE_TTL)
 
