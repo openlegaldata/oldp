@@ -187,3 +187,19 @@ class CaseIndex(indexes.SearchIndex, indexes.Indexable):
                 ),
             )
         )
+
+    def read_queryset(self, using=None):
+        """Queryset for loading search hits (``load_all`` and ``result.object``).
+
+        Haystack falls back to ``index_queryset`` here, which is built for
+        reindexing: full rows with ``content`` and a prefetch of every
+        reference marker and reference of each case. A page of hits only
+        needs the list fields, so this loads those in one query. It still
+        returns accepted cases only, so a hit whose case was rejected or
+        deleted after indexing is dropped.
+        """
+        return (
+            Case.get_queryset()
+            .select_related("court")
+            .defer(*Case.defer_fields_list_view)
+        )
