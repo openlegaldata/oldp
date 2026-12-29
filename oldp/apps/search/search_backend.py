@@ -11,6 +11,8 @@ from haystack.backends.elasticsearch7_backend import (
 )
 from haystack.constants import DEFAULT_OPERATOR, FUZZINESS
 
+from oldp.apps.search.relaxed import current_relaxed_text, relaxed_text_clause
+
 logger = logging.getLogger(__name__)
 
 
@@ -230,6 +232,26 @@ class SearchBackend(Elasticsearch7SearchBackend):
                 }
             }
 
+        # Relaxed retry of a search that found nothing (see
+        # ``oldp.apps.search.relaxed``): the text is matched as single words
+        # of which most must occur. ``query_string`` then carries only the
+        # caller's field filters ("*:*" if there are none), which stay
+        # required as they are.
+        relaxed_text = current_relaxed_text()
+        if relaxed_text:
+            must = [relaxed_text_clause(content_field, relaxed_text)]
+            if query_string != "*:*":
+                must.append(
+                    {
+                        "query_string": {
+                            "default_field": content_field,
+                            "default_operator": DEFAULT_OPERATOR,
+                            "query": query_string,
+                        }
+                    }
+                )
+            kwargs = {"query": {"bool": {"must": must}}}
+
         filters = []
 
         if fields:
@@ -416,7 +438,7 @@ class SearchBackend(Elasticsearch7SearchBackend):
 
         return kwargs
 
-    def search_ids(self, query_string, max_results, model_ct, **kwargs):
+    def search_ids(self, query_string, max_results, model_ct, offset=0, **kwargs):
         """Resolve matching primary keys without fetching document bodies.
 
         Haystack's :meth:`search` always requests ``_source=True`` and sizes
@@ -440,8 +462,12 @@ class SearchBackend(Elasticsearch7SearchBackend):
             max_results: Maximum number of ids to return.
             model_ct: ``"<app_label>.<model_name>"`` of the indexed model;
                 hits of other models are ignored.
+            offset: Number of hits to skip (in ES sort order), to page through
+                the result. ``offset + max_results`` must stay within the
+                index's result window (10,000 by default).
             **kwargs: Search params from ``SearchQuery.build_params()``
-                (``sort_by``, ``narrow_queries``, ...). Offsets are ignored.
+                (``sort_by``, ``narrow_queries``, ...). Their offsets are
+                ignored; use ``offset``.
 
         Returns:
             Tuple ``(pks, total)``: the matching primary keys (as ``str``) in
@@ -454,6 +480,8 @@ class SearchBackend(Elasticsearch7SearchBackend):
         kwargs.pop("end_offset", None)
         body = self.build_search_kwargs(query_string, **kwargs)
         body["size"] = max_results
+        if offset:
+            body["from"] = offset
         body["track_total_hits"] = True
 
         raw = self.conn.search(body=body, index=self.index_name, _source=False)
