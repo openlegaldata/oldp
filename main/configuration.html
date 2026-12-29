@@ -347,6 +347,10 @@ CDN-cacheable.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">60</span></code></p></td>
 <td><p>Browser TTL in seconds for anonymous public-cacheable responses.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_GZIP_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>Compress responses in Django (<code class="docutils literal notranslate"><span class="pre">GZipMiddleware</span></code>). Set to <code class="docutils literal notranslate"><span class="pre">False</span></code> when the web server or CDN in front compresses anyway (for nginx: <code class="docutils literal notranslate"><span class="pre">gzip</span> <span class="pre">on</span></code> with <code class="docutils literal notranslate"><span class="pre">gzip_types</span></code> covering <code class="docutils literal notranslate"><span class="pre">application/json</span></code>, and <code class="docutils literal notranslate"><span class="pre">gzip_proxied</span> <span class="pre">any</span></code> behind another proxy), so the app does not spend CPU on it.</p></td>
+</tr>
 </tbody>
 </table>
 </section>
