@@ -18,6 +18,12 @@ from __future__ import annotations
 
 import re
 
+from oldp.apps.cases.file_numbers import (
+    cited_court,
+    file_number_q,
+    file_number_variants,
+    is_court,
+)
 from oldp.apps.cases.models import Case
 from oldp.apps.laws.book_codes import find_book
 from oldp.apps.laws.models import Law, LawBook
@@ -226,22 +232,38 @@ def _validate_law_reference(citation: str) -> dict:
 
 
 def _validate_file_number(citation: str) -> dict:
-    # Use exact-match only — the previous icontains fallback ran a
-    # ``LIKE '%…%'`` scan over the whole Case table, which has no
-    # trigram index in production and timed out for invalid inputs.
-    # Validation is supposed to be strict; for fuzzy file-number
-    # lookup callers should use filter_cases instead.
-    cases = list(
-        Case.objects.filter(
-            file_number__iexact=citation, review_status="accepted"
-        ).select_related("court")[:5]
+    # Exact matches only: a ``LIKE '%…%'`` scan over the Case table has no
+    # index to use and timed out for invalid inputs, and a substring match
+    # would report a different case as found. The citation is looked up
+    # under its usual other spellings (``2 C 63.11`` / ``2 C 63/11``, a court
+    # name in front), each an exact match on the indexed column.
+    variants = file_number_variants(citation)
+    cases = (
+        list(
+            Case.objects.filter(file_number_q(variants), review_status="accepted")
+            .select_related("court")
+            .order_by("-date", "pk")[:20]
+        )
+        if variants
+        else []
     )
+    # "BGH X ZR 107/16": keep the cases of the named court if there are any.
+    # Without one the others stay, because the court of a stored case can be
+    # wrong or unknown.
+    court = cited_court(citation)
+    if court:
+        cases = [c for c in cases if is_court(c.court, court)] or cases
+    cases = cases[:5]
     if cases:
-        return {
+        result = {
             "found": True,
             "type": "case",
             "matches": [_serialize_case_match(c) for c in cases],
         }
+        stored = cases[0].file_number
+        if stored.lower() != citation.lower():
+            result["matched_as"] = stored
+        return result
     return {
         "found": False,
         "type": "case",
