@@ -11,6 +11,8 @@ from haystack.backends.elasticsearch7_backend import (
 )
 from haystack.constants import DEFAULT_OPERATOR, FUZZINESS
 
+from oldp.apps.search.relaxed import current_relaxed_text, relaxed_text_clause
+
 logger = logging.getLogger(__name__)
 
 
@@ -229,6 +231,26 @@ class SearchBackend(Elasticsearch7SearchBackend):
                     }
                 }
             }
+
+        # Relaxed retry of a search that found nothing (see
+        # ``oldp.apps.search.relaxed``): the text is matched as single words
+        # of which most must occur. ``query_string`` then carries only the
+        # caller's field filters ("*:*" if there are none), which stay
+        # required as they are.
+        relaxed_text = current_relaxed_text()
+        if relaxed_text:
+            must = [relaxed_text_clause(content_field, relaxed_text)]
+            if query_string != "*:*":
+                must.append(
+                    {
+                        "query_string": {
+                            "default_field": content_field,
+                            "default_operator": DEFAULT_OPERATOR,
+                            "query": query_string,
+                        }
+                    }
+                )
+            kwargs = {"query": {"bool": {"must": must}}}
 
         filters = []
 
