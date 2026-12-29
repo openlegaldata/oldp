@@ -409,12 +409,17 @@ tool from an anonymous Claude connection: <code class="docutils literal notransl
 <td><p>Cases textually similar to a given case (Elasticsearch <code class="docutils literal notranslate"><span class="pre">more_like_this</span></code>). For comparative research from one on-point decision</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">filter_cases</span></code></p></td>
-<td><p>Structured ORM filtering by court, date, file number, ECLI, etc.</p></td>
+<td><p>Structured ORM filtering by court, date, file number, ECLI, etc. A file number is also found under its usual other spellings (see below)</p></td>
 </tr>
 </tbody>
 </table>
 <p>See <a class="reference internal" href="searching.html"><span class="std std-doc">Search</span></a> for the full filter matrix and combined-search
 examples across all three surfaces.</p>
+<p>File numbers (<code class="docutils literal notranslate"><span class="pre">filter_cases</span></code>, <code class="docutils literal notranslate"><span class="pre">validate_citation</span></code>) are matched exactly, but
+under the spellings a citation commonly uses: the year after a dot or a slash
+(<code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">C</span> <span class="pre">63.11</span></code> / <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">C</span> <span class="pre">63/11</span></code>), the court in front (<code class="docutils literal notranslate"><span class="pre">BGH</span> <span class="pre">X</span> <span class="pre">ZR</span> <span class="pre">107/16</span></code>, <code class="docutils literal notranslate"><span class="pre">OLG</span> <span class="pre">Hamm,</span> <span class="pre">1</span> <span class="pre">U</span> <span class="pre">5/20</span></code>), <code class="docutils literal notranslate"><span class="pre">Az.</span></code> in front, and a whole reference whose number follows a dash
+(<code class="docutils literal notranslate"><span class="pre">BGH,</span> <span class="pre">Urteil</span> <span class="pre">vom</span> <span class="pre">12.03.2019</span> <span class="pre">-</span> <span class="pre">VI</span> <span class="pre">ZR</span> <span class="pre">1/18</span></code>). <code class="docutils literal notranslate"><span class="pre">validate_citation</span></code> prefers the
+cases of a named court when it has some. See <code class="docutils literal notranslate"><span class="pre">oldp/apps/cases/file_numbers.py</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">filter_cases</span></code> returns the newest cases first with <code class="docutils literal notranslate"><span class="pre">total</span></code> and <code class="docutils literal notranslate"><span class="pre">has_more</span></code>.
 Each of its database queries runs under a time limit
 (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_DB_STATEMENT_TIMEOUT</span></code>, default 3 seconds; MariaDB
@@ -578,7 +583,7 @@ clients that need the HTML can use the REST API (<code class="docutils literal n
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">validate_citation</span></code></p></td>
-<td><p>Check if Aktenzeichen, ECLI, or § reference exists in the database</p></td>
+<td><p>Check if Aktenzeichen, ECLI, or § reference exists in the database. A file number found under another spelling is reported in <code class="docutils literal notranslate"><span class="pre">matched_as</span></code></p></td>
 <td><p>SQL</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">get_case_references</span></code></p></td>
