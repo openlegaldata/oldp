@@ -483,6 +483,17 @@ class BaseConfiguration(Configuration):
 
     DATABASES = values.DatabaseURLValue("sqlite:///dev.db")
 
+    # Seconds a database connection is kept open and reused by later requests
+    # of the same worker thread (Django's ``CONN_MAX_AGE``). 0 opens a new
+    # connection for every request, which is Django's default and what the
+    # development server wants. In production a value like 60 saves the
+    # connect, login and session setup on each request; the database then
+    # holds up to one connection per worker thread. Reused connections are
+    # checked before use (``CONN_HEALTH_CHECKS``), so a connection the server
+    # closed in the meantime is replaced rather than failing the request.
+    # Env: DJANGO_DB_CONN_MAX_AGE.
+    DB_CONN_MAX_AGE = values.IntegerValue(0)
+
     # Caching
 
     CACHE_DISABLE = values.BooleanValue(False)
@@ -956,6 +967,7 @@ class BaseConfiguration(Configuration):
             "API_USER_RATE",
             "CACHE_BACKEND",
             "CACHE_DISABLE",
+            "DB_CONN_MAX_AGE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
             "GZIP_ENABLED",
             "MCP_ANON_RATE",
@@ -1028,6 +1040,16 @@ class BaseConfiguration(Configuration):
         # We don't mutate ``HAYSTACK_CONNECTIONS`` here because
         # ``TestConfiguration`` overrides it as a ``@property`` (fresh
         # dict per access), so the mutation would be lost.
+
+        # A copy per class: the dict behind ``DATABASES`` is shared between
+        # configuration classes, and the changes below must not leak.
+        default_db = dict(cls.DATABASES["default"])
+        if "OPTIONS" in default_db:
+            default_db["OPTIONS"] = dict(default_db["OPTIONS"])
+        if cls.DB_CONN_MAX_AGE:
+            default_db["CONN_MAX_AGE"] = cls.DB_CONN_MAX_AGE
+            default_db["CONN_HEALTH_CHECKS"] = True
+        cls.DATABASES = {**cls.DATABASES, "default": default_db}
 
         if cls.DATABASES["default"]["ENGINE"] == "django.db.backends.mysql":
             # Force strict mode (MySQL only)
