@@ -259,8 +259,11 @@ def insert_markers(content: str, markers: List[BaseMarker]):
     # Phase 2: order by position, drop overlaps, splice.
     resolved.sort(key=lambda triple: triple[0])
 
-    marker_offset = 0
-    content_with_markers = content
+    # Collect the pieces and join once. Splicing each marker into a growing
+    # copy of ``content`` copies the whole text per marker, which made this
+    # the single most expensive step of a case page with a long decision.
+    pieces = []
+    position = 0
     for i, (start, end, marker) in enumerate(resolved):
         # Check on overlaps. Spans are end-exclusive (``content[start:end]``
         # half-open slices), so two *adjacent* markers ``[a, b)`` and
@@ -275,18 +278,11 @@ def insert_markers(content: str, markers: List[BaseMarker]):
             logger.error("Marker overlaps with next marker: %s" % marker)
             continue
 
-        adjusted_start = start + marker_offset
-        adjusted_end = end + marker_offset
-        marker_open = marker.get_marker_open()
-        marker_close = marker.get_marker_close()
-        marker_offset += len(marker_open) + len(marker_close)
+        pieces.append(content[position:start])
+        pieces.append(marker.get_marker_open())
+        pieces.append(content[start:end])
+        pieces.append(marker.get_marker_close())
+        position = end
 
-        content_with_markers = (
-            content_with_markers[:adjusted_start]
-            + marker_open
-            + content_with_markers[adjusted_start:adjusted_end]
-            + marker_close
-            + content_with_markers[adjusted_end:]
-        )
-
-    return content_with_markers
+    pieces.append(content[position:])
+    return "".join(pieces)

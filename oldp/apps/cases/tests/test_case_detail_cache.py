@@ -149,3 +149,37 @@ class CaseDetailCacheTestCase(TestCase):
                     # Unassigned: a search link built from the stored text.
                     self.assertIn(">unbekannt 1/99</button>", html)
                     self.assertNotIn("/search/?q=unbekannt", html)
+
+    def test_warm_anonymous_view_does_not_sanitize_the_text_again(self):
+        """The sanitized text is cached; only short fragments (abstract,
+        reference titles) may still go through the sanitizer.
+        """
+        from unittest.mock import patch
+
+        from oldp.apps.cases.cache import CASE_CONTENT_ANON_KEY
+        from oldp.apps.lib import html_sanitizer
+
+        cold = self.get()
+        self.assertIsInstance(
+            cache.get(CASE_CONTENT_ANON_KEY % self.case.slug),
+            html_sanitizer.SanitizedHtml,
+        )
+
+        real_clean = html_sanitizer.nh3.clean
+        with patch.object(html_sanitizer.nh3, "clean", side_effect=real_clean) as clean:
+            warm = self.get()
+
+        self.assertEqual(warm.content, cold.content)
+        for call in clean.call_args_list:
+            self.assertLess(len(call.args[0]), 10_000)
+
+    def test_cached_text_is_sanitized(self):
+        Case.objects.filter(pk=self.case.pk).update(
+            content="<p>Text</p><script>alert(1)</script>"
+        )
+        cache.clear()
+
+        for _ in range(2):  # cold, then from the cache
+            response = self.get()
+            self.assertContains(response, "<p>Text</p>")
+            self.assertNotContains(response, "alert(1)")
