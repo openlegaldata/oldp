@@ -16,6 +16,7 @@ are stripped here by design.
 """
 
 import nh3
+from django.utils.safestring import SafeString
 
 # Tags legitimately used in German court decisions / statutes, plus the elements
 # the reference (``<a class="ref">``) and annotation (``<span class="marker">``)
@@ -116,3 +117,18 @@ def sanitize_html(value: str) -> str:
         link_rel="noopener noreferrer",
         strip_comments=True,
     )
+
+
+class SanitizedHtml(SafeString):
+    """HTML that has been through :func:`sanitize_html`.
+
+    A marker type: the ``sanitize_html`` template filter returns an instance
+    unchanged instead of sanitizing it again. Views use it to sanitize once
+    and cache the result (see the case detail view). Only
+    :func:`sanitize_html_safe` should create instances.
+    """
+
+
+def sanitize_html_safe(value: str) -> SanitizedHtml:
+    """Sanitize ``value`` and mark the result as safe and already sanitized."""
+    return SanitizedHtml(sanitize_html(value or ""))
