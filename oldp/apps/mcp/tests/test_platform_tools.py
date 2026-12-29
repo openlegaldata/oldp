@@ -256,12 +256,12 @@ class PlatformInfoCachingTests(TestCase):
         self.assertEqual(spy.call_count, 1)
 
     def test_cache_lifetime_comes_from_setting(self):
-        """The response is cached for MCP_PLATFORM_INFO_CACHE_TTL seconds."""
-        with patch("oldp.apps.mcp.mcp.cache.set") as cache_set:
+        """The response counts as fresh for MCP_PLATFORM_INFO_CACHE_TTL seconds."""
+        with patch("oldp.apps.mcp.mcp.get_or_refresh", return_value={}) as cached:
             self.tools.get_platform_info()
 
-        cache_set.assert_called_once()
-        self.assertEqual(cache_set.call_args.args[2], 60)
+        cached.assert_called_once()
+        self.assertEqual(cached.call_args.args[1], 60)
 
     def test_cache_returns_equivalent_payload(self):
         first = self.tools.get_platform_info()
