@@ -91,7 +91,10 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#available-tools">Available Tools</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#discovery">Discovery</a></li>
-<li class="toctree-l3"><a class="reference internal" href="#search">Search</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#search">Search</a><ul>
+<li class="toctree-l4"><a class="reference internal" href="#match-mode-search-cases-search-laws">Match mode (<code class="docutils literal notranslate"><span class="pre">search_cases</span></code>, <code class="docutils literal notranslate"><span class="pre">search_laws</span></code>)</a></li>
+</ul>
+</li>
 <li class="toctree-l3"><a class="reference internal" href="#retrieval">Retrieval</a><ul>
 <li class="toctree-l4"><a class="reference internal" href="#text-format">Text format</a></li>
 <li class="toctree-l4"><a class="reference internal" href="#reading-long-texts-in-snippets-offset-length">Reading long texts in snippets (<code class="docutils literal notranslate"><span class="pre">offset</span></code> / <code class="docutils literal notranslate"><span class="pre">length</span></code>)</a></li>
@@ -420,6 +423,26 @@ under the spellings a citation commonly uses: the year after a dot or a slash
 (<code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">C</span> <span class="pre">63.11</span></code> / <code class="docutils literal notranslate"><span class="pre">2</span> <span class="pre">C</span> <span class="pre">63/11</span></code>), the court in front (<code class="docutils literal notranslate"><span class="pre">BGH</span> <span class="pre">X</span> <span class="pre">ZR</span> <span class="pre">107/16</span></code>, <code class="docutils literal notranslate"><span class="pre">OLG</span> <span class="pre">Hamm,</span> <span class="pre">1</span> <span class="pre">U</span> <span class="pre">5/20</span></code>), <code class="docutils literal notranslate"><span class="pre">Az.</span></code> in front, and a whole reference whose number follows a dash
 (<code class="docutils literal notranslate"><span class="pre">BGH,</span> <span class="pre">Urteil</span> <span class="pre">vom</span> <span class="pre">12.03.2019</span> <span class="pre">-</span> <span class="pre">VI</span> <span class="pre">ZR</span> <span class="pre">1/18</span></code>). <code class="docutils literal notranslate"><span class="pre">validate_citation</span></code> prefers the
 cases of a named court when it has some. See <code class="docutils literal notranslate"><span class="pre">oldp/apps/cases/file_numbers.py</span></code>.</p>
+<section id="match-mode-search-cases-search-laws">
+<h4>Match mode (<code class="docutils literal notranslate"><span class="pre">search_cases</span></code>, <code class="docutils literal notranslate"><span class="pre">search_laws</span></code>)<a class="headerlink" href="#match-mode-search-cases-search-laws" title="Link to this heading"></a></h4>
+<p><code class="docutils literal notranslate"><span class="pre">match_mode=&quot;all&quot;</span></code> (default) requires every word of the query and every
+quoted phrase as written. Nothing is relaxed on its own: a search without a
+hit returns an empty result, and its <code class="docutils literal notranslate"><span class="pre">message</span></code> points to <code class="docutils literal notranslate"><span class="pre">match_mode=&quot;most&quot;</span></code>
+when that could help.</p>
+<p><code class="docutils literal notranslate"><span class="pre">match_mode=&quot;most&quot;</span></code> searches the words singly, and most of them must occur
+(Elasticsearch <code class="docutils literal notranslate"><span class="pre">minimum_should_match</span></code> <code class="docutils literal notranslate"><span class="pre">2&lt;70%</span></code>: 2 of 3 words, 3 of 5, 7 of
+10). Quotes are ignored; the filters (court, dates, book, citation) stay
+required. Documents with all words still rank first. It is meant for the long
+keyword lists that language-model clients send.</p>
+<p><code class="docutils literal notranslate"><span class="pre">&quot;most&quot;</span></code> is not applied, and the search stays strict, if the query has fewer
+than three words and no quoted phrase, contains a file number (<code class="docutils literal notranslate"><span class="pre">VI</span> <span class="pre">ZR</span> <span class="pre">123/22</span></code>: a lookup of one decision), or uses search syntax (field queries,
+wildcards, <code class="docutils literal notranslate"><span class="pre">OR</span></code>, <code class="docutils literal notranslate"><span class="pre">NOT</span></code>, exclusions). The response always echoes the applied
+<code class="docutils literal notranslate"><span class="pre">match_mode</span></code>, with a <code class="docutils literal notranslate"><span class="pre">match_mode_note</span></code> when <code class="docutils literal notranslate"><span class="pre">&quot;most&quot;</span></code> was asked for but not
+applied. Any other value is an error.</p>
+<p>The threshold is fixed on purpose: the tools expose the intent (“all” or
+“most”), not Elasticsearch parameters, so the backend can change without
+breaking clients. The web search, the REST search and <code class="docutils literal notranslate"><span class="pre">search_legal</span></code> have no
+such mode and are built as before. See <code class="docutils literal notranslate"><span class="pre">oldp/apps/search/relaxed.py</span></code>.</p>
 <p><code class="docutils literal notranslate"><span class="pre">filter_cases</span></code> returns the newest cases first with <code class="docutils literal notranslate"><span class="pre">total</span></code> and <code class="docutils literal notranslate"><span class="pre">has_more</span></code>.
 Each of its database queries runs under a time limit
 (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_DB_STATEMENT_TIMEOUT</span></code>, default 3 seconds; MariaDB
@@ -434,6 +457,7 @@ When a query runs out of time:</p>
 <span class="p">{</span><span class="nt">"error"</span><span class="p">:</span><span class="w"> </span><span class="s2">"This filter combination is too broad to answer in time."</span><span class="p">,</span><span class="w"> </span><span class="nt">"retryable"</span><span class="p">:</span><span class="w"> </span><span class="kc">false</span><span class="p">,</span><span class="w"> </span><span class="nt">"hint"</span><span class="p">:</span><span class="w"> </span><span class="s2">"…"</span><span class="p">}</span>
 </pre></div>
 </div>
+</section>
 </section>
 <section id="retrieval">
 <h3>Retrieval<a class="headerlink" href="#retrieval" title="Link to this heading"></a></h3>
