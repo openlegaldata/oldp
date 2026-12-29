@@ -53,12 +53,7 @@ class TokenUserRateThrottle(SimpleRateThrottle):
         if not request.user or not request.user.is_authenticated:
             return True
 
-        team = self.team_of(request)
-        if team is not None and not team.active:
-            raise PermissionDenied(
-                f"The access of {team.name} is suspended. Ask the operator of "
-                "this service."
-            )
+        team = self.refuse_suspended(request)
 
         rate_string, tier = self.resolve_rate(request)
         if rate_string is not None:
@@ -73,6 +68,20 @@ class TokenUserRateThrottle(SimpleRateThrottle):
 
         self.count(request, view, team)
         return True
+
+    def refuse_suspended(self, request):
+        """Return the team of the request's user, refusing a suspended one.
+
+        Raises:
+            PermissionDenied: If the user's team is suspended.
+        """
+        team = self.team_of(request)
+        if team is not None and not team.active:
+            raise PermissionDenied(
+                f"The access of {team.name} is suspended. Ask the operator of "
+                "this service."
+            )
+        return team
 
     def _allow_in_sliding_window(self, request, view):
         """The rate check of a single user: a list of request times."""

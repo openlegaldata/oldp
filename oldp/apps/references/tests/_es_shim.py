@@ -23,7 +23,9 @@ remains ES-only — there is no SQL fallback in views / MCP tools.
 from unittest.mock import patch
 
 
-def _sql_citing_cases_queryset(field, value, max_results=10000, order_by="-date"):
+def _sql_citing_cases_queryset(
+    field, value, max_results=10000, order_by="-date", prefetch=50
+):
     """Test-only SQL fallback that mirrors ``citing_cases_queryset_via_es``.
 
     Computes the citing-case ids via the existing SQL helpers in

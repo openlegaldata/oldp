@@ -137,7 +137,8 @@ The pages are the website's views with other templates.
   page and the account pages are not counted;
 - switches the shared caches off for the request
   (`oldp.utils.cache_per_user.shared_cache_allowed`): the page cache, the
-  cache of a case's data and the cache of the search facets. A page carries
+  cache of a case's data, the cache of the search facets and the cache of
+  the "Cited by" panel. A page carries
   the name of the signed-in user, so a response cached for one user must not
   reach another, and a document that a snapshot removes is gone with the
   next request.

@@ -16,6 +16,7 @@ from oldp.apps.cases.cache import (
 from oldp.apps.cases.filters import CaseFilter
 from oldp.apps.cases.models import Case
 from oldp.apps.lib.apps import Counter
+from oldp.apps.lib.html_sanitizer import sanitize_html_safe
 from oldp.apps.lib.markers import insert_markers
 from oldp.apps.lib.views import SortableColumn, SortableFilterView
 from oldp.utils.cache_per_user import shared_cache_allowed
@@ -176,7 +177,12 @@ def case_view(request, case_slug):
         content_cache_key = CASE_CONTENT_ANON_KEY % case_slug
         content = cache.get(content_cache_key)
         if content is None:
-            content = insert_markers(_case_content(item), ref_markers + user_markers)
+            # Sanitized here and cached that way; the template filter passes
+            # ``SanitizedHtml`` through, so a warm view does not run the
+            # sanitizer over the whole decision again.
+            content = sanitize_html_safe(
+                insert_markers(_case_content(item), ref_markers + user_markers)
+            )
             if can_cache_anon:
                 cache.set(content_cache_key, content, settings.CACHE_TTL)
 
@@ -203,7 +209,7 @@ def case_view(request, case_slug):
     from oldp.apps.search.utils import citing_cases_via_es
 
     referencing_cases, referencing_cases_count, referencing_cases_error = (
-        citing_cases_via_es("cited_cases", str(item.pk))
+        citing_cases_via_es("cited_cases", str(item.pk), use_cache=use_cache)
     )
     referencing_cases_search_url = (
         reverse("haystack_search") + "?" + urlencode({"cited_case": str(item.pk)})

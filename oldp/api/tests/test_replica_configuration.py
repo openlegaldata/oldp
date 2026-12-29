@@ -62,6 +62,8 @@ print(json.dumps({
     "debug": settings.DEBUG,
     "secret_key": settings.SECRET_KEY,
     "allowed_hosts": settings.ALLOWED_HOSTS,
+    "middleware": settings.MIDDLEWARE,
+    "conn_max_age": settings.DATABASES["default"].get("CONN_MAX_AGE"),
     "signup_open": settings.ACCOUNT_SIGNUP_OPEN,
     "mcp_require_auth": settings.MCP_REQUIRE_AUTH,
     "social_providers": settings.SOCIALACCOUNT_PROVIDERS,
@@ -162,6 +164,8 @@ class ReplicaConfigurationBootTests(SimpleTestCase):
             DJANGO_GITHUB_CLIENT_ID="id",
             DJANGO_GITHUB_CLIENT_SECRET="secret",
             DJANGO_API_USER_RATE="77/hour",
+            DJANGO_GZIP_ENABLED="False",
+            DJANGO_DB_CONN_MAX_AGE="60",
         )
         if process.returncode != 0:
             raise AssertionError(f"replica did not start:\n{process.stderr[-3000:]}")
@@ -191,6 +195,14 @@ class ReplicaConfigurationBootTests(SimpleTestCase):
 
     def test_environment_still_sets_what_is_meant_to_be_set(self):
         self.assertEqual(self.state["throttle_rates"]["user"], "77/hour")
+        # Compression can be left to the web server, connections kept open.
+        self.assertNotIn(
+            "django.middleware.gzip.GZipMiddleware", self.state["middleware"]
+        )
+        self.assertIn(
+            "django.middleware.security.SecurityMiddleware", self.state["middleware"]
+        )
+        self.assertEqual(self.state["conn_max_age"], 60)
 
     def test_api_answers_in_json_only(self):
         # No browsable API: its pages use the website's layout and forms.

@@ -1,10 +1,16 @@
 """Tests for the ingested-content HTML sanitizer."""
 
+from unittest.mock import patch
+
 from django.template import Context, Template
 from django.test import SimpleTestCase
-from django.utils.safestring import SafeString
+from django.utils.safestring import SafeString, mark_safe
 
-from oldp.apps.lib.html_sanitizer import sanitize_html
+from oldp.apps.lib.html_sanitizer import (
+    SanitizedHtml,
+    sanitize_html,
+    sanitize_html_safe,
+)
 from oldp.apps.lib.templatetags.html_filters import sanitize_html as sanitize_filter
 
 
@@ -107,3 +113,49 @@ class SanitizeHtmlFilterTest(SimpleTestCase):
         tpl = Template("{% load html_filters %}{{ body|sanitize_html }}")
         rendered = tpl.render(Context({"body": "<p>a &amp; b</p>"}))
         self.assertNotIn("&amp;amp;", rendered)
+
+
+class SanitizedHtmlTest(SimpleTestCase):
+    """``SanitizedHtml`` lets a view sanitize once and cache the result. The
+    filter must skip only values of that type.
+    """
+
+    def test_sanitize_html_safe_sanitizes(self):
+        out = sanitize_html_safe("<p>ok</p><script>alert(1)</script>")
+
+        self.assertIsInstance(out, SanitizedHtml)
+        self.assertIsInstance(out, SafeString)
+        self.assertEqual(out, "<p>ok</p>")
+        self.assertEqual(sanitize_html_safe(None), "")
+
+    def test_filter_returns_sanitized_value_unchanged(self):
+        value = sanitize_html_safe("<p>a &amp; b</p>")
+
+        with patch("oldp.apps.lib.html_sanitizer.nh3.clean") as clean:
+            out = sanitize_filter(value)
+
+        self.assertIs(out, value)
+        clean.assert_not_called()
+
+    def test_filter_still_sanitizes_other_safe_strings(self):
+        out = sanitize_filter(mark_safe("<p>x</p><script>alert(1)</script>"))
+
+        self.assertNotIn("<script", out)
+
+    def test_derived_strings_lose_the_marker(self):
+        """Anything computed from a sanitized value is sanitized again."""
+        value = sanitize_html_safe("<p>x</p>")
+
+        for derived in (value + "<script>alert(1)</script>", value.replace("x", "y")):
+            self.assertNotIsInstance(derived, SanitizedHtml)
+        self.assertNotIn(
+            "<script", sanitize_filter(value + "<script>alert(1)</script>")
+        )
+
+    def test_survives_the_cache(self):
+        import pickle
+
+        restored = pickle.loads(pickle.dumps(sanitize_html_safe("<p>x</p>")))
+
+        self.assertIsInstance(restored, SanitizedHtml)
+        self.assertEqual(restored, "<p>x</p>")

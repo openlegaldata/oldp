@@ -68,9 +68,19 @@ def oauth_authorization_server_view(request):
 
 
 class DCRThrottle(AnonRateThrottle):
-    """Rate limit Dynamic Client Registration to prevent abuse."""
+    """Rate limit Dynamic Client Registration to prevent abuse.
 
-    rate = "10/hour"
+    Its own scope, so the bucket is ``throttle_mcp_dcr_<ip>``. With the
+    inherited ``anon`` scope it shared the request history of the anonymous
+    REST API: ten anonymous API calls blocked the registration, and a
+    registration cut that history down to one hour.
+    """
+
+    scope = "mcp_dcr"
+
+    def get_rate(self):
+        """Return ``MCP_DCR_RATE``, read per request."""
+        return getattr(settings, "MCP_DCR_RATE", "10/hour")
 
 
 class DynamicClientRegistrationView(APIView):

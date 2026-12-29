@@ -65,6 +65,7 @@ A value that is not a commit id or a digest is reported as `null`.
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
 | `DATABASE_URL` | `mysql://oldp:oldp@127.0.0.1/oldp` | Database connection (usually MySQL or SQLite). |
+| `DJANGO_DB_CONN_MAX_AGE` | `0` | Seconds a database connection is kept open and reused by later requests of the same worker thread (`CONN_MAX_AGE`). `0` opens a new connection per request. In production a value like `60` saves the connect and session setup on every request; the database then holds up to one connection per worker thread (workers × threads), so keep that below its `max_connections`. Reused connections are checked before use (`CONN_HEALTH_CHECKS`). |
 
 ## Snapshots of the public data
 
@@ -109,6 +110,7 @@ CDN-cacheable.
 | `DJANGO_ANON_CACHE_PATHS_EXACT` | `/` | Comma-separated exact paths treated as anonymous-cacheable (e.g. the homepage). |
 | `DJANGO_ANON_CACHE_S_MAXAGE` | `600` | CDN edge TTL in seconds for anonymous public-cacheable responses. |
 | `DJANGO_ANON_CACHE_MAX_AGE` | `60` | Browser TTL in seconds for anonymous public-cacheable responses. |
+| `DJANGO_GZIP_ENABLED` | `True` | Compress responses in Django (`GZipMiddleware`). Set to `False` when the web server or CDN in front compresses anyway (for nginx: `gzip on` with `gzip_types` covering `application/json`, and `gzip_proxied any` behind another proxy), so the app does not spend CPU on it. |
 
 ## REST API rate limits
 
@@ -175,6 +177,8 @@ See [MCP Server](mcp.md) for the full tool catalogue.
 | ------------- | ------------- | ------- |
 | `DJANGO_MCP_ANON_RATE` | `500/hour` | Anonymous MCP request rate limit per IP address. Applies to every anonymous client outside `DJANGO_MCP_TRUSTED_ANON_CIDRS`. Same format as the REST API rates; a malformed value stops the app at startup. |
 | `DJANGO_MCP_TRUSTED_ANON_RATE` | `500/hour` | Anonymous MCP request rate limit of the one bucket that all requests from `DJANGO_MCP_TRUSTED_ANON_CIDRS` share. Connection setup (`initialize`, `tools/list` etc.) does not count, see [MCP Server](mcp.md#trusted-connector-ranges). Same format and validation as `DJANGO_MCP_ANON_RATE`. Replaces `DJANGO_MCP_ANTHROPIC_ANON_RATE`, which is no longer read. |
+| `DJANGO_MCP_SETUP_RATE` | `5000/hour` | Rate limit for MCP connection setup (`initialize`, `ping`, `tools/list`, notifications etc.) per IP address and per signed-in user. A bucket of its own: these requests do not use up `DJANGO_MCP_ANON_RATE` or the user's API budget, so a client that pings every few seconds can still call tools, and a client stuck in a loop still meets a limit. Not used for the shared bucket of trusted connectors, where setup is not counted at all. |
+| `DJANGO_MCP_DCR_RATE` | `10/hour` | Registrations of MCP clients for sign-in (`POST /oauth/register/`) per IP address. Counted in its own bucket, separate from the anonymous REST API limit. |
 | `DJANGO_MCP_TRUSTED_ANON_CIDRS` | (empty) | Comma-separated IP ranges (CIDR, IPv4 or IPv6) of trusted connector services such as Claude or ChatGPT, which relay many anonymous end users from a few addresses. Anonymous requests from these ranges share one rate-limit bucket (`DJANGO_MCP_TRUSTED_ANON_RATE`) and stay allowed to search when `DJANGO_MCP_SEARCH_REQUIRE_AUTH` is on. No range is built in; see [MCP Server](mcp.md#trusted-connector-ranges) for where the services publish theirs. A malformed range stops the app at startup. |
 | `DJANGO_MCP_SEARCH_REQUIRE_AUTH` | `False` | Set to `True` to restrict the tools that query Elasticsearch (`search_legal`, `search_cases`, `search_laws`, `get_similar_cases`, `get_citing_cases`, `get_cases_for_law`) to signed-in users. Anonymous callers get the sign-in challenge, except those from `DJANGO_MCP_TRUSTED_ANON_CIDRS`. See [MCP Server](mcp.md#sign-in-for-search-tools). |
 | `DJANGO_MCP_REGISTRY_AUTH` | (empty) | Domain-verification record for the official MCP Registry (`v=MCPv1; k=ed25519; p=...`), served at `/.well-known/mcp-registry-auth`. Empty → 404. See [MCP Server](mcp.md#official-mcp-registry). |
@@ -186,7 +190,7 @@ See [MCP Server](mcp.md) for the full tool catalogue.
 | `DJANGO_MCP_PLATFORM_NAME` | `Open Legal Data Platform (OLDP)` | Name of the platform in `get_platform_info`. Empty: `DJANGO_SITE_TITLE`. |
 | `DJANGO_MCP_FEEDBACK_DAILY_LIMIT` | `10` | Max. `submit_feedback` MCP tool calls per user and day. Feedback is emailed to `DJANGO_SITE_EMAIL`. |
 | `DJANGO_MCP_DB_STATEMENT_TIMEOUT` | `3.0` | Time limit in seconds for each database query of the `filter_cases` MCP tool (MariaDB `max_statement_time`; `0` disables it). Keep 2x below the gunicorn worker timeout. |
-| `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` | `300` | Seconds the `get_platform_info` MCP response stays in the cache. Building it counts all cases, laws and references, which takes seconds on a large database, so a longer lifetime (e.g. `21600`) means fewer slow first calls; the counts then lag by up to that long. |
+| `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` | `300` | Seconds the `get_platform_info` MCP response and the case counts per court (`list_courts`) count as fresh. Building them counts all cases, laws and references, which takes seconds on a large database. After that time the old value is still served and a background thread builds the new one, so only the first call on an empty cache waits; the counts lag by up to that long plus one build. |
 
 ## Email
 

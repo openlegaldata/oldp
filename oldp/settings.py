@@ -74,6 +74,8 @@ def operator_details(environ=None) -> dict[str, str]:
 API_RATE_REGEX = r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$"
 
 
+GZIP_MIDDLEWARE = "django.middleware.gzip.GZipMiddleware"
+
 # What the MCP server tells a client about itself. The sentence about the
 # feedback tool is separate, because a server without that tool
 # (MCP_DISABLED_TOOLS, as on a replica) must not advertise it.
@@ -318,12 +320,19 @@ class BaseConfiguration(Configuration):
     ANON_CACHE_S_MAXAGE = values.IntegerValue(600)
     ANON_CACHE_MAX_AGE = values.IntegerValue(60)
 
+    # Compress responses in Django (``GZipMiddleware``). Turn it off when the
+    # web server in front (nginx, a CDN) compresses anyway: then the app
+    # spends CPU on every large response for nothing. With it off,
+    # ``_apply_dynamic_settings`` takes the middleware out of ``MIDDLEWARE``.
+    # Env: DJANGO_GZIP_ENABLED.
+    GZIP_ENABLED = values.BooleanValue(True)
+
     MIDDLEWARE = [
         # Runs last on the response phase (it's first in the list), so it
         # sees the final Vary/Set-Cookie set by Django and can normalize
         # them for CDN-friendly caching of anonymous responses.
         "oldp.utils.middleware.AnonymousPublicCacheMiddleware",
-        "django.middleware.gzip.GZipMiddleware",
+        GZIP_MIDDLEWARE,  # removed when GZIP_ENABLED is off
         "django.middleware.http.ConditionalGetMiddleware",
         # Simplified static file serving.
         # https://warehouse.python.org/project/whitenoise/
@@ -592,6 +601,17 @@ class BaseConfiguration(Configuration):
     BULK_EXPORT_URL = values.Value("https://static.openlegaldata.io/dumps/")
 
     DATABASES = values.DatabaseURLValue("sqlite:///dev.db")
+
+    # Seconds a database connection is kept open and reused by later requests
+    # of the same worker thread (Django's ``CONN_MAX_AGE``). 0 opens a new
+    # connection for every request, which is Django's default and what the
+    # development server wants. In production a value like 60 saves the
+    # connect, login and session setup on each request; the database then
+    # holds up to one connection per worker thread. Reused connections are
+    # checked before use (``CONN_HEALTH_CHECKS``), so a connection the server
+    # closed in the meantime is replaced rather than failing the request.
+    # Env: DJANGO_DB_CONN_MAX_AGE.
+    DB_CONN_MAX_AGE = values.IntegerValue(0)
 
     # Caching
 
@@ -1029,6 +1049,14 @@ class BaseConfiguration(Configuration):
     #   ...) does not count, see oldp.apps.mcp.throttles.
     MCP_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
     MCP_TRUSTED_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
+    # - MCP_SETUP_RATE: connection setup (initialize, ping, tools/list, ...)
+    #   per IP address or per signed-in user. A bucket of its own, so that a
+    #   client that pings every few seconds does not use up the budget for
+    #   tool calls. Env: DJANGO_MCP_SETUP_RATE.
+    MCP_SETUP_RATE = values.RegexValue("5000/hour", regex=API_RATE_REGEX)
+    # Registrations of MCP clients for sign-in (POST /oauth/register/) per IP
+    # address. Env: DJANGO_MCP_DCR_RATE.
+    MCP_DCR_RATE = values.RegexValue("10/hour", regex=API_RATE_REGEX)
     # IP ranges (CIDR) of trusted MCP connector services, i.e. services that
     # relay the requests of many anonymous end users from a few addresses.
     # Anonymous requests from these ranges share one rate-limit bucket
@@ -1141,9 +1169,13 @@ class BaseConfiguration(Configuration):
             "API_USER_RATE",
             "CACHE_BACKEND",
             "CACHE_DISABLE",
+            "DB_CONN_MAX_AGE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
+            "GZIP_ENABLED",
             "MCP_ANON_RATE",
+            "MCP_DCR_RATE",
             "MCP_DISABLED_TOOLS",
+            "MCP_SETUP_RATE",
             "MCP_TRUSTED_ANON_CIDRS",
             "MCP_TRUSTED_ANON_RATE",
             "PROFILING_ENABLED",
@@ -1165,6 +1197,12 @@ class BaseConfiguration(Configuration):
                 "enriched": cls.API_ENRICHED_RATE,
             },
         }
+
+        # A new list per class, so a subclass never mutates its parent's.
+        if not cls.GZIP_ENABLED:
+            cls.MIDDLEWARE = [
+                name for name in cls.MIDDLEWARE if name != GZIP_MIDDLEWARE
+            ]
 
         # Fail at startup on a mistyped range rather than silently trusting
         # nothing (or the wrong network).
@@ -1207,6 +1245,16 @@ class BaseConfiguration(Configuration):
         # We don't mutate ``HAYSTACK_CONNECTIONS`` here because
         # ``TestConfiguration`` overrides it as a ``@property`` (fresh
         # dict per access), so the mutation would be lost.
+
+        # A copy per class: the dict behind ``DATABASES`` is shared between
+        # configuration classes, and the changes below must not leak.
+        default_db = dict(cls.DATABASES["default"])
+        if "OPTIONS" in default_db:
+            default_db["OPTIONS"] = dict(default_db["OPTIONS"])
+        if cls.DB_CONN_MAX_AGE:
+            default_db["CONN_MAX_AGE"] = cls.DB_CONN_MAX_AGE
+            default_db["CONN_HEALTH_CHECKS"] = True
+        cls.DATABASES = {**cls.DATABASES, "default": default_db}
 
         if cls.DATABASES["default"]["ENGINE"] == "django.db.backends.mysql":
             # Force strict mode (MySQL only)

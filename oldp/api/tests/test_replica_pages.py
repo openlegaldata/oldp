@@ -423,10 +423,39 @@ class NoSharedCacheTests(ContentPageTestCase):
         kept = [
             key
             for key in getattr(cache, "_cache", {})
-            if "views.decorators.cache" in key or "case_data" in key or "facet" in key
+            if any(
+                part in key
+                for part in (
+                    "views.decorators.cache",
+                    "case_data",
+                    "facet",
+                    "citing_panel",
+                )
+            )
         ]
 
         self.assertEqual(kept, [])
+
+    def test_the_citing_panel_keeps_its_answer_only_when_allowed(self):
+        from oldp.apps.search.utils import (
+            CITING_PANEL_CACHE_PREFIX,
+            citing_cases_via_es,
+        )
+
+        def kept():
+            return [
+                key
+                for key in getattr(cache, "_cache", {})
+                if CITING_PANEL_CACHE_PREFIX in key
+            ]
+
+        cache.clear()
+        citing_cases_via_es("cited_cases", str(self.case.pk), use_cache=False)
+        self.assertEqual(kept(), [])
+
+        # The website's own page views do keep it.
+        citing_cases_via_es("cited_cases", str(self.case.pk))
+        self.assertEqual(len(kept()), 1)
 
 
 class ContentPageWrapperTests(TestCase):

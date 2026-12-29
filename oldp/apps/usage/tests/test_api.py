@@ -271,6 +271,18 @@ class QuotaTests(ApiTestCase):
         self.assertEqual(self.mcp(mcp_message("tools/list"), **auth).status_code, 200)
         self.assertEqual(self.mcp(TOOL_CALL, **auth).status_code, 429)
 
+    def test_mcp_connection_setup_leaves_the_hourly_rate_alone(self):
+        """Setup has a bucket of its own; the plan's rate is for tool calls."""
+        team = self.make_team(rate_limit_per_hour=1)
+        auth = self.oauth_of(self.make_user("jane@example.org", team))
+        for _ in range(3):
+            self.assertEqual(self.mcp(INITIALIZE, **auth).status_code, 200)
+            self.assertEqual(self.mcp(mcp_message("ping"), **auth).status_code, 200)
+        self.assertEqual(self.mcp(TOOL_CALL, **auth).status_code, 200)
+        self.assertEqual(self.mcp(TOOL_CALL, **auth).status_code, 429)
+        # Still able to connect while the tool calls wait for the next hour.
+        self.assertEqual(self.mcp(INITIALIZE, **auth).status_code, 200)
+
     def test_tool_call_hidden_in_a_batch_with_setup_is_counted(self):
         team = self.make_team(monthly_quota=5)
         auth = self.oauth_of(self.make_user("jane@example.org", team))
