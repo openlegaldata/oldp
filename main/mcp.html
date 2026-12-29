@@ -214,7 +214,7 @@
 <tbody>
 <tr class="row-even"><td><p><strong>Anonymous</strong></p></td>
 <td><p>No login required</p></td>
-<td><p>500 requests/hour per IP address (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANON_RATE</span></code>). Where the operator configured trusted connector ranges (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code>, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_RATE</span></code>), which connection setup does not count against</p></td>
+<td><p>500 requests/hour per IP address (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANON_RATE</span></code>). Where the operator configured trusted connector ranges (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code>, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_RATE</span></code>), which connection setup does not count against. Connection setup (<code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">ping</span></code>, <code class="docutils literal notranslate"><span class="pre">tools/list</span></code>, …) never uses up the budget for tool calls: per IP address and per signed-in user it has a bucket of its own (<code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SETUP_RATE</span></code>, 5,000/hour)</p></td>
 </tr>
 <tr class="row-odd"><td><p><strong>Authenticated</strong></p></td>
 <td><p>OAuth 2.0 login with OLDP account (or API token)</p></td>
@@ -223,7 +223,7 @@
 </tbody>
 </table>
 <p>These are the defaults; both rates are set per deployment with environment variables (see <a class="reference internal" href="configuration.html#rest-api-rate-limits"><span class="std std-ref">Configuration</span></a>).</p>
-<p>Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it, custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.</p>
+<p>Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it (except MCP connection setup, see above), custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.</p>
 <p>The <code class="docutils literal notranslate"><span class="pre">whoami</span></code> tool (and <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code> on the REST side) reports this from inside a conversation: whether the connection is signed in, the rate-limit tier, and how much of the budget is left. See <a class="reference internal" href="#account">Account</a>.</p>
 <section id="oauth-flow">
 <h3>OAuth Flow<a class="headerlink" href="#oauth-flow" title="Link to this heading"></a></h3>
