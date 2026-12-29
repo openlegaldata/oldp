@@ -11,6 +11,7 @@ cannot show three things, which are checked here by starting Django with
   configuration.
 """
 
+import importlib.util
 import json
 import os
 import shutil
@@ -98,16 +99,27 @@ print(json.dumps({
 def expected_checks() -> list[str]:
     """What the system checks say about a sound replica.
 
-    Nothing where the Sass compiler of the image is installed. Without it
-    the stylesheet of the layout cannot be compiled, which is a warning.
+    Nothing where the image's Sass compiler and the ``redis`` extra are
+    installed, as in the image. Without the compiler the stylesheet of the
+    layout cannot be compiled, which is a warning. Without the Python
+    package ``redis`` the requests cannot be counted in the store the
+    replica names, which is an error; the test environment of ``make test``
+    does not install that extra.
     """
-    if shutil.which("sass"):
-        return []
-    return [
-        "?: (oldp.theme.W001) No Sass compiler ('sass') is installed: "
-        "/theme.css carries the base colours only, without derived shades, "
-        "gradients, the dark scheme or the theme's own SCSS."
-    ]
+    messages = []
+    if not shutil.which("sass"):
+        messages.append(
+            "?: (oldp.theme.W001) No Sass compiler ('sass') is installed: "
+            "/theme.css carries the base colours only, without derived shades, "
+            "gradients, the dark scheme or the theme's own SCSS."
+        )
+    if importlib.util.find_spec("redis") is None:
+        messages.append(
+            "?: (oldp.usage.E001) USAGE_REDIS_URL is set, but the Python "
+            "package 'redis' is not installed.\n"
+            "\tHINT: Install oldp with the extra 'redis'."
+        )
+    return messages
 
 
 def boot(script=PROBE, **env):
