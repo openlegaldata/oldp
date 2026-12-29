@@ -509,10 +509,12 @@ class SearchViewMixinErrorHandlingTest(TestCase):
         except ImportError:
             self.skipTest("elasticsearch package not installed")
 
+        from oldp.apps.search.mock_backend import MockElasticsearchBackend
         from oldp.apps.search.utils import citing_cases_via_es
 
-        with patch(
-            "haystack.query.SearchQuerySet.count",
+        with patch.object(
+            MockElasticsearchBackend,
+            "search_ids",
             side_effect=ESConnectionError("ES down"),
         ):
             cases, total, error = citing_cases_via_es("cited_laws", "bgb__823")

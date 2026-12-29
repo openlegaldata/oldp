@@ -385,6 +385,10 @@ def citing_cases_queryset_via_es(
     return cases, cases.total
 
 
+#: Cache key prefix for :func:`citing_cases_via_es`.
+CITING_PANEL_CACHE_PREFIX = "citing_panel_v1"
+
+
 def citing_cases_via_es(field: str, value: str, limit: int = 10):
     """Look up cases citing ``value`` in the given ``cited_*`` field.
 
@@ -393,58 +397,87 @@ def citing_cases_via_es(field: str, value: str, limit: int = 10):
     ``value`` is the corresponding token: ``"book_slug__section_slug"``
     for laws, the cited case's PK as a string for cases.
 
-    Returns ``(cases_list, total_count, error_message)``. ``cases_list``
-    is a list of ``Case`` model instances hydrated via Haystack's
-    ``load_all`` (one batched SQL fetch with the index's
-    ``read_queryset`` ``select_related`` chain). On ES failure we set
-    ``error_message`` to a user-facing string and leave the list
+    Used for the "Cited by" panel of the case and law pages, so it runs on
+    every page view. It therefore asks Elasticsearch once, for the ids of
+    the newest ``limit`` citing cases and the total
+    (:meth:`SearchBackend.search_ids
+    <oldp.apps.search.search_backend.SearchBackend.search_ids>`, no document
+    bodies), and keeps that answer in the cache for ``CACHE_TTL``. The rows
+    are loaded from the database on every call with the list fields only,
+    so a case that was rejected or deleted in the meantime is dropped.
+
+    Returns ``(cases_list, total_count, error_message)``. On ES failure we
+    set ``error_message`` to a user-facing string and leave the list
     empty — callers (the law and case detail views) render this as a
     "search unavailable" notice with a deep link to the full search
-    results page instead of falling back to the SQL JOIN path.
+    results page instead of falling back to the SQL JOIN path. Errors are
+    not cached.
     """
+    from django.conf import settings
+    from django.core.cache import cache
     from haystack.query import SearchQuerySet
 
-    try:
-        sqs = (
-            SearchQuerySet()
-            .filter(**{field: value})
-            .filter(facet_model_name="Case")
-            .filter(review_status="accepted")
-            .order_by("-date")
-            .load_all()
-        )
-        total = sqs.count()
-        results = list(sqs[:limit])
-    except Exception as exc:
-        if is_search_backend_error(exc):
-            import logging
+    from oldp.apps.cases.models import Case
 
-            from django.utils.translation import gettext_lazy as _
-
-            logger = logging.getLogger(__name__)
-            logger.warning(
-                "Citing-cases ES lookup failed (%s=%r, timeout=%s): %s",
-                field,
-                value,
-                is_search_backend_timeout(exc),
-                exc,
+    cache_key = f"{CITING_PANEL_CACHE_PREFIX}:{field}:{value}:{limit}"
+    cached = cache.get(cache_key)
+    if cached is None:
+        try:
+            query = (
+                SearchQuerySet()
+                .filter(**{field: value})
+                .filter(facet_model_name="Case")
+                .filter(review_status="accepted")
+                .order_by("-date")
+                .query
             )
-            return (
-                [],
-                None,
-                _(
-                    "Search backend is currently unavailable, so the list "
-                    "of citing cases cannot be loaded. Please try again "
-                    "later."
-                ),
+            pks, total = query.backend.search_ids(
+                query.build_query(),
+                max_results=limit,
+                model_ct="cases.case",
+                **query.build_params(),
             )
-        raise
+        except Exception as exc:
+            if is_search_backend_error(exc):
+                import logging
 
-    # ``r.object`` is None when the ES doc points to a row that
-    # ``CaseIndex.read_queryset`` no longer returns (deleted case,
-    # ``review_status`` flipped after indexing). Drop those rather
-    # than rendering a hole in the table.
-    cases = [r.object for r in results if getattr(r, "object", None) is not None]
+                from django.utils.translation import gettext_lazy as _
+
+                logger = logging.getLogger(__name__)
+                logger.warning(
+                    "Citing-cases ES lookup failed (%s=%r, timeout=%s): %s",
+                    field,
+                    value,
+                    is_search_backend_timeout(exc),
+                    exc,
+                )
+                return (
+                    [],
+                    None,
+                    _(
+                        "Search backend is currently unavailable, so the list "
+                        "of citing cases cannot be loaded. Please try again "
+                        "later."
+                    ),
+                )
+            raise
+        cached = ([int(pk) for pk in pks], total)
+        cache.set(cache_key, cached, settings.CACHE_TTL)
+
+    case_ids, total = cached
+    if not case_ids:
+        return [], total, None
+
+    # Accepted rows only: an id whose case was rejected or deleted after
+    # indexing (or after the answer was cached) is dropped rather than
+    # rendered as a hole in the table.
+    by_id = (
+        Case.get_queryset()
+        .select_related("court")
+        .defer(*Case.defer_fields_list_view)
+        .in_bulk(case_ids)
+    )
+    cases = [by_id[pk] for pk in case_ids if pk in by_id]
     return cases, total, None
 
 
