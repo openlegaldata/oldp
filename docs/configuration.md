@@ -85,6 +85,7 @@ CDN-cacheable.
 | `DJANGO_ANON_CACHE_PATHS_EXACT` | `/` | Comma-separated exact paths treated as anonymous-cacheable (e.g. the homepage). |
 | `DJANGO_ANON_CACHE_S_MAXAGE` | `600` | CDN edge TTL in seconds for anonymous public-cacheable responses. |
 | `DJANGO_ANON_CACHE_MAX_AGE` | `60` | Browser TTL in seconds for anonymous public-cacheable responses. |
+| `DJANGO_GZIP_ENABLED` | `True` | Compress responses in Django (`GZipMiddleware`). Set to `False` when the web server or CDN in front compresses anyway (for nginx: `gzip on` with `gzip_types` covering `application/json`, and `gzip_proxied any` behind another proxy), so the app does not spend CPU on it. |
 
 ## REST API rate limits
 
