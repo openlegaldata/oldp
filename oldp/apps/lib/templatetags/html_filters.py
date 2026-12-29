@@ -1,7 +1,6 @@
 from django import template
-from django.utils.safestring import mark_safe
 
-from oldp.apps.lib.html_sanitizer import sanitize_html as _sanitize_html
+from oldp.apps.lib.html_sanitizer import SanitizedHtml, sanitize_html_safe
 
 register = template.Library()
 
@@ -15,6 +14,12 @@ def sanitize_html(value):
     ``onclick``/``javascript:`` payload before rendering while preserving
     legitimate markup and the reference/annotation markers.
 
+    A value that a view sanitized already with ``sanitize_html_safe`` is
+    returned as it is.
+
     Usage: ``{{ content|sanitize_html }}``
     """
-    return mark_safe(_sanitize_html(value or ""))
+    if isinstance(value, SanitizedHtml):
+        # Sanitized by the view already (and possibly cached that way).
+        return value
+    return sanitize_html_safe(value)

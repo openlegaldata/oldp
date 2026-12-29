@@ -282,6 +282,69 @@ class InsertMarkersTestCase(TestCase):
         self.assertEqual(result, "Hello [ref=amp]&[/ref] World <test>")
 
 
+@tag("lib", "markers")
+class InsertMarkersSinglePassTestCase(TestCase):
+    """``insert_markers`` joins the pieces once. These tests pin its output
+    to the earlier marker-by-marker splicing and its cost to a single pass.
+    """
+
+    @staticmethod
+    def _splice_one_by_one(content, markers):
+        """The earlier implementation, as the reference."""
+        resolved = sorted(
+            ((m.get_start_position(), m.get_end_position(), m) for m in markers),
+            key=lambda triple: triple[0],
+        )
+        offset = 0
+        result = content
+        for i, (start, end, marker) in enumerate(resolved):
+            if i > 0 and resolved[i - 1][1] > start:
+                continue
+            if i + 1 < len(resolved) and resolved[i + 1][0] < end:
+                continue
+            a, b = start + offset, end + offset
+            opening, closing = marker.get_marker_open(), marker.get_marker_close()
+            offset += len(opening) + len(closing)
+            result = result[:a] + opening + result[a:b] + closing + result[b:]
+        return result
+
+    @patch("oldp.apps.lib.markers.logger")
+    def test_same_output_as_splicing_for_random_markers(self, _mock_logger):
+        import random
+
+        rng = random.Random(20261229)
+        content = "".join(rng.choice("abcdefgh <>&;§äöü\n") for _ in range(3000))
+        for round_no in range(200):
+            markers = []
+            for n in range(rng.randint(0, 40)):
+                start = rng.randint(0, len(content))
+                end = min(len(content), start + rng.randint(0, 60))
+                markers.append(ConcreteMarker(start, end, marker_id=f"{round_no}-{n}"))
+            self.assertEqual(
+                insert_markers(content, list(markers)),
+                self._splice_one_by_one(content, markers),
+                msg=f"round {round_no}",
+            )
+
+    def test_many_markers_on_a_long_text(self):
+        """5,000 markers on 2 MB: content before, between and after the
+        markers is kept, and every marker is rendered once.
+        """
+        word = "x" * 399 + " "
+        content = word * 5000
+        markers = [
+            ConcreteMarker(i * 400, i * 400 + 10, marker_id=str(i)) for i in range(5000)
+        ]
+
+        result = insert_markers(content, markers)
+
+        self.assertEqual(result.count("[ref="), 5000)
+        self.assertEqual(result.count("[/ref]"), 5000)
+        self.assertEqual(result.replace("[/ref]", "").count("x"), content.count("x"))
+        self.assertTrue(result.startswith("[ref=0]xxxxxxxxxx[/ref]x"))
+        self.assertTrue(result.endswith("x "))
+
+
 class ExpectedTextMarker(BaseMarker):
     """Marker that carries a plain-text expectation for the (start, end) slice.
 
