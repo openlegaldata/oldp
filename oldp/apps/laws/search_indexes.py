@@ -93,3 +93,7 @@ class LawIndex(indexes.SearchIndex, indexes.Indexable):
             .objects.filter(review_status="accepted")
             .select_related("book")
         )
+
+    def read_queryset(self, using=None):
+        """Queryset for loading search hits: list fields only, no content."""
+        return self.index_queryset(using=using).defer(*Law.defer_fields_list_view)

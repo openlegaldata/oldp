@@ -432,12 +432,10 @@ class MCPRateLimitTests(TestCase):
                 {
                     "jsonrpc": "2.0",
                     "id": request_id,
-                    "method": "initialize",
-                    "params": {
-                        "protocolVersion": "2024-11-05",
-                        "capabilities": {},
-                        "clientInfo": {"name": "test", "version": "1.0"},
-                    },
+                    # A tool call: connection setup (initialize, ping, ...)
+                    # has a bucket of its own, see MCP_SETUP_RATE.
+                    "method": "tools/call",
+                    "params": {"name": "whoami", "arguments": {}},
                 }
             ),
             content_type="application/json",

@@ -175,9 +175,11 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
                 qs = qs.only(*CASE_API_LIST_FIELDS)
             return qs
 
-        if action == "references":
-            # ``case_forward_references`` reads only id / file_number /
-            # references_extracted_at off the source case — never ``content``,
+        if action in ("references", "citing_cases", "citing_laws"):
+            # The citation actions resolve the source case only for its id
+            # and the visibility check: ``case_forward_references`` reads
+            # id / file_number / references_extracted_at, ``citing_cases``
+            # and ``citing_laws`` read the pk — never ``content``,
             # and never ``court``. Loading the full body (plus the court JOIN)
             # to emit a few KB of citation metadata was a large slice of this
             # endpoint's ~8s p-max in production.
@@ -314,13 +316,15 @@ class CaseViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
         case = self.get_object()
         try:
             qs, _total = citing_cases_queryset_via_es("cited_cases", str(case.pk))
+            # Slicing a page beyond the first ids asks Elasticsearch again,
+            # so pagination belongs inside the same error handling.
+            page = self.paginate_queryset(qs)
         except Exception as exc:
             if is_search_backend_timeout(exc):
                 raise SearchBackendTimeout() from exc
             if is_search_backend_error(exc):
                 raise SearchBackendUnavailable() from exc
             raise
-        page = self.paginate_queryset(qs)
         serializer = CaseListSerializer(page if page is not None else qs, many=True)
         if page is not None:
             return self.get_paginated_response(serializer.data)

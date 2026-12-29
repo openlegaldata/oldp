@@ -17,7 +17,17 @@ re-implementing — and drifting from — that grammar here.
 from __future__ import annotations
 
 import re
+import threading
+from typing import NamedTuple
 
+from django.db.models import Count, Max
+
+from oldp.apps.cases.file_numbers import (
+    cited_court,
+    file_number_q,
+    file_number_variants,
+    is_court,
+)
 from oldp.apps.cases.models import Case
 from oldp.apps.laws.book_codes import find_book
 from oldp.apps.laws.models import Law, LawBook
@@ -134,30 +144,99 @@ def _validate_ecli(citation: str) -> dict:
     }
 
 
-def _extract_law_citation(citation: str):
-    """Parse a free-form law reference with refex.
+class ParsedLawCitation(NamedTuple):
+    """Book and section of a law reference (the fields used from refex)."""
 
-    Returns the first ``LawCitation`` (refex result) or ``None`` if
-    nothing parses. We import inside the function so a refex import
-    failure doesn't break process startup — validation is opt-in per
-    request, not a module-load dependency.
+    book: str
+    number: str
 
-    The extractor's recognised-book set is the union of refex's
-    bundled list (~1950 codes shipped with the library) and the codes
-    actually present in the local DB. The DB additions let test books
-    and any OLDP-specific codes resolve without monkeypatching refex;
-    the bundle keeps coverage for codes that haven't been ingested
-    locally yet.
+
+#: "Abs. 1", "Satz 2", "Nr. 3", "lit. a" ... between the section and the book.
+_SUBDIVISION = (
+    r"(?:Abs\.?|Absatz|S\.|Satz|Nr\.?|Nummer|lit\.?|Buchst\.?|Buchstabe"
+    r"|Alt\.?|Alternative|Hs\.?|Halbs\.?|Halbsatz|UAbs\.?|Var\.?|Ziff\.?)"
+)
+#: The common shape of one cited provision: "§ 823 Abs. 1 Satz 2 BGB",
+#: "Art. 14 GG", "Artikel 6 Abs. 1 lit. f DSGVO", "§ 5 SGB V".
+_SIMPLE_LAW_REFERENCE = re.compile(
+    r"^(?:§|Art\.?|Artikel)\s*(?P<number>\d+\s?[a-z]{0,2})"
+    rf"(?:\s*,?\s*{_SUBDIVISION}\s*[0-9a-zIVX]+\.?)*"
+    r"\s+(?:des\s+|der\s+)?(?P<book>[A-ZÄÖÜ][\w\-]*(?:\s(?:[IVX]+|\d+))?(?:\s\d{4})?)$",
+)
+
+_extractor_lock = threading.Lock()
+_extractor = None
+#: Number and newest id of the law books the extractor was built from.
+_extractor_books = None
+
+
+def _parse_simple_law_reference(citation: str) -> ParsedLawCitation | None:
+    """Parse the common shape of a law reference without refex.
+
+    Only accepted if the book is one we store, so anything unusual still goes
+    to refex. This spares most calls the large pattern refex builds from all
+    known book codes.
     """
-    from refex.document import make_document
+    match = _SIMPLE_LAW_REFERENCE.match(" ".join(citation.split()))
+    if match is None or find_book(match["book"]) is None:
+        return None
+    return ParsedLawCitation(match["book"], match["number"].replace(" ", ""))
+
+
+def _law_extractor():
+    """The refex extractor of this process, rebuilt when law books were added.
+
+    The extractor's recognised-book set is the union of refex's bundled list
+    (~1950 codes shipped with the library) and the codes actually present in
+    the local DB. The DB additions let test books and any OLDP-specific codes
+    resolve without monkeypatching refex; the bundle keeps coverage for codes
+    that haven't been ingested locally yet.
+
+    refex builds one regular expression from all codes. Doing that per call
+    (a DISTINCT query over the books plus a pattern of about 7,000 codes) took
+    over 2 s for a third of the statute citations on production. Whether
+    books were added is checked with one cheap aggregate query.
+    """
+    global _extractor, _extractor_books
     from refex.engines.regex import RegexLawExtractor
     from refex.orchestrator import CitationExtractor
 
-    engine = RegexLawExtractor()
-    db_codes = LawBook.objects.values_list("code", flat=True).distinct()
-    engine.law_book_codes = list(set(engine.law_book_codes) | set(db_codes))
-    extractor = CitationExtractor(engines=[engine])
-    result = extractor.extract(make_document(citation, fmt="text"))
+    books = LawBook.objects.aggregate(count=Count("id"), newest=Max("id"))
+    signature = (books["count"], books["newest"])
+    with _extractor_lock:
+        if _extractor is None or _extractor_books != signature:
+            engine = RegexLawExtractor()
+            db_codes = LawBook.objects.values_list("code", flat=True).distinct()
+            engine.law_book_codes = sorted(set(engine.law_book_codes) | set(db_codes))
+            _extractor = CitationExtractor(engines=[engine])
+            _extractor_books = signature
+        return _extractor
+
+
+def reset_law_extractor() -> None:
+    """Forget the extractor of this process (for tests)."""
+    global _extractor, _extractor_books
+    with _extractor_lock:
+        _extractor = None
+        _extractor_books = None
+
+
+def _extract_law_citation(citation: str):
+    """Parse a free-form law reference.
+
+    Returns an object with ``book`` and ``number``, or ``None`` if nothing
+    parses. The common shape is parsed here (see
+    :func:`_parse_simple_law_reference`); everything else goes to refex, the
+    library of the reference-extraction pipeline. refex is imported inside
+    the function so that an import failure doesn't break process startup.
+    """
+    simple = _parse_simple_law_reference(citation)
+    if simple is not None:
+        return simple
+
+    from refex.document import make_document
+
+    result = _law_extractor().extract(make_document(citation, fmt="text"))
     return next(iter(result.citations), None)
 
 
@@ -226,22 +305,38 @@ def _validate_law_reference(citation: str) -> dict:
 
 
 def _validate_file_number(citation: str) -> dict:
-    # Use exact-match only — the previous icontains fallback ran a
-    # ``LIKE '%…%'`` scan over the whole Case table, which has no
-    # trigram index in production and timed out for invalid inputs.
-    # Validation is supposed to be strict; for fuzzy file-number
-    # lookup callers should use filter_cases instead.
-    cases = list(
-        Case.objects.filter(
-            file_number__iexact=citation, review_status="accepted"
-        ).select_related("court")[:5]
+    # Exact matches only: a ``LIKE '%…%'`` scan over the Case table has no
+    # index to use and timed out for invalid inputs, and a substring match
+    # would report a different case as found. The citation is looked up
+    # under its usual other spellings (``2 C 63.11`` / ``2 C 63/11``, a court
+    # name in front), each an exact match on the indexed column.
+    variants = file_number_variants(citation)
+    cases = (
+        list(
+            Case.objects.filter(file_number_q(variants), review_status="accepted")
+            .select_related("court")
+            .order_by("-date", "pk")[:20]
+        )
+        if variants
+        else []
     )
+    # "BGH X ZR 107/16": keep the cases of the named court if there are any.
+    # Without one the others stay, because the court of a stored case can be
+    # wrong or unknown.
+    court = cited_court(citation)
+    if court:
+        cases = [c for c in cases if is_court(c.court, court)] or cases
+    cases = cases[:5]
     if cases:
-        return {
+        result = {
             "found": True,
             "type": "case",
             "matches": [_serialize_case_match(c) for c in cases],
         }
+        stored = cases[0].file_number
+        if stored.lower() != citation.lower():
+            result["matched_as"] = stored
+        return result
     return {
         "found": False,
         "type": "case",

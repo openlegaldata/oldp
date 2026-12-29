@@ -87,6 +87,12 @@ class ReferenceTools(MCPToolset):
         Args:
             citation: The citation to validate (e.g. "VI ZR 123/22",
                 "ECLI:DE:BGH:2023:...", "§ 823 BGB").
+                A file number is matched exactly, also under its usual
+                other spellings ("2 C 63.11" for "2 C 63/11") and with the
+                court in front ("BGH X ZR 107/16"). ``matched_as`` then
+                names the stored file number. "Not found" means that the
+                decision is not in this database, not that it does not
+                exist.
             citation_type: Type hint: "auto" (default), "file_number",
                 "ecli", or "law_reference".
         """
@@ -146,13 +152,16 @@ class ReferenceTools(MCPToolset):
 
         try:
             qs, total = citing_cases_queryset_via_es(
-                "cited_cases", str(case_id), order_by=_citing_order_by(sort)
+                "cited_cases",
+                str(case_id),
+                order_by=_citing_order_by(sort),
+                prefetch=limit,
             )
+            sliced = list(qs[:limit])
         except Exception as exc:
             if is_search_backend_error(exc):
                 return _es_outage_error(exc)
             raise
-        sliced = list(qs[:limit])
 
         return with_limit_meta(
             {
@@ -258,12 +267,13 @@ class ReferenceTools(MCPToolset):
                 "cited_laws",
                 cited_law_token(primary.book.slug, primary.slug),
                 order_by=_citing_order_by(sort),
+                prefetch=limit,
             )
+            sliced = list(qs[:limit])
         except Exception as exc:
             if is_search_backend_error(exc):
                 return _es_outage_error(exc)
             raise
-        sliced = list(qs[:limit])
 
         return with_limit_meta(
             {

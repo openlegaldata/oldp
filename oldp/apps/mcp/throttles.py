@@ -4,10 +4,15 @@ Provides throttling for anonymous and authenticated MCP requests. Anonymous
 requests from trusted connector services (``MCP_TRUSTED_ANON_CIDRS``, e.g.
 the outbound ranges of Claude or ChatGPT) share a single bucket, because all
 anonymous users of such a connector arrive from the same few addresses.
-Connection setup (``CONNECTION_SETUP_METHODS``) does not count against that
-shared bucket, so new users can always connect.
 Authenticated requests share the per-user REST API budget (see
 ``MCPUserThrottle``).
+
+Connection setup (``CONNECTION_SETUP_METHODS``: ``initialize``, ``ping``,
+``tools/list``, ...) runs no tool and reads no legal data, and some clients
+send a ``ping`` every few seconds. It does not use up the budget for tool
+calls: in the shared bucket it is not counted at all, so new users can always
+connect; per IP and per user it has a bucket of its own (``MCP_SETUP_RATE``),
+so that a client stuck in a loop still meets a limit.
 
 Throttle hits are logged at ``warning`` level under ``oldp.mcp.throttle``
 so operators can alert on abuse.
@@ -64,6 +69,35 @@ def _is_setup_message(message) -> bool:
     return isinstance(method, str) and (
         method in CONNECTION_SETUP_METHODS or method.startswith("notifications/")
     )
+
+
+def setup_rate() -> str:
+    """The rate of the connection-setup buckets (``MCP_SETUP_RATE``)."""
+    return getattr(settings, "MCP_SETUP_RATE", "5000/hour")
+
+
+def setup_cache_key(owner: str) -> str:
+    """Cache key of a connection-setup bucket; ``owner`` is ``ip_...`` or ``user_...``."""
+    return f"throttle_mcp_setup_{owner}"
+
+
+def allow_from_bucket(throttle, key: str, rate: str) -> bool:
+    """Check and count one request against the bucket ``key`` with ``rate``.
+
+    The sliding-window check of ``SimpleRateThrottle.allow_request``, for a
+    bucket other than the one ``get_cache_key`` returns. ``get_cache_key``
+    keeps naming the caller's main bucket, which ``whoami`` reports.
+    """
+    throttle.rate = rate
+    throttle.num_requests, throttle.duration = throttle.parse_rate(rate)
+    throttle.key = key
+    throttle.history = throttle.cache.get(key, [])
+    throttle.now = throttle.timer()
+    while throttle.history and throttle.history[-1] <= throttle.now - throttle.duration:
+        throttle.history.pop()
+    if len(throttle.history) >= throttle.num_requests:
+        return throttle.throttle_failure()
+    return throttle.throttle_success()
 
 
 def trusted_anon_cidrs() -> tuple[str, ...]:
@@ -141,7 +175,8 @@ class MCPAnonThrottle(SimpleRateThrottle):
     Connection setup (:func:`is_connection_setup_request`) neither counts
     against the shared bucket nor is rejected when it is used up. Otherwise
     the traffic of all other users decides whether someone can connect at
-    all. Per-IP buckets count every request.
+    all. For other addresses it counts against a setup bucket per IP
+    (``MCP_SETUP_RATE``) instead of the budget for tool calls.
     """
 
     scope = "mcp_anon"
@@ -157,6 +192,8 @@ class MCPAnonThrottle(SimpleRateThrottle):
 
     def describe_bucket(self, key):
         """Return ``"shared"`` for the trusted-connector pool, else ``"ip"``."""
+        if key and key.startswith(setup_cache_key("")):
+            return "setup"
         return "shared" if key == self.shared_cache_key else "ip"
 
     def get_rate(self):
@@ -182,8 +219,12 @@ class MCPAnonThrottle(SimpleRateThrottle):
         key = self.get_cache_key(request, view)
         if key is None:
             return True
-        if key == self.shared_cache_key and is_connection_setup_request(request):
-            return True
+        if is_connection_setup_request(request):
+            if key == self.shared_cache_key:
+                return True
+            return allow_from_bucket(
+                self, setup_cache_key(f"ip_{self.get_ident(request)}"), setup_rate()
+            )
         self.rate = self.rate_for_key(key)
         self.num_requests, self.duration = self.parse_rate(self.rate)
         return super().allow_request(request, view)
@@ -207,7 +248,27 @@ class MCPUserThrottle(TokenUserRateThrottle):
     enriched tier, default ``user`` rate) as ``TokenUserRateThrottle``. A
     request to either surface consumes the same quota, and the account
     dashboard shows the combined consumption.
+
+    Connection setup (:func:`is_connection_setup_request`) counts against a
+    setup bucket per user (``MCP_SETUP_RATE``) instead. A client that pings
+    every few seconds would otherwise use up the user's whole budget and lock
+    them out of the REST API as well. An account whose rate is 0 stays
+    blocked for everything.
     """
+
+    def allow_request(self, request, view):
+        """Send connection setup to the user's setup bucket, the rest on."""
+        if (
+            request.user
+            and request.user.is_authenticated
+            and is_connection_setup_request(request)
+        ):
+            rate, _tier = self.resolve_rate(request)
+            if rate is None or self.parse_rate(rate)[0]:
+                return allow_from_bucket(
+                    self, setup_cache_key(f"user_{request.user.pk}"), setup_rate()
+                )
+        return super().allow_request(request, view)
 
     def throttle_failure(self):
         """Log rate-limit hits with the applied rate and throttle key."""

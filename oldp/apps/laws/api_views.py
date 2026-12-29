@@ -284,13 +284,15 @@ class LawViewSet(ReviewStatusFilterMixin, viewsets.ModelViewSet):
             qs, _total = citing_cases_queryset_via_es(
                 "cited_laws", cited_law_token(law.book.slug, law.slug)
             )
+            # Slicing a page beyond the first ids asks Elasticsearch again,
+            # so pagination belongs inside the same error handling.
+            page = self.paginate_queryset(qs)
         except Exception as exc:
             if is_search_backend_timeout(exc):
                 raise SearchBackendTimeout() from exc
             if is_search_backend_error(exc):
                 raise SearchBackendUnavailable() from exc
             raise
-        page = self.paginate_queryset(qs)
         serializer = CaseListSerializer(page if page is not None else qs, many=True)
         if page is not None:
             return self.get_paginated_response(serializer.data)
