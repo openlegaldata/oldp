@@ -262,74 +262,127 @@ def is_search_backend_error(exc: Exception) -> bool:
         return False
 
 
-def citing_cases_queryset_via_es(
-    field: str, value: str, max_results: int = 10000, order_by: str = "-date"
-):
-    """Return ``(case_queryset, total)`` for cases citing ``value``.
+class CitingCases:
+    """Cases citing a law section or case, paged inside Elasticsearch.
 
-    ``order_by`` controls the sort applied both to the ES id resolution
-    and the hydrated Django queryset so the two stay aligned — default
-    ``-date`` (newest first); pass ``-citing_cases_count`` for
-    most-cited / landmark-interpretation first.
+    A lazy, sliceable sequence for DRF paginators and for MCP: ``len()``
+    is the number of reachable hits and ``seq[a:b]`` asks Elasticsearch for
+    exactly the ids ``a..b`` in sort order, then loads those rows with the
+    list fields (``select_related("court")``, ``defer_fields_list_view``).
+    Rows that are no longer accepted are dropped from a page.
 
-    Variant of :func:`citing_cases_via_es` for callers that need a
-    Django ``QuerySet`` (REST pagination, MCP slicing) rather than a
-    pre-materialised list:
+    The constructor runs the first request, for the first ``prefetch`` ids
+    and the exact total. A slice inside that window costs no further
+    request, so a first page is one Elasticsearch request and one SQL query.
 
-      * Issues one ES query that returns only the matching case IDs
-        (in ``order_by`` order, capped at ``max_results``) plus the
-        exact total count — no document bodies (``_source=False``, see
-        :meth:`SearchBackend.search_ids
-        <oldp.apps.search.search_backend.SearchBackend.search_ids>`).
-        Slicing the ``SearchQuerySet`` instead would make ES load and
-        serialise up to ``max_results`` full case texts per request;
-      * Builds a Django queryset filtered to those IDs, with
-        ``select_related("court")`` + ``defer(*defer_fields_list_view)``
-        and re-applies ``order_by("-date")`` so paginator slices land
-        in the same order as ES emitted;
-      * **Raises** ``ConnectionError`` / ``ConnectionTimeout`` /
-        ``TransportError`` on ES failure — the API translates these to
-        ``SearchBackendUnavailable`` / ``SearchBackendTimeout`` (DRF
-        503 + retry hint) and MCP translates them to its
-        ``{error, retryable, hint}`` dict.
-
-    ``max_results`` caps the materialised id list to bound memory.
-    With ``PAGINATE_UNTIL * page_size_max = 10 * 1000 = 10_000`` for
-    the small-results paginator this is also the upper bound the
-    API can ever surface, so anything above it would be unreachable.
+    Resolving all matching ids up front instead (up to 10,000 for a
+    much-cited section) made Django write that id list into the count query,
+    its cache key and the page query, which is where the multi-second tail
+    of these endpoints came from.
     """
-    from haystack.query import SearchQuerySet
 
-    from oldp.apps.cases.models import Case
+    def __init__(self, field, value, max_results=10000, order_by="-date", prefetch=50):
+        from haystack.query import SearchQuerySet
 
-    sqs = (
-        SearchQuerySet()
-        .filter(**{field: value})
-        .filter(facet_model_name="Case")
-        .filter(review_status="accepted")
-        .order_by(order_by)
-    )
-    # Resolve the matching case ids (ids only, in ES sort order) and the
-    # total in one request. DRF's paginator slices the Django queryset
-    # and hydrates the page itself, so ES never has to ship case bodies.
-    query = sqs.query
-    pks, total = query.backend.search_ids(
-        query.build_query(),
-        max_results=max_results,
-        model_ct="cases.case",
-        **query.build_params(),
-    )
-    case_ids = [int(pk) for pk in pks]
-    if not case_ids:
-        return Case.objects.none(), 0
+        self._query = (
+            SearchQuerySet()
+            .filter(**{field: value})
+            .filter(facet_model_name="Case")
+            .filter(review_status="accepted")
+            .order_by(order_by)
+            .query
+        )
+        self.max_results = max_results
+        window = min(prefetch, max_results)
+        self._window_pks, self.total = self._search_ids(0, window)
+        # Fewer ids than asked for: the window holds every hit.
+        self._window_complete = len(self._window_pks) < window
 
-    qs = (
-        Case.objects.filter(id__in=case_ids, review_status="accepted")
-        .select_related("court")
-        .defer(*Case.defer_fields_list_view)
-        .order_by(order_by)
+    def _search_ids(self, offset, size):
+        pks, total = self._query.backend.search_ids(
+            self._query.build_query(),
+            max_results=size,
+            offset=offset,
+            model_ct="cases.case",
+            **self._query.build_params(),
+        )
+        return [int(pk) for pk in pks], total
+
+    def __len__(self):
+        return min(self.total, self.max_results)
+
+    def __bool__(self):
+        return self.total > 0
+
+    def __iter__(self):
+        return iter(self[0 : len(self)])
+
+    def __getitem__(self, key):
+        if not isinstance(key, slice) or key.step not in (None, 1):
+            raise TypeError("CitingCases supports contiguous slices only")
+        start, stop, _step = key.indices(len(self))
+        if stop <= start:
+            return []
+        if stop <= len(self._window_pks) or self._window_complete:
+            pks = self._window_pks[start:stop]
+        else:
+            pks, _total = self._search_ids(start, stop - start)
+        return self._load(pks)
+
+    @staticmethod
+    def _load(pks):
+        from oldp.apps.cases.models import Case
+
+        if not pks:
+            return []
+        by_id = (
+            Case.objects.filter(review_status="accepted")
+            .select_related("court")
+            .defer(*Case.defer_fields_list_view)
+            .in_bulk(pks)
+        )
+        return [by_id[pk] for pk in pks if pk in by_id]
+
+
+def citing_cases_queryset_via_es(
+    field: str,
+    value: str,
+    max_results: int = 10000,
+    order_by: str = "-date",
+    prefetch: int = 50,
+):
+    """Return ``(cases, total)`` for cases citing ``value``.
+
+    Variant of :func:`citing_cases_via_es` for callers that page through
+    the result (REST pagination, MCP slicing). ``cases`` is a
+    :class:`CitingCases`: a lazy sequence that supports ``len()`` and
+    slicing and asks Elasticsearch only for the ids of the slice (no
+    document bodies, see :meth:`SearchBackend.search_ids
+    <oldp.apps.search.search_backend.SearchBackend.search_ids>`). It is not
+    a Django ``QuerySet``, despite the historic name of this function.
+
+    ``order_by`` is the Elasticsearch sort — default ``-date`` (newest
+    first); pass ``-citing_cases_count`` for most-cited first. Rows come
+    back in that order.
+
+    ``total`` is the exact number of citing cases. ``len(cases)`` is capped
+    at ``max_results``; with ``PAGINATE_UNTIL * page_size_max = 10 * 1000 =
+    10_000`` for the small-results paginator that is also the most the API
+    can ever surface, and Elasticsearch's result window ends there too.
+
+    ``prefetch`` is the number of ids resolved with the first request;
+    pass the page size when it is known and larger than the default.
+
+    **Raises** ``ConnectionError`` / ``ConnectionTimeout`` /
+    ``TransportError`` on ES failure, here or when slicing — the API
+    translates these to ``SearchBackendUnavailable`` /
+    ``SearchBackendTimeout`` (DRF 503 + retry hint) and MCP translates them
+    to its ``{error, retryable, hint}`` dict.
+    """
+    cases = CitingCases(
+        field, value, max_results=max_results, order_by=order_by, prefetch=prefetch
     )
-    return qs, total
+    return cases, cases.total
 
 
 #: Cache key prefix for :func:`citing_cases_via_es`.
