@@ -88,7 +88,16 @@ class DashboardUsageMeterTestCase(TestCase):
     def _mcp_request(self):
         return self.client.post(
             "/mcp",
-            data=json.dumps({"jsonrpc": "2.0", "id": 1, "method": "tools/list"}),
+            # A tool call: connection setup (tools/list, ping, ...) has a
+            # bucket of its own and does not count against the user's budget.
+            data=json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": 1,
+                    "method": "tools/call",
+                    "params": {"name": "whoami", "arguments": {}},
+                }
+            ),
             content_type="application/json",
             HTTP_ACCEPT="application/json, text/event-stream",
             HTTP_AUTHORIZATION=f"Token {self.token.key}",
