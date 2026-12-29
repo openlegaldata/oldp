@@ -8,6 +8,7 @@ from django.db.models import Count, Q
 from django.db.models.functions import TruncMonth, TruncYear
 from mcp_server import MCPToolset
 
+from oldp.apps.cases.file_numbers import file_number_q, file_number_variants
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.mcp import JURISDICTION_ALIASES, resolve_jurisdiction
 from oldp.apps.courts.models import Court, State
@@ -499,7 +500,11 @@ class CaseTools(MCPToolset):
             court_slug: Filter by court slug (e.g. "bgh").
             date_after: Cases from this date onward (YYYY-MM-DD).
             date_before: Cases up to this date (YYYY-MM-DD).
-            file_number: Exact file number (Aktenzeichen).
+            file_number: Exact file number (Aktenzeichen). Also found under
+                its usual other spellings: the year after a dot or a slash
+                ("2 C 63.11" / "2 C 63/11") and with the court in front
+                ("BGH X ZR 107/16"; the court is not used as a filter, pass
+                ``court_slug`` for that).
             ecli: Exact ECLI identifier.
             decision_type: Decision type (e.g. "Urteil", "Beschluss").
             limit: Maximum results (default 20, max 50). Values above 50
@@ -542,7 +547,7 @@ class CaseTools(MCPToolset):
                     "error": f"Invalid date_before format: '{date_before}'. Use YYYY-MM-DD."
                 }
         if file_number:
-            qs = qs.filter(file_number=file_number)
+            qs = qs.filter(file_number_q(file_number_variants(file_number)))
         if ecli:
             qs = qs.filter(ecli=ecli)
         if decision_type:

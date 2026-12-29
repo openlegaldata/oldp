@@ -384,3 +384,25 @@ class LawSectionLookupTests(TestCase):
         self.assertIn("error", result)
         self.assertIn("'Art 1', 'Art 2', 'Art 3'", result["hint"])
         self.assertIn("search_laws", result["hint"])
+
+    def test_section_of_the_replacing_law_is_found(self):
+        """The book "SGB 9" ends in 2017; § 164 exists only in "SGB 9 2018"."""
+        self._book("SGB 9", ["§ 1", "§ 81"])
+        self._book("SGB 9 2018", ["§ 1", "§ 164"])
+        result = self.tools.get_law_section(book_code="SGB 9", section="164")
+        self.assertEqual(result.get("book_code"), "SGB 9 2018", msg=result)
+        # The exact code still wins where it has the section.
+        result = self.tools.get_law_section(book_code="SGB 9", section="1")
+        self.assertEqual(result["book_code"], "SGB 9")
+        result = self.tools.get_law_section(book_code="SGB 9", section="999")
+        self.assertIn("book='SGB 9'", result["error"])
+        self.assertEqual(result["also_tried"], ["SGB 9 2018"])
+
+    def test_wrong_year_suggests_the_same_law_first(self):
+        """The current EEG is cited as "EEG 2023" but stored as "EEG 2014"."""
+        self._book("EEG 2014", ["§ 8"])
+        self._book("EVO 2023", ["§ 8"])
+        result = self.tools.get_law_section(book_code="EEG 2023", section="8")
+        self.assertIn("not found", result["error"])
+        self.assertEqual(result["suggestions"][0], "EEG 2014")
+        self.assertIn("EVO 2023", result["suggestions"])

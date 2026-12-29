@@ -36,12 +36,12 @@ The MCP server supports two modes:
 
 | Mode | How it works | Rate limit |
 |------|-------------|------------|
-| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). Where the operator configured trusted connector ranges (`DJANGO_MCP_TRUSTED_ANON_CIDRS`, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (`DJANGO_MCP_TRUSTED_ANON_RATE`), which connection setup does not count against |
+| **Anonymous** | No login required | 500 requests/hour per IP address (`DJANGO_MCP_ANON_RATE`). Where the operator configured trusted connector ranges (`DJANGO_MCP_TRUSTED_ANON_CIDRS`, e.g. for Claude or ChatGPT), all anonymous users of those services instead share one budget of 500 requests/hour (`DJANGO_MCP_TRUSTED_ANON_RATE`), which connection setup does not count against. Connection setup (`initialize`, `ping`, `tools/list`, ...) never uses up the budget for tool calls: per IP address and per signed-in user it has a bucket of its own (`DJANGO_MCP_SETUP_RATE`, 5,000/hour) |
 | **Authenticated** | OAuth 2.0 login with OLDP account (or API token) | Same per-user budget as the REST API (500 requests/hour by default, 1,000 after completing the profile), shared across REST API and MCP |
 
 These are the defaults; both rates are set per deployment with environment variables (see [Configuration](configuration.md#rest-api-rate-limits)).
 
-Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it, custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.
+Authenticated MCP requests and REST API requests draw from one per-user quota: every HTTP request to either surface counts against it (except MCP connection setup, see above), custom per-token limits and the profile-completion bonus apply to both, and the account dashboard shows the combined usage.
 
 The `whoami` tool (and `GET /api/whoami/` on the REST side) reports this from inside a conversation: whether the connection is signed in, the rate-limit tier, and how much of the budget is left. See [Account](#account).
 
@@ -175,8 +175,8 @@ The REST API has its own switch, `DJANGO_API_SEARCH_REQUIRE_AUTH` (see
 
 | Tool | Description |
 |------|------------|
-| `get_platform_info` | Platform coverage summary: total cases, laws, courts, date ranges (cached for `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` seconds, default 300) |
-| `list_courts` | Browse/filter courts by type, state, jurisdiction, level of appeal |
+| `get_platform_info` | Platform coverage summary: total cases, laws, courts, date ranges (fresh for `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` seconds, default 300; then served stale while it is rebuilt in the background) |
+| `list_courts` | Browse/filter courts by type, state, jurisdiction, level of appeal; courts with the most decisions first. `case_count` comes from a cache with the lifetime of `get_platform_info` and can lag behind `get_court` |
 | `list_law_books` | List available law books (BGB, StGB, GG, etc.) with section counts |
 
 ### Search
@@ -187,10 +187,17 @@ The REST API has its own switch, `DJANGO_API_SEARCH_REQUIRE_AUTH` (see
 | `search_cases` | Full-text search via Elasticsearch. Returns snippets, not full text. Accepts citation-graph filters (`cited_law_book` + `cited_law_section` or `cited_case_id`) that compose with the keyword query — e.g. "cases citing § 823 BGB that mention 'Mietrecht'". `sort=relevance\|date\|most_cited` (most_cited = landmark precedent; other values return an error, the applied `sort` is echoed in the response); each result carries `citing_cases_count`, and with relevance sort also `match_quality` (high/medium/low), which is left out for the other sorts |
 | `search_laws` | Full-text search across law sections. Returns snippets only. `book_code` filters by law book in any case (`BranntwMonG`, `branntwmong`); an unknown code returns an error with `suggestions` |
 | `get_similar_cases` | Cases textually similar to a given case (Elasticsearch `more_like_this`). For comparative research from one on-point decision |
-| `filter_cases` | Structured ORM filtering by court, date, file number, ECLI, etc. |
+| `filter_cases` | Structured ORM filtering by court, date, file number, ECLI, etc. A file number is also found under its usual other spellings (see below) |
 
 See [Search](searching.md) for the full filter matrix and combined-search
 examples across all three surfaces.
+
+File numbers (`filter_cases`, `validate_citation`) are matched exactly, but
+under the spellings a citation commonly uses: the year after a dot or a slash
+(`2 C 63.11` / `2 C 63/11`), the court in front (`BGH X ZR 107/16`, `OLG Hamm,
+1 U 5/20`), `Az.` in front, and a whole reference whose number follows a dash
+(`BGH, Urteil vom 12.03.2019 - VI ZR 1/18`). `validate_citation` prefers the
+cases of a named court when it has some. See `oldp/apps/cases/file_numbers.py`.
 
 `filter_cases` returns the newest cases first with `total` and `has_more`.
 Each of its database queries runs under a time limit
@@ -213,7 +220,7 @@ When a query runs out of time:
 | Tool | Description |
 |------|------------|
 | `get_case` | Full case by ID/slug: metadata plus complete (untruncated) plain-text `content`. Optional `offset`/`length` return a snippet instead (see below) |
-| `get_law_section` | Law text by book code + section (e.g. "BGB" + "823"), complete plain-text `content`. Supports the same `offset`/`length` snippet mode. `section` accepts the bare number or any prefix spelling (`§ 823`, `§823`, `Art. 20`, `Art 20`, `Artikel 20`), whatever spelling the book stores; only exact sections match (never `§ 1823` for `823`). A miss returns a `hint` showing how the book labels its sections |
+| `get_law_section` | Law text by book code + section (e.g. "BGB" + "823"), complete plain-text `content`. Supports the same `offset`/`length` snippet mode. `section` accepts the bare number or any prefix spelling (`§ 823`, `§823`, `Art. 20`, `Art 20`, `Artikel 20`), whatever spelling the book stores; only exact sections match (never `§ 1823` for `823`). A miss returns a `hint` showing how the book labels its sections. `book_code` accepts the common abbreviation (`AO`, `SGB V`, `BauGB`); the response names the stored code. If a law was replaced as a whole and both texts are stored (`SGB 9`, `SGB 9 2018`), the best match is tried first and the other one if it lacks the section (`also_tried` on a miss). An unknown code with a year (`EEG 2023`) lists the same law under its stored year first in `suggestions` |
 | `get_court` | Detailed court info: name, address, contact, case count |
 
 #### Text format
@@ -310,7 +317,7 @@ Both will be removed in a future release; clients should stop sending
 
 | Tool | Description | Backend |
 |------|-------------|---------|
-| `validate_citation` | Check if Aktenzeichen, ECLI, or § reference exists in the database | SQL |
+| `validate_citation` | Check if Aktenzeichen, ECLI, or § reference exists in the database. A file number found under another spelling is reported in `matched_as` | SQL |
 | `get_case_references` | Forward refs: which laws and cases does a decision cite? A law reference extracted before the latest revision of its book was imported is shown as the same section of the latest revision (when it still exists there) | SQL |
 | `get_citing_cases` | Reverse refs: which cases cite a given decision? | Elasticsearch |
 | `get_cases_for_law` | All cases interpreting a specific statute section; `sort=date|most_cited` (landmark first) | Elasticsearch |
