@@ -376,10 +376,10 @@ tool from an anonymous Claude connection: <code class="docutils literal notransl
 </thead>
 <tbody>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code></p></td>
-<td><p>Platform coverage summary: total cases, laws, courts, date ranges (cached for <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_PLATFORM_INFO_CACHE_TTL</span></code> seconds, default 300)</p></td>
+<td><p>Platform coverage summary: total cases, laws, courts, date ranges (fresh for <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_PLATFORM_INFO_CACHE_TTL</span></code> seconds, default 300; then served stale while it is rebuilt in the background)</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">list_courts</span></code></p></td>
-<td><p>Browse/filter courts by type, state, jurisdiction, level of appeal</p></td>
+<td><p>Browse/filter courts by type, state, jurisdiction, level of appeal; courts with the most decisions first. <code class="docutils literal notranslate"><span class="pre">case_count</span></code> comes from a cache with the lifetime of <code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code> and can lag behind <code class="docutils literal notranslate"><span class="pre">get_court</span></code></p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">list_law_books</span></code></p></td>
 <td><p>List available law books (BGB, StGB, GG, etc.) with section counts</p></td>

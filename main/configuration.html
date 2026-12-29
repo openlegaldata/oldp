@@ -472,7 +472,7 @@ CDN-cacheable.</p>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_PLATFORM_INFO_CACHE_TTL</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">300</span></code></p></td>
-<td><p>Seconds the <code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code> MCP response stays in the cache. Building it counts all cases, laws and references, which takes seconds on a large database, so a longer lifetime (e.g. <code class="docutils literal notranslate"><span class="pre">21600</span></code>) means fewer slow first calls; the counts then lag by up to that long.</p></td>
+<td><p>Seconds the <code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code> MCP response and the case counts per court (<code class="docutils literal notranslate"><span class="pre">list_courts</span></code>) count as fresh. Building them counts all cases, laws and references, which takes seconds on a large database. After that time the old value is still served and a background thread builds the new one, so only the first call on an empty cache waits; the counts lag by up to that long plus one build.</p></td>
 </tr>
 </tbody>
 </table>
