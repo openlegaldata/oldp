@@ -6,13 +6,15 @@ available on the platform before drilling into specific searches.
 The ``get_platform_info`` response is cached in the Django cache for
 ``MCP_PLATFORM_INFO_CACHE_TTL`` seconds (env
 ``DJANGO_MCP_PLATFORM_INFO_CACHE_TTL``) because it runs seven aggregate
-queries and the underlying counts change slowly.
+queries and the underlying counts change slowly. After that time the old
+response is still served while a background thread builds the new one (see
+``oldp.utils.refreshing_cache``), so no request waits for the queries except
+the very first one on an empty cache.
 """
 
 import logging
 
 from django.conf import settings
-from django.core.cache import cache
 from mcp_server import MCPToolset
 
 from oldp.apps.cases.models import Case
@@ -21,12 +23,13 @@ from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.monitoring import log_tool_call
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 from oldp.apps.references.models import Reference
+from oldp.utils.refreshing_cache import get_or_refresh
 
 logger = logging.getLogger("oldp.mcp.tools")
 
 # get_platform_info runs 7+ aggregate queries; the lifetime of the cached
 # response is the MCP_PLATFORM_INFO_CACHE_TTL setting.
-_PLATFORM_INFO_CACHE_KEY = "mcp:platform_info:v2"
+_PLATFORM_INFO_CACHE_KEY = "mcp:platform_info:v3"
 
 
 class PlatformTools(MCPToolset):
@@ -40,13 +43,11 @@ class PlatformTools(MCPToolset):
         Platform, including counts of cases, laws, courts, and references.
         Call this first to understand what data you can search and retrieve.
         """
-        cached = cache.get(_PLATFORM_INFO_CACHE_KEY)
-        if cached is not None:
-            return cached
-
-        info = self._build_platform_info()
-        cache.set(_PLATFORM_INFO_CACHE_KEY, info, settings.MCP_PLATFORM_INFO_CACHE_TTL)
-        return info
+        return get_or_refresh(
+            _PLATFORM_INFO_CACHE_KEY,
+            settings.MCP_PLATFORM_INFO_CACHE_TTL,
+            self._build_platform_info,
+        )
 
     @log_tool_call
     def whoami(self) -> dict:

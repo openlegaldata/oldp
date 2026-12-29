@@ -14,7 +14,9 @@ from django.core.cache import cache
 # v3: the entry no longer carries case or reference-target texts.
 CASE_DATA_KEY = "case_data_v3_%s"
 CASE_PUBLIC_MARKERS_KEY = "case_public_markers_%s"
-CASE_CONTENT_ANON_KEY = "case_content_anon_%s"
+# v2: the entry holds the sanitized HTML (``SanitizedHtml``), not the raw text
+# with markers, so a warm page view does not sanitize the decision again.
+CASE_CONTENT_ANON_KEY = "case_content_anon_v2_%s"
 
 
 def invalidate_case_cache(case_slug: str) -> None:

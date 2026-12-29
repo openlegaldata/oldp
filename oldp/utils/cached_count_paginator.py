@@ -6,14 +6,45 @@ from django.core.cache import cache
 from django.core.exceptions import EmptyResultSet
 from django.core.paginator import Paginator
 from django.utils.functional import cached_property
+from haystack.backends import BaseSearchQuery
 
 logger = logging.getLogger(__name__)
 
 CACHE_KEY_PREFIX = "paginator_count"
 
 
+def _search_fingerprint(query) -> str | None:
+    """Fingerprint of a Haystack ``SearchQuery``, or ``None`` for an ORM query.
+
+    ``str()`` of a Haystack query is only its query string. Everything
+    applied with ``narrow()`` (the selected facets of the search page, the
+    review-status filter of the search API) and the model restriction live
+    outside of it, so keying the count on ``str()`` alone made a search
+    with a facet share its total with the same search without one,
+    whichever of the two was counted first.
+    """
+    if not isinstance(query, BaseSearchQuery):
+        return None
+    models = sorted(
+        f"{model._meta.app_label}.{model._meta.model_name}"
+        for model in getattr(query, "models", ())
+    )
+    parts = [
+        query.build_query(),
+        "narrow=" + "\x1f".join(sorted(query.narrow_queries)),
+        "models=" + ",".join(models),
+        "within=%r" % (getattr(query, "within", None),),
+        "dwithin=%r" % (getattr(query, "dwithin", None),),
+    ]
+    return "search:" + "\x1e".join(parts)
+
+
 def _count_cache_key(queryset) -> str | None:
-    """Cache key derived from the queryset's SQL fingerprint.
+    """Cache key derived from the queryset's fingerprint.
+
+    For a Django queryset that is its SQL, for a Haystack ``SearchQuerySet``
+    the query string together with its narrow queries and models (see
+    :func:`_search_fingerprint`).
 
     Returns ``None`` when the queryset is provably empty and therefore has no
     SQL to fingerprint. Django raises ``EmptyResultSet`` from the compiler when
@@ -22,12 +53,14 @@ def _count_cache_key(queryset) -> str | None:
     section has no citations. That is control flow inside Django, not a
     failure, so it must not reach the caller's error path.
     """
-    try:
-        sql = str(queryset.query)
-    except EmptyResultSet:
-        return None
-    sql_hash = hashlib.md5(sql.encode()).hexdigest()
-    return f"{CACHE_KEY_PREFIX}:{sql_hash}"
+    fingerprint = _search_fingerprint(queryset.query)
+    if fingerprint is None:
+        try:
+            fingerprint = str(queryset.query)
+        except EmptyResultSet:
+            return None
+    digest = hashlib.md5(fingerprint.encode()).hexdigest()
+    return f"{CACHE_KEY_PREFIX}:{digest}"
 
 
 def cached_queryset_count(queryset) -> int:
@@ -38,8 +71,8 @@ def cached_queryset_count(queryset) -> int:
     ``SELECT COUNT(*) FROM references_reference`` examining **18.6 million
     rows** to return one number, at ~3.3s a call.
 
-    Keyed on the queryset SQL, so filtered and unfiltered variants cache
-    independently. The trade-off is that a reported total can lag by up to
+    Keyed on the queryset SQL (for a search: the query with its narrow
+    queries), so filtered and unfiltered variants cache independently. The trade-off is that a reported total can lag by up to
     ``CACHE_TTL`` — acceptable for list pagination, and the same trade-off
     ``CachedCountPaginator`` already makes for the page-number endpoints.
 

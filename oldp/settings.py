@@ -39,6 +39,9 @@ LAW_SYNONYMS = load_law_synonyms(os.environ.get("OLDP_LAW_SYNONYMS_FILE", ""))
 API_RATE_REGEX = r"^\d+/(s|sec|second|m|min|minute|h|hour|d|day)$"
 
 
+GZIP_MIDDLEWARE = "django.middleware.gzip.GZipMiddleware"
+
+
 class BaseConfiguration(Configuration):
     """Base configuration, all deployment configs (dev, prod, test, ...) inherits from this class."""
 
@@ -221,12 +224,19 @@ class BaseConfiguration(Configuration):
     ANON_CACHE_S_MAXAGE = values.IntegerValue(600)
     ANON_CACHE_MAX_AGE = values.IntegerValue(60)
 
+    # Compress responses in Django (``GZipMiddleware``). Turn it off when the
+    # web server in front (nginx, a CDN) compresses anyway: then the app
+    # spends CPU on every large response for nothing. With it off,
+    # ``_apply_dynamic_settings`` takes the middleware out of ``MIDDLEWARE``.
+    # Env: DJANGO_GZIP_ENABLED.
+    GZIP_ENABLED = values.BooleanValue(True)
+
     MIDDLEWARE = [
         # Runs last on the response phase (it's first in the list), so it
         # sees the final Vary/Set-Cookie set by Django and can normalize
         # them for CDN-friendly caching of anonymous responses.
         "oldp.utils.middleware.AnonymousPublicCacheMiddleware",
-        "django.middleware.gzip.GZipMiddleware",
+        GZIP_MIDDLEWARE,  # removed when GZIP_ENABLED is off
         "django.middleware.http.ConditionalGetMiddleware",
         # Simplified static file serving.
         # https://warehouse.python.org/project/whitenoise/
@@ -847,6 +857,14 @@ class BaseConfiguration(Configuration):
     #   ...) does not count, see oldp.apps.mcp.throttles.
     MCP_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
     MCP_TRUSTED_ANON_RATE = values.RegexValue("500/hour", regex=API_RATE_REGEX)
+    # - MCP_SETUP_RATE: connection setup (initialize, ping, tools/list, ...)
+    #   per IP address or per signed-in user. A bucket of its own, so that a
+    #   client that pings every few seconds does not use up the budget for
+    #   tool calls. Env: DJANGO_MCP_SETUP_RATE.
+    MCP_SETUP_RATE = values.RegexValue("5000/hour", regex=API_RATE_REGEX)
+    # Registrations of MCP clients for sign-in (POST /oauth/register/) per IP
+    # address. Env: DJANGO_MCP_DCR_RATE.
+    MCP_DCR_RATE = values.RegexValue("10/hour", regex=API_RATE_REGEX)
     # IP ranges (CIDR) of trusted MCP connector services, i.e. services that
     # relay the requests of many anonymous end users from a few addresses.
     # Anonymous requests from these ranges share one rate-limit bucket
@@ -951,7 +969,10 @@ class BaseConfiguration(Configuration):
             "CACHE_DISABLE",
             "DB_CONN_MAX_AGE",
             "ELASTICSEARCH_TIMEOUT",  # consumed by SearchBackend.__init__
+            "GZIP_ENABLED",
             "MCP_ANON_RATE",
+            "MCP_DCR_RATE",
+            "MCP_SETUP_RATE",
             "MCP_TRUSTED_ANON_CIDRS",
             "MCP_TRUSTED_ANON_RATE",
             "PROFILING_ENABLED",
@@ -973,6 +994,12 @@ class BaseConfiguration(Configuration):
                 "enriched": cls.API_ENRICHED_RATE,
             },
         }
+
+        # A new list per class, so a subclass never mutates its parent's.
+        if not cls.GZIP_ENABLED:
+            cls.MIDDLEWARE = [
+                name for name in cls.MIDDLEWARE if name != GZIP_MIDDLEWARE
+            ]
 
         # Fail at startup on a mistyped range rather than silently trusting
         # nothing (or the wrong network).
