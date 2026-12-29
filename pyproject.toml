@@ -88,7 +88,7 @@ dependencies = [
 "django-mcp-server>=0.5.7",
 # Stay on the MCP SDK 1.x line: mcp 2.0 moved ``FastMCP`` out of ``mcp.server``
 # and django-mcp-server does ``from mcp.server import FastMCP``.
-"mcp>=1.30.0,<2",
+"mcp>=1.30.0,<3",
 
 # OAuth2 for MCP connector authentication
 # https://django-oauth-toolkit.readthedocs.io/
