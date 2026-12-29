@@ -106,7 +106,7 @@ dev = [
   # which flags 7 pre-existing docs and breaks `make lint-check` on an unpinned
   # (latest) install. Bump deliberately + reformat docs.
   "ruff>=0.11.6,<0.15",
-  "selenium==3.141.0",
+  "selenium==4.55.0",
   "coverage>=4.5.1",
   "coveralls>=1.5.0",
 ]
