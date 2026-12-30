@@ -1,0 +1,27 @@
+{% load i18n %}
+{# The team of the user, its plan and what is left of the month (docs/usage.md). #}
+{% if team_budget %}
+<div class="card mb-3" id="team-budget">
+    <div class="card-body">
+        <h6 class="card-title">{% blocktrans with team=team_budget.team.name %}Team {{ team }}{% endblocktrans %}</h6>
+        {% if not team_budget.team.active %}
+        <p class="text-danger mb-2">{% trans "The access of your team is suspended. Requests to the API and the MCP server are refused." %}</p>
+        {% endif %}
+        <p class="mb-1">
+            {% blocktrans with plan=team_budget.plan.name %}Plan: {{ plan }}{% endblocktrans %}{% if team_budget.plan.rate_limit_per_hour %}
+            &middot; {% blocktrans with limit=team_budget.plan.rate_limit_per_hour %}{{ limit }} requests per hour{% endblocktrans %}{% endif %}
+        </p>
+        {% if team_budget.quota %}
+        <p class="mb-1">
+            {% if team_budget.quota.limit %}
+            {% blocktrans with used=team_budget.quota.used limit=team_budget.quota.limit %}{{ used }} of {{ limit }} requests used this month.{% endblocktrans %}
+            {% else %}
+            {% blocktrans with used=team_budget.quota.used %}{{ used }} requests this month.{% endblocktrans %}
+            {% endif %}
+            {% blocktrans with date=team_budget.quota.resets_on|date:"SHORT_DATE_FORMAT" %}The count starts again on {{ date }}.{% endblocktrans %}
+        </p>
+        {% endif %}
+        <p class="text-muted small mb-0">{% trans "All members of the team share this budget. Requests to the REST API and the MCP server count alike." %}</p>
+    </div>
+</div>
+{% endif %}

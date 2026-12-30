@@ -25,6 +25,7 @@ path the cookie-keying change was introduced to protect.
 
 import functools
 
+from django.conf import settings
 from django.views.decorators.cache import cache_page
 
 
@@ -55,6 +56,9 @@ def cache_page_for_anonymous(timeout, bypass=None):
     Authenticated requests execute the view directly, so a per-user response
     can neither be served from nor written to the shared anonymous entry.
 
+    The setting ``API_ANON_RESPONSE_CACHE`` switches the cache off altogether,
+    for deployments whose API has no anonymous access.
+
     Args:
         timeout: Cache lifetime in seconds.
         bypass: Optional callable taking the request. When it returns true the
@@ -70,7 +74,11 @@ def cache_page_for_anonymous(timeout, bypass=None):
 
         @functools.wraps(view_func)
         def _wrapped(request, *args, **kwargs):
-            if request_is_authenticated(request) or (bypass and bypass(request)):
+            if (
+                not getattr(settings, "API_ANON_RESPONSE_CACHE", True)
+                or request_is_authenticated(request)
+                or (bypass and bypass(request))
+            ):
                 return view_func(request, *args, **kwargs)
             return cached_view(request, *args, **kwargs)
 

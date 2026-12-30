@@ -1,0 +1,33 @@
+Guten Tag,
+
+für die E-Mail-Adresse {{ user.email }} wurde ein Zugang zu {{ site_name }} eingerichtet.
+
+Bitte legen Sie über diesen Link Ihr Passwort fest (gültig für {{ valid_days }} Tage):
+{{ set_password_url }}
+
+Danach können Sie sich anmelden und Ihre API-Tokens verwalten:
+{{ login_url }}
+
+Ist der Link abgelaufen, fordern Sie hier einen neuen an:
+{{ reset_url }}
+
+Mit freundlichen Grüßen
+{{ site_name }}
+
+--------------------------------------------------------------------------------
+
+Hello,
+
+an account at {{ site_name }} has been set up for the email address {{ user.email }}.
+
+Please set your password with this link (valid for {{ valid_days }} days):
+{{ set_password_url }}
+
+You can then sign in and manage your API tokens:
+{{ login_url }}
+
+If the link has expired, request a new one here:
+{{ reset_url }}
+
+Kind regards
+{{ site_name }}

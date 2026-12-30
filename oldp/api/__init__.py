@@ -1,5 +1,6 @@
 from django.conf import settings
 from drf_yasg import openapi
+from drf_yasg.generators import OpenAPISchemaGenerator
 from drf_yasg.views import get_schema_view
 from rest_framework.exceptions import NotFound
 from rest_framework.pagination import LimitOffsetPagination, PageNumberPagination
@@ -10,21 +11,53 @@ from oldp.utils.cached_count_paginator import (
     cached_queryset_count,
 )
 
-schema_view = get_schema_view(
-    openapi.Info(
-        title="Open Legal Data API",
+
+def api_info() -> openapi.Info:
+    """Return title, description and contact of the API documentation.
+
+    They name the site: ``SITE_TITLE``, ``SITE_EMAIL`` and ``API_TERMS_URL``
+    (``SITE_URL`` where that is empty).
+    """
+    title = settings.SITE_TITLE
+    url = getattr(settings, "API_TERMS_URL", "") or settings.SITE_URL
+    return openapi.Info(
+        title=f"{title} API",
         default_version="v1",
-        description="With the Open Legal Data API you can access various data from the legal domain, e.g. law text or "
+        description=f"With the {title} API you can access various data from the legal domain, e.g. law text or "
         "case files. The data may be used for semantic analysis or to create statistics. "
-        "For more information visit our website. https://openlegaldata.io/",
-        terms_of_service="https://openlegaldata.io/",
-        contact=openapi.Contact(email="hello@openlegaldata.io"),
+        f"For more information visit our website. {url}",
+        terms_of_service=url,
+        contact=openapi.Contact(email=settings.SITE_EMAIL),
         license=openapi.License(name="MIT License"),
-    ),
+    )
+
+
+class SchemaGenerator(OpenAPISchemaGenerator):
+    """Schema generator that reads the API's title from the settings.
+
+    drf-yasg hands the ``info`` given to ``get_schema_view`` to the
+    generator of every request; this one asks :func:`api_info` instead.
+    """
+
+    def __init__(self, info, *args, **kwargs):
+        super().__init__(api_info(), *args, **kwargs)
+
+
+# Kept for code that imports it; the schema views use ``api_info()``.
+API_INFO = api_info()
+
+schema_view = get_schema_view(
+    API_INFO,
     validators=["flex", "ssv"],
     public=True,
+    generator_class=SchemaGenerator,
     permission_classes=(DjangoModelPermissionsOrAnonReadOnly,),
 )
+
+
+def max_page_size() -> int:
+    """Largest page size a request may ask for (``API_MAX_PAGE_SIZE``)."""
+    return int(getattr(settings, "API_MAX_PAGE_SIZE", 1000))
 
 
 def _reject_deep_offset(request, max_offset):
@@ -45,8 +78,11 @@ def _reject_deep_offset(request, max_offset):
 class SmallResultsSetPagination(PageNumberPagination):
     page_size = 10
     page_size_query_param = "page_size"
-    max_page_size = 1000
     django_paginator_class = CachedCountPaginator
+
+    @property
+    def max_page_size(self):
+        return max_page_size()
 
     def paginate_queryset(self, queryset, request, view=None):
         _reject_deep_offset(request, settings.PAGINATE_UNTIL * self.max_page_size)
@@ -65,7 +101,10 @@ class SmallResultsSetPagination(PageNumberPagination):
 
 class CappedLimitOffsetPagination(LimitOffsetPagination):
     default_limit = 50
-    max_limit = 1000
+
+    @property
+    def max_limit(self):
+        return max_page_size()
 
     def paginate_queryset(self, queryset, request, view=None):
         _reject_deep_offset(request, settings.PAGINATE_UNTIL * self.max_limit)

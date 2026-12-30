@@ -12,15 +12,9 @@
     <h5>{% trans 'Manage Application API Tokens' %}</h5>
     <p class="text-muted">{% trans 'Create and manage multiple API tokens for different applications and services.' %}</p>
 
+    {% include "accounts/_team_budget.html" %}
 
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert {{ message.tags }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-            </div>
-        {% endfor %}
-    {% endif %}
+
 
     {% if new_token_key %}
     <div class="alert alert-success alert-dismissible fade show" role="alert">
@@ -83,9 +77,12 @@
             ➕ {% trans 'Create New Token' %}
         </a>
         {% endif %}
-        <a href="{% url 'account_api' %}" class="btn btn-outline-secondary">
+        {% url 'account_api' as personal_tokens_url %}
+        {% if personal_tokens_url %}
+        <a href="{{ personal_tokens_url }}" class="btn btn-outline-secondary">
             ← {% trans 'Back to Personal Tokens' %}
         </a>
+        {% endif %}
     </div>
 
     {% if tokens %}
@@ -154,7 +151,7 @@
 
     <div class="alert alert-info mt-4">
         <strong>{% trans 'Usage Example:' %}</strong>
-        <pre class="mb-0 mt-2" style="background: #f8f9fa; padding: 10px; border-radius: 4px;"><code>curl -H "Authorization: Token YOUR_TOKEN_HERE" https://de.openlegaldata.io/api/cases/</code></pre>
+        <pre class="mb-0 mt-2" style="background: #f8f9fa; padding: 10px; border-radius: 4px;"><code>curl -H "Authorization: Token YOUR_TOKEN_HERE" {{ site_url }}/api/cases/</code></pre>
     </div>
 
 </article>

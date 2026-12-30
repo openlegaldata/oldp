@@ -63,11 +63,51 @@ The `limits.*` values are read from the settings on every request, so changing o
 | `urls.whoami`, `urls.mcp` | `/api/whoami/`, `/mcp` | `SITE_URL` + URL route |
 | `urls.tokens`, `urls.signup`, `urls.profile` | API token page, sign-up, profile | `SITE_URL` + URL route |
 | `version` | installed oldp version | `oldp.__version__` |
+| `operator.<key>` | Details of whoever runs the site, e.g. `operator.name` | env `DJANGO_OPERATOR_<KEY>`, see [Operator details](#operator-details) |
 
 How the values are formatted:
 - **Language:** values are formatted in the page's language, set with an optional `language:` header (e.g. `language: de` next to `title:`). Without the header they follow the visitor's active language. A German page should set it, or an English-speaking visitor sees `1,000 pro hour`.
 - `.count` is localized with a thousands separator: `1,000` in English, `1.000` in German.
 - `.period` is the translated singular unit: `hour` in English, `Stunde` in German.
+
+### Operator details
+
+An imprint names whoever runs the site. So that the text of the page can be
+shared between deployments while the details differ, a page writes them as
+placeholders, and each deployment sets them in its environment: every
+variable `DJANGO_OPERATOR_<KEY>` is the placeholder `{{ operator.<key> }}`
+(lower case).
+
+```bash
+DJANGO_OPERATOR_NAME=Example e.V.
+DJANGO_OPERATOR_STREET=Main Street 1
+DJANGO_OPERATOR_CITY=12345 Sample Town
+DJANGO_OPERATOR_EMAIL=office@example.org
+```
+
+```markdown
+title: Imprint
+
+# Imprint
+
+{{ operator.name }}  
+{{ operator.street }}  
+{{ operator.city }}
+
+E-mail: [{{ operator.email }}](mailto:{{ operator.email }})
+```
+
+- The part after `DJANGO_OPERATOR_` is free (letters, digits, underscores):
+  set the details your pages use, for example `REPRESENTATIVE`,
+  `REGISTER_COURT`, `REGISTER_NUMBER`, `VAT_ID`, `PHONE`,
+  `RESPONSIBLE_FOR_CONTENT`.
+- A value is one line of text and is HTML-escaped. Lines and links are
+  written in the page, as above.
+- A variable that is unset or empty leaves its placeholder on the page as
+  written, like every unknown key: a missing detail is visible. Check the
+  rendered legal pages for `{{` before going live.
+- The values are read when the application starts; restart it after a
+  change.
 
 ### Rules
 

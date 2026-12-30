@@ -9,11 +9,12 @@ from django.forms.widgets import NumberInput
 from django.utils.translation import gettext_lazy as _
 from django_filters import FilterSet
 from django_filters.rest_framework import FilterSet as RESTFilterSet
+from django_filters.widgets import DateRangeWidget
 
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.models import Court, State
 from oldp.apps.laws.models import Law
-from oldp.apps.lib.filters import LazyOrderingFilter
+from oldp.apps.lib.filters import LazyOrderingFilter, use_plain_select
 from oldp.apps.lib.widgets import (
     AutocompleteWidget,
     BootstrapDateRangeWidget,
@@ -208,6 +209,29 @@ class CaseFilter(BaseCaseFilter):
             queryset=State.objects.all().only("id", "name"),
         )
         # self.filters.get('has_reference_to_law').field.widget = VisibleIfSetInput(model=Law, model_related='book')
+
+
+class PlainCaseFilter(CaseFilter):
+    """The front-end filters with plain HTML widgets.
+
+    For a layout without JavaScript (the replica layout): the court and the
+    state are ordinary selects in place of the autocomplete fields, the
+    jurisdiction and the level of appeal too, and the dates are two date
+    inputs.
+    """
+
+    def __init__(self, **kwargs):
+        super().__init__(**kwargs)
+        use_plain_select(
+            self.filters["court"], Court.objects.only("id", "name").order_by("name")
+        )
+        use_plain_select(
+            self.filters["court__state"],
+            State.objects.only("id", "name").order_by("name"),
+        )
+        use_plain_select(self.filters["court__jurisdiction"])
+        use_plain_select(self.filters["court__level_of_appeal"])
+        self.filters["date"].field.widget = DateRangeWidget(attrs={"type": "date"})
 
 
 class CaseAPIFilter(RESTFilterSet, BaseCaseFilter):

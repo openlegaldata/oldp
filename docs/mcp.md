@@ -57,6 +57,14 @@ The server implements OAuth 2.0 with PKCE and Dynamic Client Registration (RFC 7
 
 The consent screen shown at `/oauth/authorize/` overrides django-oauth-toolkit's default template with `oldp/assets/templates/oauth2_provider/authorize.html` (OLDP micro layout, styles in `scss/oldp/_oauth.scss`). The template lives in the project template dir rather than the `mcp` app because `oauth2_provider` precedes `oldp.apps.mcp` in `INSTALLED_APPS`, so an app-level override would be shadowed.
 
+An OAuth access token or API token of an account that has been deactivated is rejected with `401`.
+
+### Closed servers
+
+A deployment can close the endpoint to anonymous clients with `DJANGO_MCP_REQUIRE_AUTH=True` (always on in [replica mode](replica.md)). Every request without credentials, including `initialize` and `tools/list`, then gets HTTP 401 with the `WWW-Authenticate` challenge described below, so a client starts the OAuth flow before it sees anything. The `200` tool-result challenge for ChatGPT is not used in this mode. Dynamic Client Registration stays open, but only for clients that use the authorization-code flow.
+
+`DJANGO_MCP_DISABLED_TOOLS` takes individual tools off a server, for example `submit_feedback` where there is no team to receive it.
+
 ### Sign-in for write tools
 
 The endpoint is open to anonymous callers. A `tools/call` of a tool that
@@ -403,6 +411,7 @@ Example response for an anonymous Claude connector user:
     "remaining": 288,
     "retry_after_seconds": null
   },
+  "plan": null,
   "upgrade": {
     "action": "sign_up",
     "url": "https://de.openlegaldata.io/accounts/signup/",
@@ -412,8 +421,9 @@ Example response for an anonymous Claude connector user:
 }
 ```
 
-- `tier`: `anonymous`, `registered` (default signed-in budget), `enriched` (profile-completion bonus) or `custom` (per-token limit set by an admin).
-- `bucket`: `shared` when all anonymous users of the connector share one budget (requests from a trusted connector range), `ip` for other anonymous clients, `user` for signed-in users (shared between MCP and the REST API).
+- `tier`: `anonymous`, `registered` (default signed-in budget), `enriched` (profile-completion bonus), `plan` (the hourly rate of the plan of the user's team) or `custom` (per-token limit set by an admin).
+- `bucket`: `shared` when all anonymous users of the connector share one budget (requests from a trusted connector range), `ip` for other anonymous clients, `user` for signed-in users (shared between MCP and the REST API), `team` when all members of the user's team share the budget.
+- `plan` (not in the example above) is `null` unless the user is in a team. It then holds the team, the plan and the monthly quota with the requests used and left; see [Teams, plans and request counting](usage.md#what-a-client-sees). Connection setup (`initialize`, `tools/list`, `ping`, notifications) does not count against a monthly quota; tool calls do, `whoami` included.
 - `used` / `remaining` count HTTP requests in the sliding window, including the `whoami` call itself. `retry_after_seconds` is set only when nothing is left.
 - `upgrade` suggests `sign_up` to anonymous callers and `complete_profile` to signed-in users without the bonus; it is `null` otherwise.
 

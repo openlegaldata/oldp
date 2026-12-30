@@ -13,7 +13,12 @@ The decorator is designed to:
 * never raise when the wrapped tool raises — the tool's own exception is
   always re-raised so the MCP runtime can map it to a tool-level error,
 * redact or summarise potentially large arguments (content text, query
-  strings over 200 characters) so logs stay manageable.
+  strings over 200 characters) so logs stay manageable,
+* log no argument values and no error texts at all where
+  ``LOG_QUERY_TEXT`` is off: then a line tells which tool ran for whom,
+  how long it took and how much it returned, and nothing about the query,
+* log nothing for a call that worked where ``LOG_REQUESTS`` is off, and a
+  failed call without the identity of the caller.
 
 The module also exposes ``get_auth_state(request)`` which returns a short
 string ("anon", "user:<pk>", or "oauth:<client_id>") used both for logs and
@@ -26,6 +31,14 @@ import functools
 import logging
 import time
 from typing import Any, Callable
+
+from oldp.utils.log_privacy import (
+    HIDDEN,
+    caller_for_log,
+    query_text_logged,
+    requests_logged,
+    traceback_without_message,
+)
 
 logger = logging.getLogger("oldp.mcp.tools")
 
@@ -88,6 +101,9 @@ def _summarise_result(result: Any) -> str:
     """
     if isinstance(result, dict):
         if "error" in result:
+            if not query_text_logged():
+                # Error texts name what was asked for ("No case with ...").
+                return "error=yes"
             return f"error={result['error'][:80]!r}"
         parts = []
         if "total" in result:
@@ -132,18 +148,36 @@ def log_tool_call(fn: Callable) -> Callable:
             f"{k}={_summarise_value(v)}" for k, v in sorted(kwargs.items())
         )
         call_summary = ", ".join(p for p in (arg_summary, kwarg_summary) if p)
+        hide = not query_text_logged()
+        if hide and call_summary:
+            call_summary = HIDDEN
 
-        logger.info(
-            "mcp_tool_start tool=%s auth=%s args=%s",
-            tool_name,
-            auth_state,
-            call_summary or "-",
-        )
+        per_request = requests_logged()
+        if per_request:
+            logger.info(
+                "mcp_tool_start tool=%s auth=%s args=%s",
+                tool_name,
+                auth_state,
+                call_summary or "-",
+            )
+        else:
+            auth_state = caller_for_log(auth_state)
 
         try:
             result = fn(self, *args, **kwargs)
         except Exception as exc:
             duration_ms = (time.perf_counter() - start) * 1000.0
+            if hide:
+                # The message of the exception can quote the arguments.
+                logger.error(
+                    "mcp_tool_error tool=%s auth=%s duration_ms=%.1f error=%s\n%s",
+                    tool_name,
+                    auth_state,
+                    duration_ms,
+                    exc.__class__.__name__,
+                    traceback_without_message(exc),
+                )
+                raise
             logger.error(
                 "mcp_tool_error tool=%s auth=%s duration_ms=%.1f error=%s",
                 tool_name,
@@ -154,14 +188,15 @@ def log_tool_call(fn: Callable) -> Callable:
             )
             raise
 
-        duration_ms = (time.perf_counter() - start) * 1000.0
-        logger.info(
-            "mcp_tool_end tool=%s auth=%s duration_ms=%.1f result=%s",
-            tool_name,
-            auth_state,
-            duration_ms,
-            _summarise_result(result),
-        )
+        if per_request:
+            duration_ms = (time.perf_counter() - start) * 1000.0
+            logger.info(
+                "mcp_tool_end tool=%s auth=%s duration_ms=%.1f result=%s",
+                tool_name,
+                auth_state,
+                duration_ms,
+                _summarise_result(result),
+            )
         return result
 
     return wrapper

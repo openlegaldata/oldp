@@ -111,6 +111,23 @@ class DynamicClientRegistrationView(APIView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        if (
+            getattr(settings, "MCP_REQUIRE_AUTH", False)
+            and "authorization_code" not in grant_types
+        ):
+            # A closed server (docs/replica.md) serves signed-in users only.
+            # A client_credentials token belongs to no user, so such a client
+            # could never use it.
+            return Response(
+                {
+                    "error": "invalid_client_metadata",
+                    "error_description": (
+                        "grant_types must include authorization_code"
+                    ),
+                },
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         if isinstance(redirect_uris, list):
             redirect_uris_str = "\n".join(redirect_uris)
         else:

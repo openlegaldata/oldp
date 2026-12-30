@@ -278,6 +278,153 @@ class ThrottleLoggingTests(TestCase):
         self.assertTrue(any("mcp_throttle_hit" in line for line in cm.output))
 
 
+@override_settings(LOG_QUERY_TEXT=False)
+class LogToolCallWithoutQueryTextTests(TestCase):
+    """``LOG_QUERY_TEXT`` off: who called which tool, not what was asked."""
+
+    MARKER = "zzqueryzz"
+
+    def _call(self, tool, *args, **kwargs):
+        instance = SimpleNamespace(
+            request=SimpleNamespace(
+                user=SimpleNamespace(is_authenticated=True, pk=7), auth=None
+            )
+        )
+        with self.assertLogs("oldp.mcp.tools", level="INFO") as cm:
+            try:
+                tool(instance, *args, **kwargs)
+            except RuntimeError:
+                pass
+        return "\n".join(cm.output)
+
+    def test_arguments_are_not_logged(self):
+        @log_tool_call
+        def search_cases(self, query: str, court: str = "", limit: int = 10) -> dict:
+            return {"total": 3, "results": [1, 2, 3]}
+
+        output = self._call(search_cases, self.MARKER, court=self.MARKER, limit=5)
+
+        self.assertNotIn(self.MARKER, output)
+        self.assertNotIn("limit=", output)
+        self.assertIn("mcp_tool_start tool=search_cases auth=user:7", output)
+        self.assertIn("args=<not logged>", output)
+        self.assertIn("mcp_tool_end tool=search_cases auth=user:7", output)
+        self.assertIn("duration_ms=", output)
+        self.assertIn("total=3 results=3", output)
+
+    def test_call_without_arguments_is_marked_as_such(self):
+        @log_tool_call
+        def whoami(self) -> dict:
+            return {"ok": True}
+
+        self.assertIn("args=-", self._call(whoami))
+
+    def test_error_text_of_a_result_is_not_logged(self):
+        marker = self.MARKER
+
+        @log_tool_call
+        def get_case(self, slug: str) -> dict:
+            return {"error": f"No case with slug {marker}"}
+
+        output = self._call(get_case, slug=self.MARKER)
+
+        self.assertNotIn(self.MARKER, output)
+        self.assertIn("result=error=yes", output)
+
+    def test_exception_is_logged_without_its_message(self):
+        marker = self.MARKER
+
+        @log_tool_call
+        def search_laws(self, query: str) -> dict:
+            raise RuntimeError(f"cannot parse {marker}")
+
+        output = self._call(search_laws, query=self.MARKER)
+
+        self.assertNotIn(self.MARKER, output)
+        self.assertIn("mcp_tool_error tool=search_laws auth=user:7", output)
+        self.assertIn("error=RuntimeError", output)
+        self.assertIn("in search_laws", output)  # the stack is kept
+
+    @override_settings(LOG_QUERY_TEXT=True)
+    def test_default_logs_arguments_and_messages(self):
+        marker = self.MARKER
+
+        @log_tool_call
+        def search_laws(self, query: str) -> dict:
+            raise RuntimeError(f"cannot parse {marker}")
+
+        output = self._call(search_laws, query=self.MARKER)
+
+        self.assertIn(f"args=query='{self.MARKER}'", output)
+        self.assertIn(f"cannot parse {self.MARKER}", output)
+
+
+@override_settings(LOG_REQUESTS=False)
+class LogToolCallWithoutRequestLinesTests(TestCase):
+    """``LOG_REQUESTS`` off: nothing per call, and nobody is named."""
+
+    def _instance(self):
+        return SimpleNamespace(
+            request=SimpleNamespace(
+                user=SimpleNamespace(is_authenticated=True, pk=7), auth=None
+            )
+        )
+
+    def test_a_call_that_works_logs_nothing(self):
+        @log_tool_call
+        def my_tool(self, query: str = "") -> dict:
+            return {"total": 3, "results": [1, 2, 3]}
+
+        with self.assertNoLogs("oldp.mcp.tools", level="INFO"):
+            result = my_tool(self._instance(), query="x")
+
+        self.assertEqual(result["total"], 3)
+
+    def test_a_call_that_fails_is_logged_without_the_caller(self):
+        @log_tool_call
+        def my_tool(self) -> dict:
+            raise RuntimeError("boom")
+
+        with self.assertLogs("oldp.mcp.tools", level="INFO") as cm:
+            with self.assertRaises(RuntimeError):
+                my_tool(self._instance())
+
+        joined = "\n".join(cm.output)
+        self.assertIn("mcp_tool_error tool=my_tool auth=user ", joined)
+        self.assertNotIn("user:7", joined)
+        self.assertNotIn("mcp_tool_start", joined)
+
+    def test_a_rate_limit_hit_is_logged_without_the_caller(self):
+        from oldp.apps.mcp.throttles import MCPAnonThrottle, MCPUserThrottle
+
+        for throttle_class in (MCPAnonThrottle, MCPUserThrottle):
+            throttle = throttle_class()
+            throttle.num_requests = 1
+            throttle.duration = 60
+            throttle.history = [1]
+            throttle.now = 0.0
+            throttle.key = "throttle_user_7"
+            with self.assertLogs("oldp.mcp.throttle", level="WARNING") as cm:
+                try:
+                    throttle.throttle_failure()
+                except Exception:
+                    pass
+            joined = "\n".join(cm.output)
+            self.assertIn("mcp_throttle_hit", joined)
+            self.assertNotIn("throttle_user_7", joined)
+
+    @override_settings(LOG_REQUESTS=True)
+    def test_with_the_setting_on_the_caller_is_named(self):
+        @log_tool_call
+        def my_tool(self) -> dict:
+            return {}
+
+        with self.assertLogs("oldp.mcp.tools", level="INFO") as cm:
+            my_tool(self._instance())
+
+        self.assertIn("auth=user:7", "\n".join(cm.output))
+
+
 @override_settings(MCP_TRUSTED_ANON_CIDRS=["160.79.104.0/21"])
 class TrustedIPCachingTests(TestCase):
     """Verify that the trusted-range check is memoised for perf."""

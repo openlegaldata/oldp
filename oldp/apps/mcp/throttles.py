@@ -27,6 +27,7 @@ from django.conf import settings
 from rest_framework.throttling import BaseThrottle, SimpleRateThrottle
 
 from oldp.api.throttling import TokenUserRateThrottle
+from oldp.utils.log_privacy import caller_for_log
 
 logger = logging.getLogger("oldp.mcp.throttle")
 
@@ -235,7 +236,7 @@ class MCPAnonThrottle(SimpleRateThrottle):
             "mcp_throttle_hit scope=%s rate=%s bucket=%s",
             self.scope,
             self.rate,
-            self.describe_bucket(getattr(self, "key", None)),
+            caller_for_log(self.describe_bucket(getattr(self, "key", None))),
         )
         return super().throttle_failure()
 
@@ -249,12 +250,19 @@ class MCPUserThrottle(TokenUserRateThrottle):
     request to either surface consumes the same quota, and the account
     dashboard shows the combined consumption.
 
+    Requests are counted under the surface ``mcp``.
+
     Connection setup (:func:`is_connection_setup_request`) counts against a
-    setup bucket per user (``MCP_SETUP_RATE``) instead. A client that pings
-    every few seconds would otherwise use up the user's whole budget and lock
-    them out of the REST API as well. An account whose rate is 0 stays
-    blocked for everything.
+    setup bucket per user (``MCP_SETUP_RATE``) instead, and is not counted
+    for the usage report or a monthly quota. A client that pings every few
+    seconds would otherwise use up the user's whole budget and lock them out
+    of the REST API as well. An account whose rate is 0 stays blocked for
+    everything, and so does a member of a suspended team.
     """
+
+    def surface_of(self, request, view):
+        """Return ``"mcp"``, or ``None`` for connection setup."""
+        return None if is_connection_setup_request(request) else "mcp"
 
     def allow_request(self, request, view):
         """Send connection setup to the user's setup bucket, the rest on."""
@@ -263,6 +271,7 @@ class MCPUserThrottle(TokenUserRateThrottle):
             and request.user.is_authenticated
             and is_connection_setup_request(request)
         ):
+            self.refuse_suspended(request)
             rate, _tier = self.resolve_rate(request)
             if rate is None or self.parse_rate(rate)[0]:
                 return allow_from_bucket(
@@ -276,7 +285,7 @@ class MCPUserThrottle(TokenUserRateThrottle):
             "mcp_throttle_hit scope=%s rate=%s key=%s",
             self.scope,
             getattr(self, "rate", None) or self.get_rate(),
-            getattr(self, "key", None),
+            caller_for_log(getattr(self, "key", None)),
         )
         return super().throttle_failure()
 

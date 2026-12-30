@@ -129,6 +129,96 @@ def security_schemes(tool_name: str) -> list[dict]:
     return OPTIONAL_SIGN_IN
 
 
+def remove_disabled_tools(server=None) -> list[str]:
+    """Take the tools named in ``MCP_DISABLED_TOOLS`` off the server.
+
+    A removed tool is neither listed by ``tools/list`` nor callable. A
+    replica uses this for ``submit_feedback``.
+
+    Args:
+        server: The ``DjangoMCP`` server to change. Defaults to
+            django-mcp-server's global server, which serves ``/mcp``.
+
+    Returns:
+        Names of the tools that were removed. A name that matches no
+        registered tool is logged and skipped, so a typo does not go
+        unnoticed.
+    """
+    from django.conf import settings
+
+    if server is None:
+        from mcp_server.djangomcp import global_mcp_server
+
+        server = global_mcp_server
+
+    manager = server._tool_manager
+    removed = []
+    for name in getattr(settings, "MCP_DISABLED_TOOLS", None) or []:
+        if manager.get_tool(name) is None:
+            logger.warning("MCP_DISABLED_TOOLS names an unknown tool: %r", name)
+            continue
+        manager.remove_tool(name)
+        removed.append(name)
+    return removed
+
+
+def platform_name() -> str:
+    """Return the name the MCP server gives the platform.
+
+    ``MCP_PLATFORM_NAME``, or the site title where that is empty (as on a
+    replica, which runs under its own name).
+    """
+    from django.conf import settings
+
+    return getattr(settings, "MCP_PLATFORM_NAME", "") or settings.SITE_TITLE
+
+
+def server_name() -> str:
+    """Return the server name of the MCP handshake (``serverInfo.name``).
+
+    ``MCP_SERVER_NAME``, or a name made from the site title where that is
+    empty: lower case, words joined by hyphens.
+    """
+    from django.conf import settings
+    from django.utils.text import slugify
+
+    return (
+        getattr(settings, "MCP_SERVER_NAME", "")
+        or slugify(settings.SITE_TITLE)
+        or "mcp-server"
+    )
+
+
+def apply_server_identity(server=None) -> str:
+    """Give the MCP server the configured name and instructions.
+
+    django-mcp-server creates its global server from
+    ``DJANGO_MCP_GLOBAL_SERVER_CONFIG`` when it is imported. This sets the
+    name from :func:`server_name` and takes the instructions from the
+    settings as they are now.
+
+    Args:
+        server: The ``DjangoMCP`` server to change. Defaults to
+            django-mcp-server's global server, which serves ``/mcp``.
+
+    Returns:
+        The name that was set.
+    """
+    from django.conf import settings
+
+    if server is None:
+        from mcp_server.djangomcp import global_mcp_server
+
+        server = global_mcp_server
+
+    name = server_name()
+    server._mcp_server.name = name
+    config = getattr(settings, "DJANGO_MCP_GLOBAL_SERVER_CONFIG", None) or {}
+    if "instructions" in config:
+        server._mcp_server.instructions = config["instructions"]
+    return name
+
+
 def apply_tool_annotations(server=None) -> list[str]:
     """Set ``title``, ``annotations`` and ``securitySchemes`` on all tools.
 

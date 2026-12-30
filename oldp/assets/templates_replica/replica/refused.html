@@ -1,0 +1,16 @@
+{% extends 'layout_replica.html' %}
+{% load i18n %}
+
+{% block head_title %}{% trans 'Not available' %}{% endblock %}
+
+{% block content %}
+<section>
+    <h1>{% if status == 429 %}{% trans 'Too many requests' %}{% else %}{% trans 'Not available' %}{% endif %}</h1>
+    {% if message %}
+        <p>{{ message }}</p>
+    {% else %}
+        <p>{% trans 'The request limit of your account is reached. Please try again later.' %}</p>
+    {% endif %}
+    {% if site_email %}<p><a href="mailto:{{ site_email }}">{{ site_email }}</a></p>{% endif %}
+</section>
+{% endblock %}

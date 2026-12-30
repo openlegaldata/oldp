@@ -79,6 +79,10 @@ how the pieces fit together. OLDP is the core of a small ecosystem of projects â
 
    configuration
    deployment
+   replica
+   snapshots
+   snapshot-fields
+   usage
    elasticsearch
    sitemap-xml
    data-repairs

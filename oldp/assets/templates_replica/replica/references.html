@@ -1,0 +1,30 @@
+{% load i18n %}{% load reference_tags %}
+{% comment %}
+    What a document cites. Context: item (a case or a law). A citation that
+    is assigned to a document links to it; the others are listed as text.
+{% endcomment %}
+<section class="replica-references" id="refs">
+    <h2>{% trans 'References' %}</h2>
+    {% split_by_assignment item.get_grouped_references as groups %}
+    {% if groups.assigned or groups.unassigned %}
+        {% if groups.assigned %}
+        <ul class="replica-reference-list">
+            {% for ref_group in groups.assigned %}{% with ref=ref_group|first %}
+                <li><a href="{{ ref.get_absolute_url }}">{{ ref.get_title }}</a>{% if ref_group|length > 1 %} <span class="badge">{{ ref_group|length }}x</span>{% endif %}</li>
+            {% endwith %}{% endfor %}
+        </ul>
+        {% endif %}
+        {% if groups.unassigned %}
+        <details{% if not groups.assigned %} open{% endif %}>
+            <summary>{% trans 'Not assigned' %} ({{ groups.unassigned|length }})</summary>
+            <ul class="replica-reference-list">
+                {% for ref_group in groups.unassigned %}{% with ref=ref_group|first %}
+                    <li>{{ ref.get_title }}{% if ref_group|length > 1 %} <span class="badge">{{ ref_group|length }}x</span>{% endif %}</li>
+                {% endwith %}{% endfor %}
+            </ul>
+        </details>
+        {% endif %}
+    {% else %}
+        <p class="text-muted">{% trans 'This document does not contain any references.' %}</p>
+    {% endif %}
+</section>

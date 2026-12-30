@@ -1,0 +1,24 @@
+{% comment %}
+    One facet of the search as a list of links. Context: facet (an entry of
+    search_facets, may be missing), label.
+{% endcomment %}
+{% if facet %}
+<div class="replica-facet">
+    <strong>{{ label }}</strong>
+    <ul>
+        {% for choice in facet.choices|slice:':8' %}
+            <li><a {% if choice.selected %}class="current" aria-current="true" {% endif %}href="{{ choice.url }}">{{ choice.value }}</a> <span>{{ choice.count }}</span></li>
+        {% endfor %}
+    </ul>
+    {% if facet.choices|length > 8 %}
+    <details>
+        <summary>+ {{ facet.choices|length|add:'-8' }}</summary>
+        <ul>
+            {% for choice in facet.choices|slice:'8:' %}
+                <li><a {% if choice.selected %}class="current" aria-current="true" {% endif %}href="{{ choice.url }}">{{ choice.value }}</a> <span>{{ choice.count }}</span></li>
+            {% endfor %}
+        </ul>
+    </details>
+    {% endif %}
+</div>
+{% endif %}

@@ -115,3 +115,22 @@ def render_page(slug: str) -> dict:
         "title": fill_placeholders(page["title"], variables, html=False),
         "html": mark_safe(fill_placeholders(page["html"], variables, html=True)),
     }
+
+
+#: Slugs of the legal pages a layout links to in its footer, in this order.
+LEGAL_PAGE_SLUGS = ("imprint", "privacy", "terms")
+
+
+def legal_pages() -> list[tuple[str, str]]:
+    """Return ``(slug, title)`` of the legal pages that exist as markdown files.
+
+    Used by the replica layout for its footer links, so a link only appears
+    for a page the deployment actually provides.
+    """
+    pages = []
+    for slug in LEGAL_PAGE_SLUGS:
+        try:
+            pages.append((slug, render_page(slug)["title"]))
+        except PageNotFound:
+            continue
+    return pages

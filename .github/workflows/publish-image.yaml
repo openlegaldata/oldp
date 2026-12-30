@@ -1,0 +1,37 @@
+name: Publish build
+
+# Publishes an image for a commit without making a release, so that every
+# build a deployment may run can be pulled from the registry:
+#
+# - every push to main (the release workflow builds its own version-bump
+#   commit, so that one is skipped here);
+# - on demand for any branch, tag or commit, e.g. a hotfix branch.
+#
+# The image is tagged with the full commit id. Deployments pin the digest
+# that the run prints in its summary.
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: 'Branch, tag or commit to build (default: the branch selected above)'
+        required: false
+        type: string
+        default: ''
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    name: Image
+    if: >-
+      github.event_name != 'push' ||
+      !startsWith(github.event.head_commit.message, 'chore: bump version to ')
+    uses: ./.github/workflows/build-image.yaml
+    with:
+      ref: ${{ inputs.ref || github.sha }}

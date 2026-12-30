@@ -20,6 +20,7 @@ Set `DJANGO_CONFIGURATION` to one of:
 | `DevConfiguration` | Local development (default). `DEBUG=True`, verbose logging. |
 | `ProdConfiguration` | Production. Requires `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, etc. |
 | `TestConfiguration` | Automated tests. Uses SQLite and a mock Elasticsearch backend by default. |
+| `ReplicaConfiguration` | A read-only API and MCP server for signed-in users, without website, admin or signup. Requires `DJANGO_SECRET_KEY`, `DJANGO_ALLOWED_HOSTS`, `DJANGO_SITE_URL` and `DJANGO_MARKDOWN_PAGES_DIR`, and fixes a number of settings that the environment cannot change. See [Replica mode](replica.md). |
 
 ```bash
 export DJANGO_SETTINGS_MODULE=oldp.settings
@@ -35,7 +36,7 @@ package instead — see [The OLDP ecosystem](ecosystem.md) and the
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
 | `DJANGO_SETTINGS_MODULE` | `oldp.settings` | Tells Django which settings file to use (Python path syntax). |
-| `DJANGO_CONFIGURATION` | `DevConfiguration` | Predefined settings class: `DevConfiguration`, `ProdConfiguration` or `TestConfiguration`. |
+| `DJANGO_CONFIGURATION` | `DevConfiguration` | Predefined settings class: `DevConfiguration`, `ProdConfiguration`, `TestConfiguration` or `ReplicaConfiguration`. |
 | `DJANGO_SECRET_KEY` | `None` | Set this to a secret value in production mode. |
 | `DJANGO_DEBUG` | `True` | Enable to show debugging messages and errors. |
 | `DJANGO_ADMINS` | `Admin,admin@openlegaldata.io` | Format: `Foo,foo@site.com;Bar,bar@site.com` |
@@ -46,12 +47,35 @@ package instead — see [The OLDP ecosystem](ecosystem.md) and the
 | `DJANGO_TIME_ZONE` | `UTC` | Time zone. |
 | `DJANGO_TOP_LAW_BOOKS` | (empty) | Comma-separated `LawBook` slugs surfaced as "top books" on `/law/`, in the order listed. Empty hides the top block. Example: `gg,bgb,stgb,hgb,estg` |
 
+## Build identity
+
+Reported by [`GET /api/version/`](api/api-overview.md#version), to accounts
+with the permission to read it. Unlike the other variables these two have no
+`DJANGO_` prefix.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `OLDP_GIT_SHA` | (empty) | Commit the image was built from. Set inside the image by the `GIT_SHA` build argument (`docker build --build-arg GIT_SHA=$(git rev-parse HEAD)`); the published images have it. Not something a deployment sets. |
+| `OLDP_IMAGE_DIGEST` | (empty) | Digest of the running image (`sha256:` followed by 64 hex digits). An image cannot know its own digest, so a deployment that pins the image by digest passes the same value to the container. See [Docker](docker.md#published-images). |
+
+A value that is not a commit id or a digest is reported as `null`.
+
 ## Database
 
 | Variable name | Default value | Comment |
 | ------------- | ------------- | ------- |
 | `DATABASE_URL` | `mysql://oldp:oldp@127.0.0.1/oldp` | Database connection (usually MySQL or SQLite). |
 | `DJANGO_DB_CONN_MAX_AGE` | `0` | Seconds a database connection is kept open and reused by later requests of the same worker thread (`CONN_MAX_AGE`). `0` opens a new connection per request. In production a value like `60` saves the connect and session setup on every request; the database then holds up to one connection per worker thread (workers × threads), so keep that below its `max_connections`. Reused connections are checked before use (`CONN_HEALTH_CHECKS`). |
+
+## Snapshots of the public data
+
+For a server that exports the public data to [replicas](replica.md), and for
+the replicas. See [Snapshots](snapshots.md).
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_SNAPSHOT_CAPTURE_CHANGES` | `False` | Record every change to an exported table with database triggers, so that deltas can be exported. Switch it on only on the server that exports. `migrate` then installs and updates the triggers; the database user needs the `TRIGGER` privilege. |
+| `DJANGO_SNAPSHOT_MAX_DELETE_SHARE` | `0.05` | Replica: share of the cases, laws, law books or courts that one delta may remove before `apply_public_snapshot` refuses it (`--force` overrides). |
 
 ## Elasticsearch
 
@@ -104,6 +128,16 @@ The rate values end up in `REST_FRAMEWORK["DEFAULT_THROTTLE_RATES"]` (`anon`, `u
 
 A single API token can get its own hourly limit in the admin (`APIToken.rate_limit`), which takes precedence over these rates. The anonymous MCP rates are separate, see `DJANGO_MCP_ANON_RATE` and `DJANGO_MCP_TRUSTED_ANON_RATE` below.
 
+### Teams, plans and request counting
+
+Users can be grouped into teams whose plan sets an hourly rate and a monthly quota for all members together; see [Teams, plans and request counting](usage.md). The order of the hourly rates is: the token's own limit, the plan of the user's team, the rate for completed profiles, `DJANGO_API_USER_RATE`.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_USAGE_METERING_ENABLED` | `False` | Count the requests of signed-in users per user, team, day and surface, and enforce the monthly quota of a team's plan. Always on in [replica mode](replica.md). |
+| `DJANGO_USAGE_REDIS_URL` | (empty) | Redis for the counters, e.g. `redis://usage-redis:6379/0`. It must never evict keys, so it cannot be the Redis of the cache. Empty: the counters live in the memory of the process (tests, one-process development server). Required in replica mode. |
+| `DJANGO_API_TOKENS_PER_USER_DEFAULT` | `5` | API tokens a user may create, unless the user or the plan of the user's team has its own limit. |
+
 ## REST API search access
 
 | Variable name | Default value | Comment |
@@ -119,6 +153,21 @@ Only these two REST endpoints are affected. The citation graph endpoints have [t
 | `DJANGO_API_CITATIONS_REQUIRE_AUTH` | `False` | Set to `True` to restrict the citation graph endpoints to signed-in users (API token or session): `references/`, `citing_cases/` and `citing_laws/` below `/api/cases/<id>/` and `/api/laws/<id>/`, and the flat `/api/references/`. Requests without credentials get `401` with code `citations_authentication_required` and a message that says how to sign up and send a token. |
 
 Everything else stays as it is: the case and law endpoints themselves, `/api/citations/validate/`, the citations shown on the website, and the citation tools of the MCP server (see `DJANGO_MCP_SEARCH_REQUIRE_AUTH` below for those that query Elasticsearch). The switch is independent of `DJANGO_API_SEARCH_REQUIRE_AUTH`, so with only this one on, the search filters `cited_law_book`, `cited_law_section` and `cited_case` still work without an account. As with the search switch, results cached earlier are not served to anonymous callers.
+
+## Access switches
+
+Switches for deployments that are not an open website. Each defaults to the platform's usual behaviour. [Replica mode](replica.md) sets them as constants, so there they cannot be changed from the environment.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_ACCOUNT_SIGNUP_OPEN` | `True` | Whether visitors can create an account themselves. `False` closes the signup form and social login (no provider is configured, whatever the OAuth client variables say); the messages that ask API callers to sign in then point at the login page instead of the signup page, and the rate-limit hints no longer offer a free account. |
+| `DJANGO_ACCOUNT_PROFILE_PROMPT_ENABLED` | `True` | Whether users with an incomplete profile are sent to the profile form after login and offered a higher rate limit for completing it. |
+| `DJANGO_API_MAX_PAGE_SIZE` | `1000` | Largest `limit` / `page_size` a REST API request may ask for. Larger values are cut to this number. |
+| `DJANGO_API_ANON_RESPONSE_CACHE` | `True` | Whether the read API keeps one shared cache of the answers to requests without credentials. `False` switches it off altogether, for deployments whose API has no anonymous access. |
+| `DJANGO_MCP_REQUIRE_AUTH` | `False` | `True` closes the MCP endpoint to requests without credentials: every message, connection setup included, gets `401` with the OAuth challenge. Client registration then only accepts clients for the authorization-code flow. See [MCP Server](mcp.md#closed-servers). |
+| `DJANGO_MCP_DISABLED_TOOLS` | (empty) | Comma-separated names of MCP tools to take off the server, e.g. `submit_feedback`. A removed tool is not listed, cannot be called and is left out of `get_platform_info`. An unknown name is logged at start. |
+
+Two settings have no environment variable and are set by a configuration class: `BASE_LAYOUT_TEMPLATE` (`layout.html`), the template that frames every page, and `MICRO_LAYOUT_TEMPLATE` (`micro_layout.html`), the bare frame of the error pages and the OAuth consent page.
 
 ## MCP server
 
@@ -137,6 +186,8 @@ See [MCP Server](mcp.md) for the full tool catalogue.
 | `DJANGO_MCP_REGISTRY_NAME` | (empty) | MCP Registry name of this deployment, e.g. `io.openlegaldata/de`. Usually set by the country theme. Used by `manage.py mcp_server_json`. |
 | `DJANGO_MCP_REGISTRY_TITLE` | (empty) | MCP Registry title (max. 100 characters). |
 | `DJANGO_MCP_REGISTRY_DESCRIPTION` | (empty) | MCP Registry description (max. 100 characters). |
+| `DJANGO_MCP_SERVER_NAME` | `oldp` | Name of the server in the MCP handshake (`serverInfo.name`). Empty: made from `DJANGO_SITE_TITLE`. |
+| `DJANGO_MCP_PLATFORM_NAME` | `Open Legal Data Platform (OLDP)` | Name of the platform in `get_platform_info`. Empty: `DJANGO_SITE_TITLE`. |
 | `DJANGO_MCP_FEEDBACK_DAILY_LIMIT` | `10` | Max. `submit_feedback` MCP tool calls per user and day. Feedback is emailed to `DJANGO_SITE_EMAIL`. |
 | `DJANGO_MCP_DB_STATEMENT_TIMEOUT` | `3.0` | Time limit in seconds for each database query of the `filter_cases` MCP tool (MariaDB `max_statement_time`; `0` disables it). Keep 2x below the gunicorn worker timeout. |
 | `DJANGO_MCP_PLATFORM_INFO_CACHE_TTL` | `300` | Seconds the `get_platform_info` MCP response and the case counts per court (`list_courts`) count as fresh. Building them counts all cases, laws and references, which takes seconds on a large database. After that time the old value is still served and a background thread builds the new one, so only the first call on an empty cache waits; the counts lag by up to that long plus one build. |
@@ -161,6 +212,33 @@ Email-domain groups and limits for `manage.py user_stats`; see
 `DJANGO_USER_STATS_ACADEMIC_DOMAIN_PREFIXES`, `DJANGO_USER_STATS_TOP_N`,
 `DJANGO_USER_STATS_FREE_TEXT_MAX_CHARS`).
 
+## Names and theme
+
+`DJANGO_SITE_TITLE` names the site on its pages and in its mails; the title
+of the API documentation is "`<title>` API", and its contact address is
+`DJANGO_SITE_EMAIL`.
+
+| Variable name | Default value | Comment |
+| ------------- | ------------- | ------- |
+| `DJANGO_API_TERMS_URL` | `https://openlegaldata.io/` | "More information" and terms link of the API documentation. Empty: `DJANGO_SITE_URL`. |
+| `DJANGO_THEME_DIR` | (empty) | Directory with `templates/`, `static/` and `scss/` that come before the shipped ones. Read in [replica mode](replica.md#theme). |
+| `DJANGO_THEME_PRIMARY_COLOR`, `DJANGO_THEME_ACCENT_COLOR`, `DJANGO_THEME_HEADER_BG`, `DJANGO_THEME_HEADER_TEXT`, `DJANGO_THEME_PAGE_BG`, `DJANGO_THEME_TEXT_COLOR` | `#404040`, `#737373`, `#2b2b2b`, `#ffffff`, `#f4f4f4`, `#1f1f1f` | Base colours of the replica layout, as hex values. Shades, borders and gradients are derived from them. |
+| `DJANGO_THEME_GRADIENT` | `true` | Gradients on the header and primary buttons of the replica layout. |
+| `DJANGO_THEME_COLOR_SCHEME` | `light` | `light`, `dark` or `auto`. |
+| `DJANGO_THEME_SCSS` | (empty) | SCSS file of the theme directory that is compiled into `/theme.css`. |
+| `DJANGO_THEME_SASS_COMMAND` | `sass` | Sass compiler for `/theme.css`. |
+| `DJANGO_THEME_LOGO`, `DJANGO_THEME_FAVICON`, `DJANGO_THEME_CUSTOM_CSS` | (empty) | Static paths of logo, favicon and one more stylesheet of the replica layout. |
+| `DJANGO_THEME_SHOW_TITLE` | `false` | Show the site title next to the logo. |
+
+The theme settings change the pages of a replica only; see
+[Replica mode, Theme](replica.md#theme).
+
+### Operator details for the static pages
+
+| Variable | Default | Description |
+|---|---|---|
+| `DJANGO_OPERATOR_<KEY>` | unset | A detail of whoever runs the site, shown by a [static page](static-pages.md#operator-details) that writes `{{ operator.<key> }}`, e.g. `DJANGO_OPERATOR_NAME` for `{{ operator.name }}`. Any number of them; the key is free. |
+
 ## Logging
 
 | Variable name | Default value | Comment |
@@ -168,6 +246,61 @@ Email-domain groups and limits for `manage.py user_stats`; see
 | `DJANGO_LOG_FILE` | `oldp.log` | Name of log file (in the logs directory). |
 | `DJANGO_LOG_MAX_BYTES` | `15728640` | Max size of `oldp.log` before rotation, in bytes (default 15 MB). Raise in production if rotation churns through history faster than you can analyze it. |
 | `DJANGO_LOG_BACKUP_COUNT` | `10` | Number of rotated backups (`oldp.log.1` … `oldp.log.N`) to retain. Total disk usage is roughly `DJANGO_LOG_MAX_BYTES × (DJANGO_LOG_BACKUP_COUNT + 1)`. |
+| `DJANGO_LOG_QUERY_TEXT` | `True` | Whether the logs may contain what users ask for. See below. |
+| `DJANGO_LOG_REQUESTS` | `True` (`False` in replica mode) | Whether the application log has a line per request that names the caller. See below. |
+
+### What the logs say about requests
+
+By default the application log (`oldp.log` and the console) records the
+arguments of every MCP tool call (`mcp_tool_start tool=… auth=… args=…`,
+logger `oldp.mcp.tools`) and, when a search fails, the query that failed and
+the error of the search backend. Tracebacks carry the messages of their
+exceptions, and Django's error mails to `DJANGO_ADMINS` list the parameters,
+cookies and headers of the failed request.
+
+`DJANGO_LOG_QUERY_TEXT=False` is for a deployment whose users expect their
+queries to stay unrecorded. With it:
+
+| Where | What is left |
+| ----- | ------------ |
+| MCP tool calls | `mcp_tool_start` / `mcp_tool_end` with the tool, the caller (`anon`, `user:<id>`, `oauth:<client>`), the duration and the size of the result (`total=… results=…`, or `error=yes`). `args=<not logged>`. |
+| Failed searches and tools | The class of the error (`error=RequestError`), not its message: search backends quote the query in their errors. |
+| Rejected MCP messages (`mcp_request_rejected`) | Status, method, headers and the error code. The error text can quote the body and is dropped. |
+| Tracebacks, from the application and from libraries | Files, lines, source code and the classes of the exceptions, without their messages. Done by the formatter of the log handlers, `oldp.utils.log_privacy.LogFormatter`; a handler added to `LOGGING` needs this formatter to get the same. |
+
+Error mails are a separate setting:
+`DEFAULT_EXCEPTION_REPORTER = "oldp.utils.log_privacy.RequestFreeExceptionReporter"`
+takes the request (parameters, form data, cookies, headers) out of them, and
+with `LOG_QUERY_TEXT` off also the messages of the exceptions. Replica mode
+sets both.
+
+The price is paid when debugging: an error is located by its stack, and what
+input caused it has to be found out by reproducing it.
+
+`DJANGO_LOG_REQUESTS=False` goes one step further, for a deployment that
+keeps no record of who called what:
+
+| Where | What is left |
+| ----- | ------------ |
+| MCP tool calls that work | Nothing: no `mcp_tool_start`, no `mcp_tool_end`. |
+| MCP tool calls that fail | `mcp_tool_error` with the tool, the duration, the class of the error and the kind of caller (`auth=user`, `oauth` or `anon`), without the id. |
+| Rate-limit hits (`mcp_throttle_hit`) | Scope and rate; the bucket or key is `<not logged>`. |
+
+It is independent of `LOG_QUERY_TEXT`, and it covers the application only.
+The access log of the web server in front is configured there. Requests
+are still counted where [usage metering](usage.md) is on: per user and
+day, not per request.
+
+New log statements that carry user input use `loggable()` and
+`describe_exception()` from `oldp/utils/log_privacy.py`. A test
+(`oldp/api/tests/test_query_logging.py`) sends searches and tool calls with a
+marker string, also against a failing backend, and fails if the marker turns
+up in anything that is logged.
+
+The setting covers what the application writes. Request URLs with their
+query strings are also written by the web server and the WSGI server in
+front of it (access logs), and SQL statements by the database (slow query
+log, general log); those are configured there.
 
 ## Testing
 

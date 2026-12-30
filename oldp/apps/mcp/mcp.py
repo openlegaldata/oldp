@@ -20,9 +20,11 @@ from mcp_server import MCPToolset
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.models import Court, State
 from oldp.apps.laws.models import Law, LawBook
+from oldp.apps.mcp.annotations import platform_name
 from oldp.apps.mcp.monitoring import log_tool_call
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 from oldp.apps.references.models import Reference
+from oldp.utils.log_privacy import describe_exception
 from oldp.utils.refreshing_cache import get_or_refresh
 
 logger = logging.getLogger("oldp.mcp.tools")
@@ -32,15 +34,35 @@ logger = logging.getLogger("oldp.mcp.tools")
 _PLATFORM_INFO_CACHE_KEY = "mcp:platform_info:v3"
 
 
+def _without_disabled_tools(tools_by_group: dict) -> dict:
+    """Drop the tools this server does not offer (``MCP_DISABLED_TOOLS``).
+
+    Args:
+        tools_by_group: Group name to a list of ``"<tool> (<what it does>)"``.
+
+    Returns:
+        The same mapping without disabled tools and without groups that
+        became empty.
+    """
+    disabled = set(getattr(settings, "MCP_DISABLED_TOOLS", None) or [])
+    if not disabled:
+        return tools_by_group
+    kept = {
+        group: [tool for tool in tools if tool.split(" ", 1)[0] not in disabled]
+        for group, tools in tools_by_group.items()
+    }
+    return {group: tools for group, tools in kept.items() if tools}
+
+
 class PlatformTools(MCPToolset):
     """Platform-level discovery tools for OLDP."""
 
     @log_tool_call
     def get_platform_info(self) -> dict:
-        """Get OLDP platform coverage summary.
+        """Get the platform's coverage summary.
 
-        Returns an overview of the data available on the Open Legal Data
-        Platform, including counts of cases, laws, courts, and references.
+        Returns an overview of the data available on this platform,
+        including counts of cases, laws, courts, and references.
         Call this first to understand what data you can search and retrieve.
         """
         return get_or_refresh(
@@ -155,7 +177,10 @@ class PlatformTools(MCPToolset):
             law_hits, law_sqs = _search("Law")
             case_hits, case_sqs = _search("Case")
         except Exception as exc:
-            logger.warning("mcp_tool_search_failed tool=search_legal error=%s", exc)
+            logger.warning(
+                "mcp_tool_search_failed tool=search_legal error=%s",
+                describe_exception(exc),
+            )
             if is_search_backend_timeout(exc):
                 return {
                     "error": (
@@ -252,7 +277,7 @@ class PlatformTools(MCPToolset):
         )
 
         return {
-            "platform": "Open Legal Data Platform (OLDP)",
+            "platform": platform_name(),
             "description": (
                 "German legal data including court decisions and legislation "
                 "with cross-references. All data is public open data."
@@ -270,40 +295,42 @@ class PlatformTools(MCPToolset):
                 },
                 "states": states,
             },
-            "available_tools": {
-                "discovery": [
-                    "get_platform_info",
-                    "list_courts",
-                    "list_law_books",
-                ],
-                "search": [
-                    "search_legal (laws + cases together, grouped by type)",
-                    "search_cases (full-text via Elasticsearch)",
-                    "search_laws (full-text via Elasticsearch)",
-                    "filter_cases (structured ORM filtering)",
-                    "get_similar_cases (cases similar to a given case)",
-                ],
-                "retrieval": [
-                    "get_case (full case text; offset/length for plain-text snippets)",
-                    "get_law_section (law text by book code + section; offset/length for snippets)",
-                    "get_court (detailed court info)",
-                ],
-                "cross_references": [
-                    "validate_citation (check Aktenzeichen, ECLI, or law ref)",
-                    "get_case_references (what does a case cite?)",
-                    "get_citing_cases (what cases cite a given case?)",
-                    "get_cases_for_law (cases interpreting a statute section)",
-                ],
-                "statistics": [
-                    "get_case_statistics (aggregated counts by court/year)",
-                ],
-                "account": [
-                    "whoami (your identity, rate-limit tier and remaining budget)",
-                ],
-                "feedback": [
-                    "submit_feedback (feature requests, bug reports, data issues; signed-in users only)",
-                ],
-            },
+            "available_tools": _without_disabled_tools(
+                {
+                    "discovery": [
+                        "get_platform_info",
+                        "list_courts",
+                        "list_law_books",
+                    ],
+                    "search": [
+                        "search_legal (laws + cases together, grouped by type)",
+                        "search_cases (full-text via Elasticsearch)",
+                        "search_laws (full-text via Elasticsearch)",
+                        "filter_cases (structured ORM filtering)",
+                        "get_similar_cases (cases similar to a given case)",
+                    ],
+                    "retrieval": [
+                        "get_case (full case text; offset/length for plain-text snippets)",
+                        "get_law_section (law text by book code + section; offset/length for snippets)",
+                        "get_court (detailed court info)",
+                    ],
+                    "cross_references": [
+                        "validate_citation (check Aktenzeichen, ECLI, or law ref)",
+                        "get_case_references (what does a case cite?)",
+                        "get_citing_cases (what cases cite a given case?)",
+                        "get_cases_for_law (cases interpreting a statute section)",
+                    ],
+                    "statistics": [
+                        "get_case_statistics (aggregated counts by court/year)",
+                    ],
+                    "account": [
+                        "whoami (your identity, rate-limit tier and remaining budget)",
+                    ],
+                    "feedback": [
+                        "submit_feedback (feature requests, bug reports, data issues; signed-in users only)",
+                    ],
+                }
+            ),
             "disclaimer": (
                 "This data is provided for informational purposes only and is "
                 "not a substitute for professional legal advice. References are "

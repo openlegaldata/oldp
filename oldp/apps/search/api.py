@@ -28,6 +28,7 @@ from oldp.apps.search.utils import (
     is_search_backend_timeout,
     prepare_search_query,
 )
+from oldp.utils.log_privacy import loggable
 
 logger = logging.getLogger(__name__)
 
@@ -85,13 +86,13 @@ class SearchQueryBuilder:
                 parsed = datetime.datetime.strptime(start_date_str, "%Y-%m-%d")
                 self.queryset = self.queryset.filter(date__gte=parsed)
             except ValueError:
-                logger.error("Invalid start_date: %s", start_date_str)
+                logger.error("Invalid start_date: %s", loggable(start_date_str))
         if end_date_str:
             try:
                 parsed = datetime.datetime.strptime(end_date_str, "%Y-%m-%d")
                 self.queryset = self.queryset.filter(date__lte=parsed)
             except ValueError:
-                logger.error("Invalid end_date: %s", end_date_str)
+                logger.error("Invalid end_date: %s", loggable(end_date_str))
         return self
 
     def build(self):
@@ -373,6 +374,8 @@ class SearchViewMixin:
     """
 
     search_models = []
+    #: Requests are counted as searches (docs/usage.md).
+    usage_surface = "search"
 
     def list(self, request, *args, **kwargs):
         try:

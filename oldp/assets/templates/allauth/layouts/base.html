@@ -1,4 +1,4 @@
-{% extends "layout.html" %}
+{% extends base_layout_template|default:"layout.html" %}
 {% comment %}
 Route allauth's default templates (e.g. socialaccount/signup.html, error and
 connection pages) through the site layout so they get our CSS + header/footer

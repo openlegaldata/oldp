@@ -389,7 +389,9 @@ def citing_cases_queryset_via_es(
 CITING_PANEL_CACHE_PREFIX = "citing_panel_v1"
 
 
-def citing_cases_via_es(field: str, value: str, limit: int = 10):
+def citing_cases_via_es(
+    field: str, value: str, limit: int = 10, use_cache: bool = True
+):
     """Look up cases citing ``value`` in the given ``cited_*`` field.
 
     ``field`` is the name of the multi-value field on ``CaseIndex``
@@ -412,6 +414,10 @@ def citing_cases_via_es(field: str, value: str, limit: int = 10):
     "search unavailable" notice with a deep link to the full search
     results page instead of falling back to the SQL JOIN path. Errors are
     not cached.
+
+    With ``use_cache=False`` the cache is neither read nor written. A view
+    passes ``shared_cache_allowed(request)``, so that a request that must
+    not use a shared cache asks Elasticsearch itself.
     """
     from django.conf import settings
     from django.core.cache import cache
@@ -420,7 +426,7 @@ def citing_cases_via_es(field: str, value: str, limit: int = 10):
     from oldp.apps.cases.models import Case
 
     cache_key = f"{CITING_PANEL_CACHE_PREFIX}:{field}:{value}:{limit}"
-    cached = cache.get(cache_key)
+    cached = cache.get(cache_key) if use_cache else None
     if cached is None:
         try:
             query = (
@@ -443,13 +449,15 @@ def citing_cases_via_es(field: str, value: str, limit: int = 10):
 
                 from django.utils.translation import gettext_lazy as _
 
+                from oldp.utils.log_privacy import describe_exception, loggable
+
                 logger = logging.getLogger(__name__)
                 logger.warning(
                     "Citing-cases ES lookup failed (%s=%r, timeout=%s): %s",
                     field,
-                    value,
+                    loggable(value),
                     is_search_backend_timeout(exc),
-                    exc,
+                    describe_exception(exc),
                 )
                 return (
                     [],
@@ -462,7 +470,8 @@ def citing_cases_via_es(field: str, value: str, limit: int = 10):
                 )
             raise
         cached = ([int(pk) for pk in pks], total)
-        cache.set(cache_key, cached, settings.CACHE_TTL)
+        if use_cache:
+            cache.set(cache_key, cached, settings.CACHE_TTL)
 
     case_ids, total = cached
     if not case_ids:
