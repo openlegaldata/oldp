@@ -15,6 +15,19 @@ updates:
       python:
         patterns: ["*"]
         update-types: ["minor", "patch"]
+    ignore:
+      # These follow the pins in pyproject.toml; see the comments there. Remove
+      # a rule together with its pin.
+      # ruff 0.15+ reformats Python code blocks in Markdown and fails lint-check.
+      - dependency-name: "ruff"
+        versions: [">=0.15"]
+      # django-oauth-toolkit 3.3+ ships its own client registration endpoint,
+      # which clashes with ours.
+      - dependency-name: "django-oauth-toolkit"
+        versions: [">=3.3"]
+      # mcp 2.x moved FastMCP out of mcp.server; django-mcp-server imports it there.
+      - dependency-name: "mcp"
+        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:
