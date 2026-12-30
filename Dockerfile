@@ -65,15 +65,19 @@ ENV UV_LINK_MODE=copy
 ENV UV_COMPILE_BYTECODE=1
 ENV PATH="/opt/venv/bin:${PATH}"
 
+# Every extra except `docs`: the documentation is built by its own workflow,
+# and Sphinx with its dependencies has no use in the application image.
+ARG UV_EXTRAS="--extra dev --extra theme-de --extra prod --extra processing --extra mysql --extra search --extra profiling --extra redis"
+
 # Dependencies first, so this layer stays cached until they change
 COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-cache --extra all --no-install-project
+RUN uv sync --locked --no-cache ${UV_EXTRAS} --no-install-project
 
 # copy remaining project code
 COPY . /oldp
 
 # Install oldp itself (editable)
-RUN uv sync --locked --no-cache --extra all
+RUN uv sync --locked --no-cache ${UV_EXTRAS}
 
 RUN python manage.py compress --force
 RUN python manage.py render_html_pages
@@ -83,7 +87,7 @@ RUN python manage.py collectstatic --no-input
 RUN python manage.py compilemessages --l de --l en
 
 # oldp-de theme is installed from PyPI via pyproject.toml's [theme-de] extra
-# (already pulled in by `uv sync --extra all` above). Dev can override
+# (already pulled in by `uv sync` above). Dev can override
 # the installed copy by bind-mounting the local repo to /oldp-de and setting
 # PYTHONPATH=/oldp-de/src — see docker-compose.de-dev.yaml.
 
