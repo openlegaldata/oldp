@@ -78,6 +78,7 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#throttle-rates">Throttle Rates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#version">Version</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#api-endpoints">API Endpoints</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#cases">Cases</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#laws">Laws</a></li>
@@ -135,6 +136,10 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="../configuration.html">Configuration reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="../data-repairs.html">Data Repairs</a></li>
@@ -253,7 +258,61 @@
 <span class="w">  </span>-H<span class="w"> </span><span class="s2">"Authorization: Token YOUR_API_TOKEN_HERE"</span>
 </pre></div>
 </div>
+<p>A user can be a member of a team with a plan. The plan’s hourly rate and monthly quota are then shared by all members: <code class="docutils literal notranslate"><span class="pre">whoami</span></code> reports the tier <code class="docutils literal notranslate"><span class="pre">plan</span></code> and a <code class="docutils literal notranslate"><span class="pre">plan</span></code> object with the team, the plan and the requests used and left this month. A request over the monthly quota is answered with <code class="docutils literal notranslate"><span class="pre">429</span></code> and the code <code class="docutils literal notranslate"><span class="pre">quota_exceeded</span></code>; its <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> runs until the next month begins. <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code> itself does not count against a monthly quota. See <a class="reference internal" href="../usage.html"><span class="std std-doc">Teams, plans and request counting</span></a>.</p>
 <p>If you need higher limits, please contact us or consider using our data dumps for bulk access.</p>
+</section>
+<section id="version">
+<h2>Version<a class="headerlink" href="#version" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/version/</span></code> tells which build of the platform answers. It is for
+the operators of a server, their monitors and deploy scripts: a request
+without credentials gets <code class="docutils literal notranslate"><span class="pre">401</span></code>, an ordinary account <code class="docutils literal notranslate"><span class="pre">403</span></code>. The account needs
+the permission <code class="docutils literal notranslate"><span class="pre">accounts.view_version</span></code> (“Can read the version of the
+server”), or must be a superuser. The permission belongs to the user and so
+holds for each of the user’s API tokens. Requests to this endpoint do not
+count against the rate limit.</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>curl<span class="w"> </span>-s<span class="w"> </span>-H<span class="w"> </span><span class="s2">"Authorization: Token </span><span class="nv">$TOKEN</span><span class="s2">"</span><span class="w"> </span><span class="s2">"https://de.openlegaldata.io/api/version/"</span>
+</pre></div>
+</div>
+<p>To let an account in, give its user the permission in the Django admin
+(user → user permissions), or on a <a class="reference internal" href="../replica.html#accounts"><span class="std std-ref">replica</span></a>, which
+has no admin, with <code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">replica_user</span> <span class="pre">grant</span> <span class="pre">&lt;email&gt;</span> <span class="pre">version</span></code>.</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"version"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0.19.1"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"git_sha"</span><span class="p">:</span><span class="w"> </span><span class="s2">"ebf5e68bf12a7ab6301aa1e4c287bc7220116515"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"image_digest"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"migrations"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"accounts"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0015_unique_email_indexes"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"cases"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0033_case_unique_court_file_number_date"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"laws"</span><span class="p">:</span><span class="w"> </span><span class="s2">"0026_law_laws_law_status_order_idx"</span>
+<span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"data"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Field</p></th>
+<th class="head"><p>Meaning</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">version</span></code></p></td>
+<td><p>Release of the platform (<code class="docutils literal notranslate"><span class="pre">oldp.__version__</span></code>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">git_sha</span></code></p></td>
+<td><p>Commit the running image was built from, <code class="docutils literal notranslate"><span class="pre">null</span></code> when the build did not record it</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">image_digest</span></code></p></td>
+<td><p>Digest of the running container image, <code class="docutils literal notranslate"><span class="pre">null</span></code> unless the deployment passes it in (see <a class="reference internal" href="../configuration.html#build-identity"><span class="std std-ref">Configuration</span></a>)</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">migrations</span></code></p></td>
+<td><p>Latest applied database migration of each app (shortened above)</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">data</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">null</span></code> on a server that holds the original data. On a <a class="reference internal" href="../replica.html"><span class="std std-doc">replica</span></a>: the snapshot of the public data it serves, as <code class="docutils literal notranslate"><span class="pre">lineage</span></code>, <code class="docutils literal notranslate"><span class="pre">sequence</span></code>, <code class="docutils literal notranslate"><span class="pre">snapshot_time</span></code> (when the data was read on the exporting server) and <code class="docutils literal notranslate"><span class="pre">applied_at</span></code></p></td>
+</tr>
+</tbody>
+</table>
 </section>
 <section id="api-endpoints">
 <h2>API Endpoints<a class="headerlink" href="#api-endpoints" title="Link to this heading"></a></h2>

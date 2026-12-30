@@ -89,21 +89,38 @@
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Configuration reference</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#configuration-classes">Configuration classes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#core-django">Core / Django</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#build-identity">Build identity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#database">Database</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#snapshots-of-the-public-data">Snapshots of the public data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#elasticsearch">Elasticsearch</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#caching-redis-file-cache">Caching (Redis / file cache)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#anonymous-cdn-cache">Anonymous CDN cache</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#rest-api-rate-limits">REST API rate limits</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#rest-api-rate-limits">REST API rate limits</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#teams-plans-and-request-counting">Teams, plans and request counting</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#rest-api-search-access">REST API search access</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#rest-api-citation-access">REST API citation access</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#access-switches">Access switches</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#mcp-server">MCP server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#email">Email</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#user-statistics">User statistics</a></li>
-<li class="toctree-l2"><a class="reference internal" href="#logging">Logging</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#names-and-theme">Names and theme</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#operator-details-for-the-static-pages">Operator details for the static pages</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#logging">Logging</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#what-the-logs-say-about-requests">What the logs say about requests</a></li>
+</ul>
+</li>
 <li class="toctree-l2"><a class="reference internal" href="#testing">Testing</a></li>
 </ul>
 </li>
 <li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
@@ -168,6 +185,9 @@ rather than restating the table.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">TestConfiguration</span></code></p></td>
 <td><p>Automated tests. Uses SQLite and a mock Elasticsearch backend by default.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ReplicaConfiguration</span></code></p></td>
+<td><p>A read-only API and MCP server for signed-in users, without website, admin or signup. Requires <code class="docutils literal notranslate"><span class="pre">DJANGO_SECRET_KEY</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_ALLOWED_HOSTS</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_URL</span></code> and <code class="docutils literal notranslate"><span class="pre">DJANGO_MARKDOWN_PAGES_DIR</span></code>, and fixes a number of settings that the environment cannot change. See <a class="reference internal" href="replica.html"><span class="std std-doc">Replica mode</span></a>.</p></td>
+</tr>
 </tbody>
 </table>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">DJANGO_SETTINGS_MODULE</span><span class="o">=</span>oldp.settings
@@ -194,7 +214,7 @@ package instead — see <a class="reference internal" href="ecosystem.html"><spa
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_CONFIGURATION</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">DevConfiguration</span></code></p></td>
-<td><p>Predefined settings class: <code class="docutils literal notranslate"><span class="pre">DevConfiguration</span></code>, <code class="docutils literal notranslate"><span class="pre">ProdConfiguration</span></code> or <code class="docutils literal notranslate"><span class="pre">TestConfiguration</span></code>.</p></td>
+<td><p>Predefined settings class: <code class="docutils literal notranslate"><span class="pre">DevConfiguration</span></code>, <code class="docutils literal notranslate"><span class="pre">ProdConfiguration</span></code>, <code class="docutils literal notranslate"><span class="pre">TestConfiguration</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplicaConfiguration</span></code>.</p></td>
 </tr>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SECRET_KEY</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">None</span></code></p></td>
@@ -235,6 +255,31 @@ package instead — see <a class="reference internal" href="ecosystem.html"><spa
 </tbody>
 </table>
 </section>
+<section id="build-identity">
+<h2>Build identity<a class="headerlink" href="#build-identity" title="Link to this heading"></a></h2>
+<p>Reported by <a class="reference internal" href="api/api-overview.html#version"><span class="std std-ref"><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/version/</span></code></span></a>, to accounts
+with the permission to read it. Unlike the other variables these two have no
+<code class="docutils literal notranslate"><span class="pre">DJANGO_</span></code> prefix.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable name</p></th>
+<th class="head"><p>Default value</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">OLDP_GIT_SHA</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Commit the image was built from. Set inside the image by the <code class="docutils literal notranslate"><span class="pre">GIT_SHA</span></code> build argument (<code class="docutils literal notranslate"><span class="pre">docker</span> <span class="pre">build</span> <span class="pre">--build-arg</span> <span class="pre">GIT_SHA=$(git</span> <span class="pre">rev-parse</span> <span class="pre">HEAD)</span></code>); the published images have it. Not something a deployment sets.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">OLDP_IMAGE_DIGEST</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Digest of the running image (<code class="docutils literal notranslate"><span class="pre">sha256:</span></code> followed by 64 hex digits). An image cannot know its own digest, so a deployment that pins the image by digest passes the same value to the container. See <a class="reference internal" href="docker.html#published-images"><span class="std std-ref">Docker</span></a>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>A value that is not a commit id or a digest is reported as <code class="docutils literal notranslate"><span class="pre">null</span></code>.</p>
+</section>
 <section id="database">
 <h2>Database<a class="headerlink" href="#database" title="Link to this heading"></a></h2>
 <table class="docutils align-default">
@@ -252,6 +297,29 @@ package instead — see <a class="reference internal" href="ecosystem.html"><spa
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_DB_CONN_MAX_AGE</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">0</span></code></p></td>
 <td><p>Seconds a database connection is kept open and reused by later requests of the same worker thread (<code class="docutils literal notranslate"><span class="pre">CONN_MAX_AGE</span></code>). <code class="docutils literal notranslate"><span class="pre">0</span></code> opens a new connection per request. In production a value like <code class="docutils literal notranslate"><span class="pre">60</span></code> saves the connect and session setup on every request; the database then holds up to one connection per worker thread (workers × threads), so keep that below its <code class="docutils literal notranslate"><span class="pre">max_connections</span></code>. Reused connections are checked before use (<code class="docutils literal notranslate"><span class="pre">CONN_HEALTH_CHECKS</span></code>).</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="snapshots-of-the-public-data">
+<h2>Snapshots of the public data<a class="headerlink" href="#snapshots-of-the-public-data" title="Link to this heading"></a></h2>
+<p>For a server that exports the public data to <a class="reference internal" href="replica.html"><span class="std std-doc">replicas</span></a>, and for
+the replicas. See <a class="reference internal" href="snapshots.html"><span class="std std-doc">Snapshots</span></a>.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable name</p></th>
+<th class="head"><p>Default value</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SNAPSHOT_CAPTURE_CHANGES</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>Record every change to an exported table with database triggers, so that deltas can be exported. Switch it on only on the server that exports. <code class="docutils literal notranslate"><span class="pre">migrate</span></code> then installs and updates the triggers; the database user needs the <code class="docutils literal notranslate"><span class="pre">TRIGGER</span></code> privilege.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SNAPSHOT_MAX_DELETE_SHARE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">0.05</span></code></p></td>
+<td><p>Replica: share of the cases, laws, law books or courts that one delta may remove before <code class="docutils literal notranslate"><span class="pre">apply_public_snapshot</span></code> refuses it (<code class="docutils literal notranslate"><span class="pre">--force</span></code> overrides).</p></td>
 </tr>
 </tbody>
 </table>
@@ -386,6 +454,32 @@ CDN-cacheable.</p>
 <p>| <code class="docutils literal notranslate"><span class="pre">DJANGO_API_NUM_PROXIES</span></code> | (unset) | Number of reverse proxies in front of the app (Django REST framework’s <a class="reference external" href="https://www.django-rest-framework.org/api-guide/throttling/#how-clients-are-identified"><code class="docutils literal notranslate"><span class="pre">NUM_PROXIES</span></code></a>). Set it to <code class="docutils literal notranslate"><span class="pre">1</span></code> when one proxy such as nginx appends the client address to <code class="docutils literal notranslate"><span class="pre">X-Forwarded-For</span></code>. Unset, the whole header is the client identity: a proxied request is then never recognised as coming from <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_CIDRS</span></code>, and a client can change its anonymous rate-limit identity by sending the header itself. |</p>
 <p>The rate values end up in <code class="docutils literal notranslate"><span class="pre">REST_FRAMEWORK[&quot;DEFAULT_THROTTLE_RATES&quot;]</span></code> (<code class="docutils literal notranslate"><span class="pre">anon</span></code>, <code class="docutils literal notranslate"><span class="pre">user</span></code>, <code class="docutils literal notranslate"><span class="pre">enriched</span></code>). The throttles, <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code>, the MCP <code class="docutils literal notranslate"><span class="pre">whoami</span></code> tool, the profile page and the <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">limits.*</span> <span class="pre">}}</span></code> placeholders in <a class="reference internal" href="static-pages.html#settings-values-in-pages"><span class="std std-ref">static pages</span></a> all read them from there, so a changed rate shows up everywhere after a restart. Counters are kept in the cache; a request history that is already over a lowered limit is throttled until it ages out of the window.</p>
 <p>A single API token can get its own hourly limit in the admin (<code class="docutils literal notranslate"><span class="pre">APIToken.rate_limit</span></code>), which takes precedence over these rates. The anonymous MCP rates are separate, see <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_ANON_RATE</span></code> and <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_TRUSTED_ANON_RATE</span></code> below.</p>
+<section id="teams-plans-and-request-counting">
+<h3>Teams, plans and request counting<a class="headerlink" href="#teams-plans-and-request-counting" title="Link to this heading"></a></h3>
+<p>Users can be grouped into teams whose plan sets an hourly rate and a monthly quota for all members together; see <a class="reference internal" href="usage.html"><span class="std std-doc">Teams, plans and request counting</span></a>. The order of the hourly rates is: the token’s own limit, the plan of the user’s team, the rate for completed profiles, <code class="docutils literal notranslate"><span class="pre">DJANGO_API_USER_RATE</span></code>.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable name</p></th>
+<th class="head"><p>Default value</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_USAGE_METERING_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>Count the requests of signed-in users per user, team, day and surface, and enforce the monthly quota of a team’s plan. Always on in <a class="reference internal" href="replica.html"><span class="std std-doc">replica mode</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_USAGE_REDIS_URL</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Redis for the counters, e.g. <code class="docutils literal notranslate"><span class="pre">redis://usage-redis:6379/0</span></code>. It must never evict keys, so it cannot be the Redis of the cache. Empty: the counters live in the memory of the process (tests, one-process development server). Required in replica mode.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_TOKENS_PER_USER_DEFAULT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">5</span></code></p></td>
+<td><p>API tokens a user may create, unless the user or the plan of the user’s team has its own limit.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
 </section>
 <section id="rest-api-search-access">
 <h2>REST API search access<a class="headerlink" href="#rest-api-search-access" title="Link to this heading"></a></h2>
@@ -422,6 +516,45 @@ CDN-cacheable.</p>
 </tbody>
 </table>
 <p>Everything else stays as it is: the case and law endpoints themselves, <code class="docutils literal notranslate"><span class="pre">/api/citations/validate/</span></code>, the citations shown on the website, and the citation tools of the MCP server (see <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SEARCH_REQUIRE_AUTH</span></code> below for those that query Elasticsearch). The switch is independent of <code class="docutils literal notranslate"><span class="pre">DJANGO_API_SEARCH_REQUIRE_AUTH</span></code>, so with only this one on, the search filters <code class="docutils literal notranslate"><span class="pre">cited_law_book</span></code>, <code class="docutils literal notranslate"><span class="pre">cited_law_section</span></code> and <code class="docutils literal notranslate"><span class="pre">cited_case</span></code> still work without an account. As with the search switch, results cached earlier are not served to anonymous callers.</p>
+</section>
+<section id="access-switches">
+<h2>Access switches<a class="headerlink" href="#access-switches" title="Link to this heading"></a></h2>
+<p>Switches for deployments that are not an open website. Each defaults to the platform’s usual behaviour. <a class="reference internal" href="replica.html"><span class="std std-doc">Replica mode</span></a> sets them as constants, so there they cannot be changed from the environment.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable name</p></th>
+<th class="head"><p>Default value</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_ACCOUNT_SIGNUP_OPEN</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>Whether visitors can create an account themselves. <code class="docutils literal notranslate"><span class="pre">False</span></code> closes the signup form and social login (no provider is configured, whatever the OAuth client variables say); the messages that ask API callers to sign in then point at the login page instead of the signup page, and the rate-limit hints no longer offer a free account.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_ACCOUNT_PROFILE_PROMPT_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>Whether users with an incomplete profile are sent to the profile form after login and offered a higher rate limit for completing it.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_MAX_PAGE_SIZE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">1000</span></code></p></td>
+<td><p>Largest <code class="docutils literal notranslate"><span class="pre">limit</span></code> / <code class="docutils literal notranslate"><span class="pre">page_size</span></code> a REST API request may ask for. Larger values are cut to this number.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_ANON_RESPONSE_CACHE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>Whether the read API keeps one shared cache of the answers to requests without credentials. <code class="docutils literal notranslate"><span class="pre">False</span></code> switches it off altogether, for deployments whose API has no anonymous access.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_REQUIRE_AUTH</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> closes the MCP endpoint to requests without credentials: every message, connection setup included, gets <code class="docutils literal notranslate"><span class="pre">401</span></code> with the OAuth challenge. Client registration then only accepts clients for the authorization-code flow. See <a class="reference internal" href="mcp.html#closed-servers"><span class="std std-ref">MCP Server</span></a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_DISABLED_TOOLS</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Comma-separated names of MCP tools to take off the server, e.g. <code class="docutils literal notranslate"><span class="pre">submit_feedback</span></code>. A removed tool is not listed, cannot be called and is left out of <code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code>. An unknown name is logged at start.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Two settings have no environment variable and are set by a configuration class: <code class="docutils literal notranslate"><span class="pre">BASE_LAYOUT_TEMPLATE</span></code> (<code class="docutils literal notranslate"><span class="pre">layout.html</span></code>), the template that frames every page, and <code class="docutils literal notranslate"><span class="pre">MICRO_LAYOUT_TEMPLATE</span></code> (<code class="docutils literal notranslate"><span class="pre">micro_layout.html</span></code>), the bare frame of the error pages and the OAuth consent page.</p>
 </section>
 <section id="mcp-server">
 <h2>MCP server<a class="headerlink" href="#mcp-server" title="Link to this heading"></a></h2>
@@ -477,6 +610,14 @@ CDN-cacheable.</p>
 <tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_REGISTRY_DESCRIPTION</span></code></p></td>
 <td><p>(empty)</p></td>
 <td><p>MCP Registry description (max. 100 characters).</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SERVER_NAME</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">oldp</span></code></p></td>
+<td><p>Name of the server in the MCP handshake (<code class="docutils literal notranslate"><span class="pre">serverInfo.name</span></code>). Empty: made from <code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_TITLE</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_PLATFORM_NAME</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">Open</span> <span class="pre">Legal</span> <span class="pre">Data</span> <span class="pre">Platform</span> <span class="pre">(OLDP)</span></code></p></td>
+<td><p>Name of the platform in <code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code>. Empty: <code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_TITLE</span></code>.</p></td>
 </tr>
 <tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_FEEDBACK_DAILY_LIMIT</span></code></p></td>
 <td><p><code class="docutils literal notranslate"><span class="pre">10</span></code></p></td>
@@ -542,6 +683,77 @@ CDN-cacheable.</p>
 <code class="docutils literal notranslate"><span class="pre">DJANGO_USER_STATS_ACADEMIC_DOMAIN_PREFIXES</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_USER_STATS_TOP_N</span></code>,
 <code class="docutils literal notranslate"><span class="pre">DJANGO_USER_STATS_FREE_TEXT_MAX_CHARS</span></code>).</p>
 </section>
+<section id="names-and-theme">
+<h2>Names and theme<a class="headerlink" href="#names-and-theme" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_TITLE</span></code> names the site on its pages and in its mails; the title
+of the API documentation is “<code class="docutils literal notranslate"><span class="pre">&lt;title&gt;</span></code> API”, and its contact address is
+<code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_EMAIL</span></code>.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable name</p></th>
+<th class="head"><p>Default value</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_TERMS_URL</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">https://openlegaldata.io/</span></code></p></td>
+<td><p>“More information” and terms link of the API documentation. Empty: <code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_URL</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_DIR</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Directory with <code class="docutils literal notranslate"><span class="pre">templates/</span></code>, <code class="docutils literal notranslate"><span class="pre">static/</span></code> and <code class="docutils literal notranslate"><span class="pre">scss/</span></code> that come before the shipped ones. Read in <a class="reference internal" href="replica.html#theme"><span class="std std-ref">replica mode</span></a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_PRIMARY_COLOR</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_ACCENT_COLOR</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_HEADER_BG</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_HEADER_TEXT</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_PAGE_BG</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_TEXT_COLOR</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#404040</span></code>, <code class="docutils literal notranslate"><span class="pre">#737373</span></code>, <code class="docutils literal notranslate"><span class="pre">#2b2b2b</span></code>, <code class="docutils literal notranslate"><span class="pre">#ffffff</span></code>, <code class="docutils literal notranslate"><span class="pre">#f4f4f4</span></code>, <code class="docutils literal notranslate"><span class="pre">#1f1f1f</span></code></p></td>
+<td><p>Base colours of the replica layout, as hex values. Shades, borders and gradients are derived from them.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_GRADIENT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Gradients on the header and primary buttons of the replica layout.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_COLOR_SCHEME</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">light</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">light</span></code>, <code class="docutils literal notranslate"><span class="pre">dark</span></code> or <code class="docutils literal notranslate"><span class="pre">auto</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_SCSS</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>SCSS file of the theme directory that is compiled into <code class="docutils literal notranslate"><span class="pre">/theme.css</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_SASS_COMMAND</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sass</span></code></p></td>
+<td><p>Sass compiler for <code class="docutils literal notranslate"><span class="pre">/theme.css</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_LOGO</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_FAVICON</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_CUSTOM_CSS</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Static paths of logo, favicon and one more stylesheet of the replica layout.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_SHOW_TITLE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Show the site title next to the logo.</p></td>
+</tr>
+</tbody>
+</table>
+<p>The theme settings change the pages of a replica only; see
+<a class="reference internal" href="replica.html#theme"><span class="std std-ref">Replica mode, Theme</span></a>.</p>
+<section id="operator-details-for-the-static-pages">
+<h3>Operator details for the static pages<a class="headerlink" href="#operator-details-for-the-static-pages" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Description</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_&lt;KEY&gt;</span></code></p></td>
+<td><p>unset</p></td>
+<td><p>A detail of whoever runs the site, shown by a <a class="reference internal" href="static-pages.html#operator-details"><span class="std std-ref">static page</span></a> that writes <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">operator.&lt;key&gt;</span> <span class="pre">}}</span></code>, e.g. <code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_NAME</span></code> for <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">operator.name</span> <span class="pre">}}</span></code>. Any number of them; the key is free.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
 <section id="logging">
 <h2>Logging<a class="headerlink" href="#logging" title="Link to this heading"></a></h2>
 <table class="docutils align-default">
@@ -564,8 +776,88 @@ CDN-cacheable.</p>
 <td><p><code class="docutils literal notranslate"><span class="pre">10</span></code></p></td>
 <td><p>Number of rotated backups (<code class="docutils literal notranslate"><span class="pre">oldp.log.1</span></code> … <code class="docutils literal notranslate"><span class="pre">oldp.log.N</span></code>) to retain. Total disk usage is roughly <code class="docutils literal notranslate"><span class="pre">DJANGO_LOG_MAX_BYTES</span> <span class="pre">×</span> <span class="pre">(DJANGO_LOG_BACKUP_COUNT</span> <span class="pre">+</span> <span class="pre">1)</span></code>.</p></td>
 </tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_LOG_QUERY_TEXT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>Whether the logs may contain what users ask for. See below.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_LOG_REQUESTS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code> (<code class="docutils literal notranslate"><span class="pre">False</span></code> in replica mode)</p></td>
+<td><p>Whether the application log has a line per request that names the caller. See below.</p></td>
+</tr>
 </tbody>
 </table>
+<section id="what-the-logs-say-about-requests">
+<h3>What the logs say about requests<a class="headerlink" href="#what-the-logs-say-about-requests" title="Link to this heading"></a></h3>
+<p>By default the application log (<code class="docutils literal notranslate"><span class="pre">oldp.log</span></code> and the console) records the
+arguments of every MCP tool call (<code class="docutils literal notranslate"><span class="pre">mcp_tool_start</span> <span class="pre">tool=…</span> <span class="pre">auth=…</span> <span class="pre">args=…</span></code>,
+logger <code class="docutils literal notranslate"><span class="pre">oldp.mcp.tools</span></code>) and, when a search fails, the query that failed and
+the error of the search backend. Tracebacks carry the messages of their
+exceptions, and Django’s error mails to <code class="docutils literal notranslate"><span class="pre">DJANGO_ADMINS</span></code> list the parameters,
+cookies and headers of the failed request.</p>
+<p><code class="docutils literal notranslate"><span class="pre">DJANGO_LOG_QUERY_TEXT=False</span></code> is for a deployment whose users expect their
+queries to stay unrecorded. With it:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Where</p></th>
+<th class="head"><p>What is left</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>MCP tool calls</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mcp_tool_start</span></code> / <code class="docutils literal notranslate"><span class="pre">mcp_tool_end</span></code> with the tool, the caller (<code class="docutils literal notranslate"><span class="pre">anon</span></code>, <code class="docutils literal notranslate"><span class="pre">user:&lt;id&gt;</span></code>, <code class="docutils literal notranslate"><span class="pre">oauth:&lt;client&gt;</span></code>), the duration and the size of the result (<code class="docutils literal notranslate"><span class="pre">total=…</span> <span class="pre">results=…</span></code>, or <code class="docutils literal notranslate"><span class="pre">error=yes</span></code>). <code class="docutils literal notranslate"><span class="pre">args=&lt;not</span> <span class="pre">logged&gt;</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Failed searches and tools</p></td>
+<td><p>The class of the error (<code class="docutils literal notranslate"><span class="pre">error=RequestError</span></code>), not its message: search backends quote the query in their errors.</p></td>
+</tr>
+<tr class="row-even"><td><p>Rejected MCP messages (<code class="docutils literal notranslate"><span class="pre">mcp_request_rejected</span></code>)</p></td>
+<td><p>Status, method, headers and the error code. The error text can quote the body and is dropped.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Tracebacks, from the application and from libraries</p></td>
+<td><p>Files, lines, source code and the classes of the exceptions, without their messages. Done by the formatter of the log handlers, <code class="docutils literal notranslate"><span class="pre">oldp.utils.log_privacy.LogFormatter</span></code>; a handler added to <code class="docutils literal notranslate"><span class="pre">LOGGING</span></code> needs this formatter to get the same.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Error mails are a separate setting:
+<code class="docutils literal notranslate"><span class="pre">DEFAULT_EXCEPTION_REPORTER</span> <span class="pre">=</span> <span class="pre">&quot;oldp.utils.log_privacy.RequestFreeExceptionReporter&quot;</span></code>
+takes the request (parameters, form data, cookies, headers) out of them, and
+with <code class="docutils literal notranslate"><span class="pre">LOG_QUERY_TEXT</span></code> off also the messages of the exceptions. Replica mode
+sets both.</p>
+<p>The price is paid when debugging: an error is located by its stack, and what
+input caused it has to be found out by reproducing it.</p>
+<p><code class="docutils literal notranslate"><span class="pre">DJANGO_LOG_REQUESTS=False</span></code> goes one step further, for a deployment that
+keeps no record of who called what:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Where</p></th>
+<th class="head"><p>What is left</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>MCP tool calls that work</p></td>
+<td><p>Nothing: no <code class="docutils literal notranslate"><span class="pre">mcp_tool_start</span></code>, no <code class="docutils literal notranslate"><span class="pre">mcp_tool_end</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>MCP tool calls that fail</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">mcp_tool_error</span></code> with the tool, the duration, the class of the error and the kind of caller (<code class="docutils literal notranslate"><span class="pre">auth=user</span></code>, <code class="docutils literal notranslate"><span class="pre">oauth</span></code> or <code class="docutils literal notranslate"><span class="pre">anon</span></code>), without the id.</p></td>
+</tr>
+<tr class="row-even"><td><p>Rate-limit hits (<code class="docutils literal notranslate"><span class="pre">mcp_throttle_hit</span></code>)</p></td>
+<td><p>Scope and rate; the bucket or key is <code class="docutils literal notranslate"><span class="pre">&lt;not</span> <span class="pre">logged&gt;</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>It is independent of <code class="docutils literal notranslate"><span class="pre">LOG_QUERY_TEXT</span></code>, and it covers the application only.
+The access log of the web server in front is configured there. Requests
+are still counted where <a class="reference internal" href="usage.html"><span class="std std-doc">usage metering</span></a> is on: per user and
+day, not per request.</p>
+<p>New log statements that carry user input use <code class="docutils literal notranslate"><span class="pre">loggable()</span></code> and
+<code class="docutils literal notranslate"><span class="pre">describe_exception()</span></code> from <code class="docutils literal notranslate"><span class="pre">oldp/utils/log_privacy.py</span></code>. A test
+(<code class="docutils literal notranslate"><span class="pre">oldp/api/tests/test_query_logging.py</span></code>) sends searches and tool calls with a
+marker string, also against a failing backend, and fails if the marker turns
+up in anything that is logged.</p>
+<p>The setting covers what the application writes. Request URLs with their
+query strings are also written by the web server and the WSGI server in
+front of it (access logs), and SQL statements by the database (slow query
+log, general log); those are configured there.</p>
+</section>
 </section>
 <section id="testing">
 <h2>Testing<a class="headerlink" href="#testing" title="Link to this heading"></a></h2>

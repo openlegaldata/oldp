@@ -64,6 +64,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#code-blocks">Code blocks</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#settings-values-in-pages">Settings values in pages</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#available-placeholders">Available placeholders</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#operator-details">Operator details</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#rules">Rules</a></li>
 </ul>
 </li>
@@ -96,6 +97,10 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
@@ -217,12 +222,51 @@ MCP server: <span class="sb">`{{ urls.mcp }}`</span>
 | <code class="docutils literal notranslate"><span class="pre">urls.api</span></code>, <code class="docutils literal notranslate"><span class="pre">urls.api_docs</span></code>, <code class="docutils literal notranslate"><span class="pre">urls.api_swagger</span></code>, <code class="docutils literal notranslate"><span class="pre">urls.api_schema</span></code> | API root, ReDoc, Swagger UI, OpenAPI JSON | <code class="docutils literal notranslate"><span class="pre">SITE_URL</span></code> + URL route |
 | <code class="docutils literal notranslate"><span class="pre">urls.whoami</span></code>, <code class="docutils literal notranslate"><span class="pre">urls.mcp</span></code> | <code class="docutils literal notranslate"><span class="pre">/api/whoami/</span></code>, <code class="docutils literal notranslate"><span class="pre">/mcp</span></code> | <code class="docutils literal notranslate"><span class="pre">SITE_URL</span></code> + URL route |
 | <code class="docutils literal notranslate"><span class="pre">urls.tokens</span></code>, <code class="docutils literal notranslate"><span class="pre">urls.signup</span></code>, <code class="docutils literal notranslate"><span class="pre">urls.profile</span></code> | API token page, sign-up, profile | <code class="docutils literal notranslate"><span class="pre">SITE_URL</span></code> + URL route |
-| <code class="docutils literal notranslate"><span class="pre">version</span></code> | installed oldp version | <code class="docutils literal notranslate"><span class="pre">oldp.__version__</span></code> |</p>
+| <code class="docutils literal notranslate"><span class="pre">version</span></code> | installed oldp version | <code class="docutils literal notranslate"><span class="pre">oldp.__version__</span></code> |
+| <code class="docutils literal notranslate"><span class="pre">operator.&lt;key&gt;</span></code> | Details of whoever runs the site, e.g. <code class="docutils literal notranslate"><span class="pre">operator.name</span></code> | env <code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_&lt;KEY&gt;</span></code>, see <a class="reference internal" href="#operator-details">Operator details</a> |</p>
 <p>How the values are formatted:</p>
 <ul class="simple">
 <li><p><strong>Language:</strong> values are formatted in the page’s language, set with an optional <code class="docutils literal notranslate"><span class="pre">language:</span></code> header (e.g. <code class="docutils literal notranslate"><span class="pre">language:</span> <span class="pre">de</span></code> next to <code class="docutils literal notranslate"><span class="pre">title:</span></code>). Without the header they follow the visitor’s active language. A German page should set it, or an English-speaking visitor sees <code class="docutils literal notranslate"><span class="pre">1,000</span> <span class="pre">pro</span> <span class="pre">hour</span></code>.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">.count</span></code> is localized with a thousands separator: <code class="docutils literal notranslate"><span class="pre">1,000</span></code> in English, <code class="docutils literal notranslate"><span class="pre">1.000</span></code> in German.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">.period</span></code> is the translated singular unit: <code class="docutils literal notranslate"><span class="pre">hour</span></code> in English, <code class="docutils literal notranslate"><span class="pre">Stunde</span></code> in German.</p></li>
+</ul>
+</section>
+<section id="operator-details">
+<h3>Operator details<a class="headerlink" href="#operator-details" title="Link to this heading"></a></h3>
+<p>An imprint names whoever runs the site. So that the text of the page can be
+shared between deployments while the details differ, a page writes them as
+placeholders, and each deployment sets them in its environment: every
+variable <code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_&lt;KEY&gt;</span></code> is the placeholder <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">operator.&lt;key&gt;</span> <span class="pre">}}</span></code>
+(lower case).</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nv">DJANGO_OPERATOR_NAME</span><span class="o">=</span>Example<span class="w"> </span>e.V.
+<span class="nv">DJANGO_OPERATOR_STREET</span><span class="o">=</span>Main<span class="w"> </span>Street<span class="w"> </span><span class="m">1</span>
+<span class="nv">DJANGO_OPERATOR_CITY</span><span class="o">=</span><span class="m">12345</span><span class="w"> </span>Sample<span class="w"> </span>Town
+<span class="nv">DJANGO_OPERATOR_EMAIL</span><span class="o">=</span>office@example.org
+</pre></div>
+</div>
+<div class="highlight-markdown notranslate"><div class="highlight"><pre><span></span>title: Imprint
+
+<span class="gh"># Imprint</span>
+
+{{ operator.name }}  
+{{ operator.street }}  
+{{ operator.city }}
+
+E-mail: [<span class="nt">{{ operator.email }}</span>](<span class="na">mailto:{{ operator.email }}</span>)
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>The part after <code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_</span></code> is free (letters, digits, underscores):
+set the details your pages use, for example <code class="docutils literal notranslate"><span class="pre">REPRESENTATIVE</span></code>,
+<code class="docutils literal notranslate"><span class="pre">REGISTER_COURT</span></code>, <code class="docutils literal notranslate"><span class="pre">REGISTER_NUMBER</span></code>, <code class="docutils literal notranslate"><span class="pre">VAT_ID</span></code>, <code class="docutils literal notranslate"><span class="pre">PHONE</span></code>,
+<code class="docutils literal notranslate"><span class="pre">RESPONSIBLE_FOR_CONTENT</span></code>.</p></li>
+<li><p>A value is one line of text and is HTML-escaped. Lines and links are
+written in the page, as above.</p></li>
+<li><p>A variable that is unset or empty leaves its placeholder on the page as
+written, like every unknown key: a missing detail is visible. Check the
+rendered legal pages for <code class="docutils literal notranslate"><span class="pre">{{</span></code> before going live.</p></li>
+<li><p>The values are read when the application starts; restart it after a
+change.</p></li>
 </ul>
 </section>
 <section id="rules">

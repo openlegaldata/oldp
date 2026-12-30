@@ -88,6 +88,8 @@
 </ul>
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#app-tests">App tests</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#tests-on-mariadb">Tests on MariaDB</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#tests-with-a-real-elasticsearch">Tests with a real Elasticsearch</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#browser-tests">Browser Tests</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#coverage-integration">Coverage Integration</a></li>
 </ul>
@@ -97,6 +99,10 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
@@ -182,6 +188,28 @@
 <li><p>db queries (get + update + create)</p></li>
 <li><p>processing tests</p></li>
 </ul>
+</section>
+<section id="tests-on-mariadb">
+<h2>Tests on MariaDB<a class="headerlink" href="#tests-on-mariadb" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">make</span> <span class="pre">test</span></code> runs on SQLite. The snapshot tests (database triggers, plain
+SQL) also run on MariaDB, in CI and locally:</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>docker run -d --name oldp-test-db -p 3306:3306 \
+    -e MARIADB_ROOT_PASSWORD=root -e MARIADB_DATABASE=oldp mariadb:lts
+uv sync --locked --inexact --extra mysql
+DATABASE_URL=mysql://root:root@127.0.0.1:3306/oldp \
+    DJANGO_CONFIGURATION=TestConfiguration \
+    python manage.py test oldp.apps.snapshots --noinput
+</pre></div>
+</div>
+</section>
+<section id="tests-with-a-real-elasticsearch">
+<h2>Tests with a real Elasticsearch<a class="headerlink" href="#tests-with-a-real-elasticsearch" title="Link to this heading"></a></h2>
+<p>Search tests use a mock backend by default. Tests tagged <code class="docutils literal notranslate"><span class="pre">es</span></code> that need a
+real cluster (for example <code class="docutils literal notranslate"><span class="pre">search_index</span></code>) are skipped then, and run with:</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>DJANGO_MOCK_ES_TESTS=False DJANGO_CONFIGURATION=TestConfiguration \
+    python manage.py test --tag es
+</pre></div>
+</div>
 </section>
 <section id="browser-tests">
 <h2>Browser Tests<a class="headerlink" href="#browser-tests" title="Link to this heading"></a></h2>

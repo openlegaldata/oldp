@@ -19,7 +19,7 @@
     <script src="_static/js/theme.js"></script>
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
-    <link rel="next" title="Elasticsearch" href="elasticsearch.html" />
+    <link rel="next" title="Replica mode" href="replica.html" />
     <link rel="prev" title="Configuration reference" href="configuration.html" /> 
 </head>
 
@@ -97,6 +97,10 @@
 <li class="toctree-l2"><a class="reference internal" href="#going-further">Going further</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
@@ -201,13 +205,17 @@ API and MCP rate limits, logging and CDN cache settings.</p>
 <p>When rolling out new code:</p>
 <ol class="arabic simple">
 <li><p>Back up the database (and review test/CI status before deploying).</p></li>
-<li><p>Pull the new code or container image.</p></li>
+<li><p>Pull the new code or container image. Pin the image by digest, not by
+tag (see <a class="reference internal" href="docker.html#published-images"><span class="std std-ref">Docker</span></a>).</p></li>
 <li><p>Run <code class="docutils literal notranslate"><span class="pre">./manage.py</span> <span class="pre">migrate</span></code> for any schema changes.</p></li>
 <li><p>Rebuild assets if they changed: <code class="docutils literal notranslate"><span class="pre">./manage.py</span> <span class="pre">compress</span></code> and
 <code class="docutils literal notranslate"><span class="pre">./manage.py</span> <span class="pre">collectstatic</span> <span class="pre">--no-input</span></code>.</p></li>
 <li><p>Run <code class="docutils literal notranslate"><span class="pre">./manage.py</span> <span class="pre">update_index</span></code> (incremental) or <code class="docutils literal notranslate"><span class="pre">./manage.py</span> <span class="pre">rebuild_index</span></code>
 (full) if search mappings changed.</p></li>
 <li><p>Restart the application server.</p></li>
+<li><p>Check <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/version/</span></code> with the token of an account that may read it
+(see <a class="reference internal" href="api/api-overview.html#version"><span class="std std-ref">API overview</span></a>): it shows the release,
+the commit and the migration state of the build that now answers.</p></li>
 </ol>
 </section>
 <section id="production-checklist">
@@ -252,7 +260,7 @@ prescriptive configuration — benchmark against your own traffic.</p>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
         <a href="configuration.html" class="btn btn-neutral float-left" title="Configuration reference" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
-        <a href="elasticsearch.html" class="btn btn-neutral float-right" title="Elasticsearch" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+        <a href="replica.html" class="btn btn-neutral float-right" title="Replica mode" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 
   <hr/>

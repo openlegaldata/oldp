@@ -20,7 +20,7 @@
     <link rel="index" title="Index" href="genindex.html" />
     <link rel="search" title="Search" href="search.html" />
     <link rel="next" title="Sitemap XML" href="sitemap-xml.html" />
-    <link rel="prev" title="Deployment" href="deployment.html" /> 
+    <link rel="prev" title="Teams, plans and request counting" href="usage.html" /> 
 </head>
 
 <body class="wy-body-for-nav"> 
@@ -88,6 +88,10 @@
 <ul class="current">
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1 current"><a class="current reference internal" href="#">Elasticsearch</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="#propagate-database-entries-to-search-index">Propagate database entries to search index</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#index-fields-driving-citation-lookups">Index fields driving citation lookups</a></li>
@@ -95,6 +99,7 @@
 <li class="toctree-l2"><a class="reference internal" href="#realtime-sync-on-case-writes">Realtime sync on Case writes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#bulk-operations-bypass-the-signals">Bulk operations bypass the signals</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#periodic-reconciliation">Periodic reconciliation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#rebuilding-without-downtime-search-index">Rebuilding without downtime: <code class="docutils literal notranslate"><span class="pre">search_index</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="#service-layer-surfaces-backed-by-elasticsearch">Service-layer surfaces backed by Elasticsearch</a></li>
 <li class="toctree-l2"><a class="reference internal" href="#queries">Queries</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#check-cluster-health">Check cluster health</a></li>
@@ -269,6 +274,68 @@ prune_stale_es_docs.sh cases.case --apply    # delete stale docs
 the canonical <code class="docutils literal notranslate"><span class="pre">Case.get_queryset().values_list(&quot;pk&quot;)</span></code> set, and
 deletes only the orphans. Runs in seconds even on the full 424k
 index because it transfers only PKs, not document payloads.</p>
+<p><code class="docutils literal notranslate"><span class="pre">python</span> <span class="pre">manage.py</span> <span class="pre">search_index</span> <span class="pre">reconcile</span></code> does the same from within the
+application, in both directions: it removes orphan documents and adds the
+ones that are missing.</p>
+</section>
+<section id="rebuilding-without-downtime-search-index">
+<span id="rebuilding-without-downtime-search_index"></span><h2>Rebuilding without downtime: <code class="docutils literal notranslate"><span class="pre">search_index</span></code><a class="headerlink" href="#rebuilding-without-downtime-search-index" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">search_index</span></code> builds a new index next to the one that serves
+queries and then moves an alias. The name the app uses
+(<code class="docutils literal notranslate"><span class="pre">ELASTICSEARCH_INDEX</span></code>, “oldp”) is kept as an <strong>alias</strong> that points at a
+concrete, dated index (<code class="docutils literal notranslate"><span class="pre">oldp_&lt;YYYYmmddHHMM&gt;</span></code>):</p>
+<div class="highlight-none notranslate"><div class="highlight"><pre><span></span>python manage.py search_index status
+python manage.py search_index build                    # prints the new name
+python manage.py search_index catchup --index &lt;new&gt; --since &lt;start of build&gt;
+python manage.py search_index verify --index &lt;new&gt;
+python manage.py search_index swap --index &lt;new&gt;
+</pre></div>
+</div>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Subcommand</p></th>
+<th class="head"><p>What it does</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">status</span></code></p></td>
+<td><p>Shows the alias, its target and all indices of the alias.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">build</span> <span class="pre">[--index</span> <span class="pre">NAME]</span></code></p></td>
+<td><p>Creates a new index with the current settings and analyzers and fills it by primary-key pages. Never touches the live index.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">catchup</span> <span class="pre">--since</span> <span class="pre">ISO</span> <span class="pre">[--index</span> <span class="pre">NAME]</span></code></p></td>
+<td><p>Sends the rows again whose <code class="docutils literal notranslate"><span class="pre">updated_date</span></code> is that time or later. Rows saved during a build went to the live index only.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reconcile</span> <span class="pre">[--index</span> <span class="pre">NAME]</span></code></p></td>
+<td><p>Removes documents whose rows are gone and adds missing ones.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">verify</span> <span class="pre">[--index</span> <span class="pre">NAME]</span> <span class="pre">[--tolerance</span> <span class="pre">N]</span></code></p></td>
+<td><p>Fails unless the German analyzers are present and the document counts match the database.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">swap</span> <span class="pre">--index</span> <span class="pre">NAME</span></code></p></td>
+<td><p>Points the alias at the index in one step and closes the one it pointed at (kept on disk for a rollback; <code class="docutils literal notranslate"><span class="pre">--keep-open</span></code> leaves it open).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">rollback</span> <span class="pre">--to</span> <span class="pre">NAME</span></code></p></td>
+<td><p>Opens an earlier index again and points the alias back at it.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">drop</span> <span class="pre">--index</span> <span class="pre">NAME</span></code></p></td>
+<td><p>Deletes an index of the alias that is not live.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">refresh</span> <span class="pre">[--model</span> <span class="pre">case</span> <span class="pre">law]</span></code></p></td>
+<td><p>Sends all rows of a model again to the live index, resting between batches (<code class="docutils literal notranslate"><span class="pre">--duty</span></code>, <code class="docutils literal notranslate"><span class="pre">--max-load</span></code>); resumable with <code class="docutils literal notranslate"><span class="pre">--min-pk</span></code>. For bulk changes that leave <code class="docutils literal notranslate"><span class="pre">updated_date</span></code> alone.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">sync</span></code></p></td>
+<td><p>A <a class="reference internal" href="snapshots.html"><span class="std std-doc">replica</span></a> after a delta: refreshes the documents listed in <code class="docutils literal notranslate"><span class="pre">snapshots_pendingindex</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>On a server whose <code class="docutils literal notranslate"><span class="pre">oldp</span></code> is still a concrete index, the first <code class="docutils literal notranslate"><span class="pre">swap</span></code> has to
+delete it, because an alias cannot share its name. That needs <code class="docutils literal notranslate"><span class="pre">--migrate</span></code>
+and takes search down for the moment between the two steps of the alias
+update.</p>
+<p>Bulk requests back off when Elasticsearch reports memory pressure (HTTP
+429, circuit breaker) and split a batch that still does not fit.</p>
 <p>For the user-facing search surfaces (web <code class="docutils literal notranslate"><span class="pre">/search/</span></code>, REST
 <code class="docutils literal notranslate"><span class="pre">/api/cases/search/</span></code>, MCP <code class="docutils literal notranslate"><span class="pre">search_cases</span></code>) and the full matrix of
 filters they support — keyword + facets + date range + citation graph,
@@ -391,7 +458,7 @@ curl -XGET localhost:9200/oldp/case/_search?pretty -d '
            </div>
           </div>
           <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
-        <a href="deployment.html" class="btn btn-neutral float-left" title="Deployment" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="usage.html" class="btn btn-neutral float-left" title="Teams, plans and request counting" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
         <a href="sitemap-xml.html" class="btn btn-neutral float-right" title="Sitemap XML" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
     </div>
 

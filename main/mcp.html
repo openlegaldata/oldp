@@ -84,6 +84,7 @@
 </li>
 <li class="toctree-l2"><a class="reference internal" href="#authentication">Authentication</a><ul>
 <li class="toctree-l3"><a class="reference internal" href="#oauth-flow">OAuth Flow</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#closed-servers">Closed servers</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#sign-in-for-write-tools">Sign-in for write tools</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#trusted-connector-ranges">Trusted connector ranges</a></li>
 <li class="toctree-l3"><a class="reference internal" href="#sign-in-for-search-tools">Sign-in for search tools</a></li>
@@ -137,6 +138,10 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
@@ -239,6 +244,12 @@
 <li><p><code class="docutils literal notranslate"><span class="pre">/oauth/token/</span></code> — Token endpoint</p></li>
 </ul>
 <p>The consent screen shown at <code class="docutils literal notranslate"><span class="pre">/oauth/authorize/</span></code> overrides django-oauth-toolkit’s default template with <code class="docutils literal notranslate"><span class="pre">oldp/assets/templates/oauth2_provider/authorize.html</span></code> (OLDP micro layout, styles in <code class="docutils literal notranslate"><span class="pre">scss/oldp/_oauth.scss</span></code>). The template lives in the project template dir rather than the <code class="docutils literal notranslate"><span class="pre">mcp</span></code> app because <code class="docutils literal notranslate"><span class="pre">oauth2_provider</span></code> precedes <code class="docutils literal notranslate"><span class="pre">oldp.apps.mcp</span></code> in <code class="docutils literal notranslate"><span class="pre">INSTALLED_APPS</span></code>, so an app-level override would be shadowed.</p>
+<p>An OAuth access token or API token of an account that has been deactivated is rejected with <code class="docutils literal notranslate"><span class="pre">401</span></code>.</p>
+</section>
+<section id="closed-servers">
+<h3>Closed servers<a class="headerlink" href="#closed-servers" title="Link to this heading"></a></h3>
+<p>A deployment can close the endpoint to anonymous clients with <code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_REQUIRE_AUTH=True</span></code> (always on in <a class="reference internal" href="replica.html"><span class="std std-doc">replica mode</span></a>). Every request without credentials, including <code class="docutils literal notranslate"><span class="pre">initialize</span></code> and <code class="docutils literal notranslate"><span class="pre">tools/list</span></code>, then gets HTTP 401 with the <code class="docutils literal notranslate"><span class="pre">WWW-Authenticate</span></code> challenge described below, so a client starts the OAuth flow before it sees anything. The <code class="docutils literal notranslate"><span class="pre">200</span></code> tool-result challenge for ChatGPT is not used in this mode. Dynamic Client Registration stays open, but only for clients that use the authorization-code flow.</p>
+<p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_DISABLED_TOOLS</span></code> takes individual tools off a server, for example <code class="docutils literal notranslate"><span class="pre">submit_feedback</span></code> where there is no team to receive it.</p>
 </section>
 <section id="sign-in-for-write-tools">
 <h3>Sign-in for write tools<a class="headerlink" href="#sign-in-for-write-tools" title="Link to this heading"></a></h3>
@@ -692,6 +703,7 @@ fields.</p>
 <span class="w">    </span><span class="nt">"remaining"</span><span class="p">:</span><span class="w"> </span><span class="mi">288</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"retry_after_seconds"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span>
 <span class="w">  </span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"plan"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">,</span>
 <span class="w">  </span><span class="nt">"upgrade"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
 <span class="w">    </span><span class="nt">"action"</span><span class="p">:</span><span class="w"> </span><span class="s2">"sign_up"</span><span class="p">,</span>
 <span class="w">    </span><span class="nt">"url"</span><span class="p">:</span><span class="w"> </span><span class="s2">"https://de.openlegaldata.io/accounts/signup/"</span><span class="p">,</span>
@@ -702,8 +714,9 @@ fields.</p>
 </pre></div>
 </div>
 <ul class="simple">
-<li><p><code class="docutils literal notranslate"><span class="pre">tier</span></code>: <code class="docutils literal notranslate"><span class="pre">anonymous</span></code>, <code class="docutils literal notranslate"><span class="pre">registered</span></code> (default signed-in budget), <code class="docutils literal notranslate"><span class="pre">enriched</span></code> (profile-completion bonus) or <code class="docutils literal notranslate"><span class="pre">custom</span></code> (per-token limit set by an admin).</p></li>
-<li><p><code class="docutils literal notranslate"><span class="pre">bucket</span></code>: <code class="docutils literal notranslate"><span class="pre">shared</span></code> when all anonymous users of the connector share one budget (requests from a trusted connector range), <code class="docutils literal notranslate"><span class="pre">ip</span></code> for other anonymous clients, <code class="docutils literal notranslate"><span class="pre">user</span></code> for signed-in users (shared between MCP and the REST API).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">tier</span></code>: <code class="docutils literal notranslate"><span class="pre">anonymous</span></code>, <code class="docutils literal notranslate"><span class="pre">registered</span></code> (default signed-in budget), <code class="docutils literal notranslate"><span class="pre">enriched</span></code> (profile-completion bonus), <code class="docutils literal notranslate"><span class="pre">plan</span></code> (the hourly rate of the plan of the user’s team) or <code class="docutils literal notranslate"><span class="pre">custom</span></code> (per-token limit set by an admin).</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">bucket</span></code>: <code class="docutils literal notranslate"><span class="pre">shared</span></code> when all anonymous users of the connector share one budget (requests from a trusted connector range), <code class="docutils literal notranslate"><span class="pre">ip</span></code> for other anonymous clients, <code class="docutils literal notranslate"><span class="pre">user</span></code> for signed-in users (shared between MCP and the REST API), <code class="docutils literal notranslate"><span class="pre">team</span></code> when all members of the user’s team share the budget.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">plan</span></code> (not in the example above) is <code class="docutils literal notranslate"><span class="pre">null</span></code> unless the user is in a team. It then holds the team, the plan and the monthly quota with the requests used and left; see <a class="reference internal" href="usage.html#what-a-client-sees"><span class="std std-ref">Teams, plans and request counting</span></a>. Connection setup (<code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">tools/list</span></code>, <code class="docutils literal notranslate"><span class="pre">ping</span></code>, notifications) does not count against a monthly quota; tool calls do, <code class="docutils literal notranslate"><span class="pre">whoami</span></code> included.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">used</span></code> / <code class="docutils literal notranslate"><span class="pre">remaining</span></code> count HTTP requests in the sliding window, including the <code class="docutils literal notranslate"><span class="pre">whoami</span></code> call itself. <code class="docutils literal notranslate"><span class="pre">retry_after_seconds</span></code> is set only when nothing is left.</p></li>
 <li><p><code class="docutils literal notranslate"><span class="pre">upgrade</span></code> suggests <code class="docutils literal notranslate"><span class="pre">sign_up</span></code> to anonymous callers and <code class="docutils literal notranslate"><span class="pre">complete_profile</span></code> to signed-in users without the bonus; it is <code class="docutils literal notranslate"><span class="pre">null</span></code> otherwise.</p></li>
 </ul>

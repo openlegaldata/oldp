@@ -87,6 +87,10 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
@@ -145,6 +149,7 @@ how the pieces fit together. OLDP is the core of a small ecosystem of projects â
 </li>
 <li class="toctree-l1"><a class="reference internal" href="docker.html">Docker &amp; Podman</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="docker.html#getting-started">Getting started</a></li>
+<li class="toctree-l2"><a class="reference internal" href="docker.html#published-images">Published images</a></li>
 <li class="toctree-l2"><a class="reference internal" href="docker.html#common-issues">Common issues</a></li>
 <li class="toctree-l2"><a class="reference internal" href="docker.html#additional-notes">Additional notes</a></li>
 </ul>
@@ -212,6 +217,7 @@ how the pieces fit together. OLDP is the core of a small ecosystem of projects â
 <li class="toctree-l2"><a class="reference internal" href="api/api-overview.html#authentication">Authentication</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/api-overview.html#permission-system">Permission System</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/api-overview.html#throttle-rates">Throttle Rates</a></li>
+<li class="toctree-l2"><a class="reference internal" href="api/api-overview.html#version">Version</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/api-overview.html#api-endpoints">API Endpoints</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/api-overview.html#pagination">Pagination</a></li>
 <li class="toctree-l2"><a class="reference internal" href="api/api-overview.html#search">Search</a></li>
@@ -357,6 +363,8 @@ how the pieces fit together. OLDP is the core of a small ecosystem of projects â
 <li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="testing.html#fixtures">Fixtures</a></li>
 <li class="toctree-l2"><a class="reference internal" href="testing.html#app-tests">App tests</a></li>
+<li class="toctree-l2"><a class="reference internal" href="testing.html#tests-on-mariadb">Tests on MariaDB</a></li>
+<li class="toctree-l2"><a class="reference internal" href="testing.html#tests-with-a-real-elasticsearch">Tests with a real Elasticsearch</a></li>
 <li class="toctree-l2"><a class="reference internal" href="testing.html#browser-tests">Browser Tests</a></li>
 <li class="toctree-l2"><a class="reference internal" href="testing.html#coverage-integration">Coverage Integration</a></li>
 </ul>
@@ -369,16 +377,20 @@ how the pieces fit together. OLDP is the core of a small ecosystem of projects â
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#configuration-classes">Configuration classes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#core-django">Core / Django</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#build-identity">Build identity</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#database">Database</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#snapshots-of-the-public-data">Snapshots of the public data</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#elasticsearch">Elasticsearch</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#caching-redis-file-cache">Caching (Redis / file cache)</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#anonymous-cdn-cache">Anonymous CDN cache</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#rest-api-rate-limits">REST API rate limits</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#rest-api-search-access">REST API search access</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#rest-api-citation-access">REST API citation access</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#access-switches">Access switches</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#mcp-server">MCP server</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#email">Email</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#user-statistics">User statistics</a></li>
+<li class="toctree-l2"><a class="reference internal" href="configuration.html#names-and-theme">Names and theme</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#logging">Logging</a></li>
 <li class="toctree-l2"><a class="reference internal" href="configuration.html#testing">Testing</a></li>
 </ul>
@@ -393,6 +405,44 @@ how the pieces fit together. OLDP is the core of a small ecosystem of projects â
 <li class="toctree-l2"><a class="reference internal" href="deployment.html#going-further">Going further</a></li>
 </ul>
 </li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#what-a-replica-serves">What a replica serves</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#where-the-data-comes-from">Where the data comes from</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#read-only-and-how-that-is-enforced">Read-only, and how that is enforced</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#settings">Settings</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#accounts">Accounts</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#mcp">MCP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#logging">Logging</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#pages-and-layout">Pages and layout</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#theme">Theme</a></li>
+<li class="toctree-l2"><a class="reference internal" href="replica.html#testing">Testing</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="snapshots.html#what-is-exported">What is exported</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshots.html#snapshots">Snapshots</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshots.html#change-capture">Change capture</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshots.html#exporting">Exporting</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshots.html#applying">Applying</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshots.html#tables">Tables</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshots.html#tests">Tests</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="snapshot-fields.html#exported-models">Exported models</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshot-fields.html#models-that-stay-on-each-server">Models that stay on each server</a></li>
+<li class="toctree-l2"><a class="reference internal" href="snapshot-fields.html#models-that-are-withheld">Models that are withheld</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="usage.html#what-a-member-of-a-team-gets">What a member of a team gets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="usage.html#what-a-client-sees">What a client sees</a></li>
+<li class="toctree-l2"><a class="reference internal" href="usage.html#what-is-counted">What is counted</a></li>
+<li class="toctree-l2"><a class="reference internal" href="usage.html#commands">Commands</a></li>
+<li class="toctree-l2"><a class="reference internal" href="usage.html#how-the-counting-works">How the counting works</a></li>
+<li class="toctree-l2"><a class="reference internal" href="usage.html#data">Data</a></li>
+</ul>
+</li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a><ul>
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#propagate-database-entries-to-search-index">Propagate database entries to search index</a></li>
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#index-fields-driving-citation-lookups">Index fields driving citation lookups</a></li>
@@ -400,6 +450,7 @@ how the pieces fit together. OLDP is the core of a small ecosystem of projects â
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#realtime-sync-on-case-writes">Realtime sync on Case writes</a></li>
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#bulk-operations-bypass-the-signals">Bulk operations bypass the signals</a></li>
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#periodic-reconciliation">Periodic reconciliation</a></li>
+<li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#rebuilding-without-downtime-search-index">Rebuilding without downtime: <code class="docutils literal notranslate"><span class="pre">search_index</span></code></a></li>
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#service-layer-surfaces-backed-by-elasticsearch">Service-layer surfaces backed by Elasticsearch</a></li>
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#queries">Queries</a></li>
 <li class="toctree-l2"><a class="reference internal" href="elasticsearch.html#load-index-mappings">Load Index Mappings</a></li>

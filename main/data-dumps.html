@@ -102,6 +102,10 @@
 <ul>
 <li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
 <li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
 <li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
 <li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
 <li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
@@ -144,6 +148,9 @@ every public API resource to gzipped JSONL files, accompanied by a
 publishes its data — including the <a class="reference external" href="https://huggingface.co/datasets/openlegaldata/court-decisions-germany">HuggingFace dataset
 <code class="docutils literal notranslate"><span class="pre">openlegaldata/court-decisions-germany</span></code></a>
 (produced from a dump via <a class="reference external" href="https://github.com/openlegaldata/oldp-toolkit"><code class="docutils literal notranslate"><span class="pre">oldp-toolkit</span></code></a>).</p>
+<p>A dump is a file for people who want the data. To keep a second server in
+step with this one, use <a class="reference internal" href="snapshots.html"><span class="std std-doc">snapshots of the public data</span></a>
+instead: they carry deltas and removals, and a server can apply them.</p>
 <section id="usage">
 <h2>Usage<a class="headerlink" href="#usage" title="Link to this heading"></a></h2>
 <div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>./manage.py<span class="w"> </span>dump_api_data<span class="w"> </span>./workingdir/snapshot-2026-04-29<span class="w"> </span>--override

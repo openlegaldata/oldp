@@ -88,7 +88,49 @@ curl -s "https://de.openlegaldata.io/api/whoami/" \
   -H "Authorization: Token YOUR_API_TOKEN_HERE"
 ```
 
+A user can be a member of a team with a plan. The plan's hourly rate and monthly quota are then shared by all members: `whoami` reports the tier `plan` and a `plan` object with the team, the plan and the requests used and left this month. A request over the monthly quota is answered with `429` and the code `quota_exceeded`; its `Retry-After` runs until the next month begins. `GET /api/whoami/` itself does not count against a monthly quota. See [Teams, plans and request counting](../usage.md).
+
 If you need higher limits, please contact us or consider using our data dumps for bulk access.
+
+## Version
+
+`GET /api/version/` tells which build of the platform answers. It is for
+the operators of a server, their monitors and deploy scripts: a request
+without credentials gets `401`, an ordinary account `403`. The account needs
+the permission `accounts.view_version` ("Can read the version of the
+server"), or must be a superuser. The permission belongs to the user and so
+holds for each of the user's API tokens. Requests to this endpoint do not
+count against the rate limit.
+
+```bash
+curl -s -H "Authorization: Token $TOKEN" "https://de.openlegaldata.io/api/version/"
+```
+
+To let an account in, give its user the permission in the Django admin
+(user → user permissions), or on a [replica](../replica.md#accounts), which
+has no admin, with `manage.py replica_user grant <email> version`.
+
+```json
+{
+  "version": "0.19.1",
+  "git_sha": "ebf5e68bf12a7ab6301aa1e4c287bc7220116515",
+  "image_digest": null,
+  "migrations": {
+    "accounts": "0015_unique_email_indexes",
+    "cases": "0033_case_unique_court_file_number_date",
+    "laws": "0026_law_laws_law_status_order_idx"
+  },
+  "data": null
+}
+```
+
+| Field | Meaning |
+|-------|---------|
+| `version` | Release of the platform (`oldp.__version__`) |
+| `git_sha` | Commit the running image was built from, `null` when the build did not record it |
+| `image_digest` | Digest of the running container image, `null` unless the deployment passes it in (see [Configuration](../configuration.md#build-identity)) |
+| `migrations` | Latest applied database migration of each app (shortened above) |
+| `data` | `null` on a server that holds the original data. On a [replica](../replica.md): the snapshot of the public data it serves, as `lineage`, `sequence`, `snapshot_time` (when the data was read on the exporting server) and `applied_at` |
 
 ## API Endpoints
 
