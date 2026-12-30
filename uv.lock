@@ -1700,7 +1700,7 @@ requires-dist = [
     { name = "myst-parser", marker = "extra == 'docs'", specifier = ">=2.0" },
     { name = "nh3", specifier = ">=0.3.0,<0.4" },
     { name = "oldp", extras = ["dev", "theme-de", "prod", "processing", "mysql", "search", "docs", "profiling", "redis"], marker = "extra == 'all'" },
-    { name = "oldp-de", marker = "extra == 'theme-de'", specifier = "==0.1.8" },
+    { name = "oldp-de", marker = "extra == 'theme-de'", specifier = "==0.1.9" },
     { name = "pillow", specifier = ">=7.1.0" },
     { name = "pygments", specifier = ">=2.12" },
     { name = "pypandoc", marker = "extra == 'processing'", specifier = ">=1.15" },
@@ -1720,15 +1720,15 @@ provides-extras = ["dev", "theme-de", "prod", "processing", "mysql", "redis", "s
 
 [[package]]
 name = "oldp-de"
-version = "0.1.8"
+version = "0.1.9"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "django" },
     { name = "django-configurations" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/65/b1/76c0deab1b756aaaa1a72131ccb66c38b34b18a155692374ac6b4a296ec3/oldp_de-0.1.8.tar.gz", hash = "sha256:d6abbb90a6bb77ab62c69da59ffea97689ed3d44a24e4b468115e4b39887e3a1", size = 54487, upload-time = "2026-11-09T14:46:54.82Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/0e/58/26e89a296a022f71647a6c8fe3ef479a48e5c717e00a9963cd2134b1a2a4/oldp_de-0.1.9.tar.gz", hash = "sha256:c9f695fdd086dc8cc36c086449c2ce395b82aa9b9062dbdf6aab7fd35514f5bc", size = 55482, upload-time = "2026-12-30T22:51:29.044Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/7a/6f/c732e41fcff16681ac96bbd6536bf9fa3c2c2005f6706cd72214c9aec726/oldp_de-0.1.8-py3-none-any.whl", hash = "sha256:c3bbc326cb8dd1bdcd4383158a8a5ebebbdd602805102a595fa03740dbb308f0", size = 56015, upload-time = "2026-11-09T14:46:53.516Z" },
+    { url = "https://files.pythonhosted.org/packages/f7/94/cfaa8f21db44434cd6ceb3d45719de4fcc156384f692cf159405553bf074/oldp_de-0.1.9-py3-none-any.whl", hash = "sha256:d75b12d5168f5b297ac5bef6fbe7c5069615dd980685c8061ec50f70baffde81", size = 56337, upload-time = "2026-12-30T22:51:27.852Z" },
 ]
 
 [[package]]
