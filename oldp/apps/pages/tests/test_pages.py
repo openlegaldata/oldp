@@ -12,6 +12,7 @@ import oldp
 from oldp.apps.pages import renderer
 from oldp.apps.pages.renderer import PageNotFound, render_page
 from oldp.apps.pages.variables import page_variables
+from oldp.settings import operator_details
 
 
 class MarkdownPageViewTest(TestCase):
@@ -180,6 +181,50 @@ class PageVariablesTest(TestCase):
             page = self._render("# T\n\nValue: {{ limits.nope.count }}\n")
         self.assertIn("{{ limits.nope.count }}", page["html"])
         self.assertIn("limits.nope.count", logs.output[0])
+
+    def test_operator_details_fill_a_page(self):
+        page = self._render(
+            "# Imprint\n\n{{ operator.name }}  \n{{ operator.street }}\n\n"
+            "[{{ operator.email }}](mailto:{{ operator.email }})\n",
+            SITE_OPERATOR={
+                "name": "Example e.V.",
+                "street": "Main Street 1",
+                "email": "office@example.org",
+            },
+        )
+        self.assertIn("Example e.V.", page["html"])
+        self.assertIn("Main Street 1", page["html"])
+        self.assertIn(
+            '<a href="mailto:office@example.org">office@example.org</a>', page["html"]
+        )
+        self.assertNotIn("{{", page["html"])
+
+    def test_operator_detail_without_a_value_stays_visible(self):
+        # A hole in an imprint must be seen, not rendered as nothing.
+        with self.assertLogs("oldp.apps.pages.variables", level="WARNING"):
+            page = self._render(
+                "# Imprint\n\n{{ operator.name }}, {{ operator.vat_id }}\n",
+                SITE_OPERATOR={"name": "Example e.V."},
+            )
+        self.assertIn("Example e.V., {{ operator.vat_id }}", page["html"])
+
+    def test_operator_details_are_html_escaped(self):
+        page = self._render(
+            "{{ operator.name }}\n", SITE_OPERATOR={"name": "A <b>& B</b>"}
+        )
+        self.assertIn("A &lt;b&gt;&amp; B&lt;/b&gt;", page["html"])
+
+    def test_operator_details_come_from_the_environment(self):
+        details = operator_details(
+            {
+                "DJANGO_OPERATOR_NAME": "Example e.V.",
+                "DJANGO_OPERATOR_VAT_ID": " DE123456789 ",
+                "DJANGO_OPERATOR_PHONE": "",  # set, but empty
+                "DJANGO_OPERATOR_BAD-KEY": "x",  # no placeholder can name it
+                "DJANGO_SITE_TITLE": "not an operator detail",
+            }
+        )
+        self.assertEqual(details, {"name": "Example e.V.", "vat_id": "DE123456789"})
 
     def test_values_are_html_escaped(self):
         page = self._render(

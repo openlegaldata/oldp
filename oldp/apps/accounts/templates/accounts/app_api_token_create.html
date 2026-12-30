@@ -12,14 +12,6 @@
     <h5>{% trans 'Create New API Token' %}</h5>
     <p class="text-muted">{% trans 'Create a new API token for accessing the API from your applications.' %}</p>
 
-    {% if messages %}
-        {% for message in messages %}
-            <div class="alert {{ message.tags }} alert-dismissible fade show" role="alert">
-                {{ message }}
-                <button type="button" class="close" data-dismiss="alert" aria-label="Close"><span aria-hidden="true">&times;</span></button>
-            </div>
-        {% endfor %}
-    {% endif %}
 
     <div class="card">
         <div class="card-body">

@@ -11,16 +11,32 @@ def _response_has_vary_cookie(response):
     return "cookie" in {item.strip().lower() for item in vary_header.split(",")}
 
 
+def shared_cache_allowed(request) -> bool:
+    """Whether something rendered or loaded for ``request`` may be cached for others.
+
+    False for a request marked with ``no_shared_cache``: its response
+    carries something of the user, or must follow the database at once
+    (the content pages of a replica, ``oldp.utils.replica_pages``).
+    """
+    return not getattr(request, "no_shared_cache", False)
+
+
 def cache_per_role(ttl=None, cache_post=False):
     """Cache view response per user role (anonymous, authenticated, staff).
 
     Unlike cache_per_user which creates one entry per user ID, this creates
     at most 3 entries per URL path — suitable for views with no per-individual-user content.
+
+    A request for which :func:`shared_cache_allowed` is false is neither
+    answered from the cache nor stored in it.
     """
 
     def decorator(function):
         @wraps(function)
         def apply_cache(request, *args, **kwargs):
+            if not shared_cache_allowed(request):
+                return function(request, *args, **kwargs)
+
             user = getattr(request, "user", None)
             if not user or not user.is_authenticated:
                 role = "anon"

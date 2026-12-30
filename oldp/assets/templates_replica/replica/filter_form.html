@@ -1,0 +1,27 @@
+{% load i18n %}
+{% comment %}
+    Filter form of a list page. Context: form (the filter set's form),
+    reset_url. The filters are GET parameters; the form writes nothing.
+{% endcomment %}
+<form class="replica-filter" action="" method="get">
+    {% for error in form.non_field_errors %}<p class="text-danger">{{ error }}</p>{% endfor %}
+    <div class="replica-filter-fields">
+        {% for field in form.visible_fields %}
+            {% if 'has_' in field.name and '_to_' in field.name %}
+                {# Shown only while the filter is set; the widget brings its own label. #}
+                {{ field }}
+            {% else %}
+                <div class="replica-filter-field">
+                    <label for="{{ field.id_for_label }}">{{ field.label }}</label>
+                    {{ field }}
+                    {% for error in field.errors %}<div class="invalid-feedback">{{ error }}</div>{% endfor %}
+                </div>
+            {% endif %}
+        {% endfor %}
+    </div>
+    {% for hidden_field in form.hidden_fields %}{{ hidden_field }}{% endfor %}
+    <div class="form-actions">
+        <button class="btn btn-primary btn-sm" type="submit">{% trans 'Apply filters' %}</button>
+        <a class="btn btn-secondary btn-sm" href="{{ reset_url }}">{% trans 'Reset' %}</a>
+    </div>
+</form>

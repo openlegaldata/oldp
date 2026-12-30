@@ -46,6 +46,24 @@ def _enriched_bonus_message():
     )
 
 
+def _team_budget(user):
+    """The team, plan and monthly budget shown on the account pages.
+
+    Returns ``None`` for a user without a team. ``quota`` is ``None`` where
+    requests are not counted or the count cannot be read.
+    """
+    from oldp.apps.usage import metering
+
+    team = metering.team_of(user)
+    if team is None:
+        return None
+    return {
+        "team": team,
+        "plan": team.plan,
+        "quota": metering.quota_of(team) if metering.enabled() else None,
+    }
+
+
 @login_required
 def profile_view(request):
     """User dashboard: account info, profile, API usage, newsletter status."""
@@ -89,6 +107,7 @@ def profile_view(request):
         "accounts/profile.html",
         {
             "title": _("Dashboard"),
+            "team_budget": _team_budget(request.user),
             "profile": profile,
             "form": ProfileForm(instance=profile),
             "consent_text": NewsletterConsentText.current(),
@@ -257,6 +276,7 @@ def api_tokens_list_view(request):
         request,
         "accounts/app_api_tokens.html",
         {
+            "team_budget": _team_budget(request.user),
             "tokens": tokens,
             "title": _("API Tokens"),
             "new_token_key": new_token_key,

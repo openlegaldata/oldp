@@ -1,0 +1,10 @@
+{% load i18n %}
+{% comment %}Revisions of a law book. Context: revision_dates, selected (a date).{% endcomment %}
+{% if revision_dates %}
+    <h2>{% trans 'Revisions' %}</h2>
+    <ul class="replica-revisions">
+        {% for rev_date in revision_dates %}
+            <li>{% if rev_date == selected %}<strong>{{ rev_date|date:'Y-m-d' }}</strong>{% else %}<a href="?revision_date={{ rev_date|date:'Y-m-d' }}">{{ rev_date|date:'Y-m-d' }}</a>{% endif %}</li>
+        {% endfor %}
+    </ul>
+{% endif %}

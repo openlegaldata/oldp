@@ -1,0 +1,130 @@
+// Palette of the replica layout (templates/layout_replica.html).
+//
+// The layout's stylesheet, css/replica.css, takes every colour from a CSS
+// custom property. This module derives those properties from a few base
+// colours: lighter and darker shades, borders, muted text, gradients, and a
+// dark variant of the whole set.
+//
+// It is compiled when the server needs /theme.css, with the THEME_* settings
+// as the variables below (oldp.utils.theme). A theme's own SCSS file
+// (THEME_SCSS) is compiled after it and can use it:
+//
+//     @use "replica/palette" as palette;
+//     .replica-card { border-color: palette.shade(palette.$accent, 20%); }
+//
+// Only color.mix and plain control rules are used, so the module compiles
+// with Dart Sass 1.x and 2.x alike. See docs/replica.md, "Theme".
+
+@use "sass:color";
+
+// Base colours (THEME_PRIMARY_COLOR, THEME_ACCENT_COLOR, THEME_HEADER_BG,
+// THEME_HEADER_TEXT, THEME_PAGE_BG, THEME_TEXT_COLOR).
+$primary: #404040 !default;
+$accent: #737373 !default;
+$header-bg: #2b2b2b !default;
+$header-text: #ffffff !default;
+$page-bg: #f4f4f4 !default;
+$text: #1f1f1f !default;
+
+// THEME_GRADIENT: gradients on the header, the start page and the buttons,
+// or flat colours.
+$gradient: true !default;
+
+// THEME_COLOR_SCHEME: light, dark, or auto (the visitor's system setting).
+$scheme: light !default;
+
+// Whether a base colour is dark enough to carry white text. Worked out by
+// the application from the colour's relative luminance.
+$primary-is-dark: true !default;
+$accent-is-dark: true !default;
+
+$success: #1d6f42 !default;
+$warning: #8a5a00 !default;
+$danger: #a4262c !default;
+
+/// A lighter shade: `$amount` of white mixed in.
+@function tint($color, $amount) {
+  @return color.mix(#fff, $color, $amount);
+}
+
+/// A darker shade: `$amount` of black mixed in.
+@function shade($color, $amount) {
+  @return color.mix(#000, $color, $amount);
+}
+
+/// `$yes` if `$condition` holds, else `$no`.
+@function pick($condition, $yes, $no) {
+  @if $condition {
+    @return $yes;
+  }
+  @return $no;
+}
+
+/// The custom properties of one mode, `light` or `dark`.
+@mixin properties($mode) {
+  $dark: $mode == dark;
+
+  // Surfaces and text. In the dark mode the text colour gives the
+  // backgrounds and the page colour gives the text.
+  $page: pick($dark, shade($text, 40%), $page-bg);
+  $surface: pick($dark, shade($text, 10%), #fff);
+  $ink: pick($dark, color.mix($page-bg, $page, 88%), $text);
+
+  // On a dark surface a dark base colour is lifted, so links stay readable.
+  $main: pick($dark and $primary-is-dark, tint($primary, 62%), $primary);
+  $mark: pick($dark and $accent-is-dark, tint($accent, 45%), $accent);
+  $main-is-dark: pick($dark and $primary-is-dark, false, $primary-is-dark);
+  $on-main: pick($main-is-dark, #fff, shade($text, 20%));
+
+  $main-dark: shade($main, 18%);
+  $main-light: color.mix($main, $surface, 12%);
+
+  --theme-primary: #{$main};
+  --theme-primary-dark: #{$main-dark};
+  --theme-primary-light: #{$main-light};
+  --theme-on-primary: #{$on-main};
+  --theme-accent: #{$mark};
+  --theme-accent-light: #{color.mix($mark, $surface, 18%)};
+  --theme-header-bg: #{$header-bg};
+  --theme-header-text: #{$header-text};
+  --theme-text: #{$ink};
+  --theme-muted: #{color.mix($ink, $surface, 62%)};
+  --theme-border: #{color.mix($ink, $surface, 16%)};
+  --theme-border-strong: #{color.mix($ink, $surface, 32%)};
+  --theme-surface: #{$surface};
+  --theme-page: #{$page};
+  --theme-highlight: #{color.mix($mark, $surface, 28%)};
+  --theme-success: #{pick($dark, tint($success, 45%), $success)};
+  --theme-warning: #{pick($dark, tint($warning, 50%), $warning)};
+  --theme-danger: #{pick($dark, tint($danger, 45%), $danger)};
+
+  @if $gradient {
+    --theme-header-background: linear-gradient(135deg, #{shade($header-bg, 22%)}, #{tint($header-bg, 14%)});
+    --theme-primary-background: linear-gradient(180deg, #{tint($main, 10%)}, #{shade($main, 8%)});
+    --theme-hero: linear-gradient(180deg, #{$surface}, #{color.mix($main, $surface, 9%)});
+  } @else {
+    --theme-header-background: #{$header-bg};
+    --theme-primary-background: #{$main};
+    --theme-hero: #{$surface};
+  }
+
+  color-scheme: #{$mode};
+}
+
+@if $scheme == dark {
+  :root {
+    @include properties(dark);
+  }
+} @else {
+  :root {
+    @include properties(light);
+  }
+
+  @if $scheme == auto {
+    @media (prefers-color-scheme: dark) {
+      :root {
+        @include properties(dark);
+      }
+    }
+  }
+}

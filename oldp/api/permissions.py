@@ -1,7 +1,7 @@
-from django.conf import settings
-from django.urls import reverse
 from rest_framework import permissions
 from rest_framework.exceptions import NotAuthenticated
+
+from oldp.apps.accounts.permissions import sign_in_instructions
 
 
 class SignInPermission(permissions.BasePermission):
@@ -32,12 +32,9 @@ class SignInPermission(permissions.BasePermission):
         raise NotAuthenticated(detail=self._message(), code=self.code)
 
     def _message(self) -> str:
-        site = (getattr(settings, "SITE_URL", "") or "").rstrip("/")
         return (
-            f"{self.subject} only available to signed-in users. Create a "
-            f"free account at {site}{reverse('account_signup')}, create an API "
-            f"token at {site}{reverse('account_api')} and send it with your "
-            'request in the header "Authorization: Token <your token>".'
+            f"{self.subject} only available to signed-in users. "
+            f"{sign_in_instructions()}"
         )
 
 

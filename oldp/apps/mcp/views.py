@@ -29,6 +29,7 @@ from oldp.apps.mcp.annotations import (
     SIGN_IN_REQUIRED_TOOLS,
 )
 from oldp.apps.mcp.throttles import MCP_THROTTLE_CLASSES, is_trusted_anon_request
+from oldp.utils.log_privacy import query_text_logged
 
 logger = logging.getLogger("oldp.mcp.transport")
 
@@ -58,8 +59,22 @@ def _sign_in_message(tools) -> str:
     """Explanation for anonymous callers of the sign-in-only ``tools``."""
     return (
         f"{', '.join(tools)} requires a signed-in connection. Sign in "
-        "with your OLDP account (OAuth) or send an API token, then retry."
+        f"with your {_site_short_name()} account (OAuth) or send an API token, "
+        "then retry."
     )
+
+
+def _site_short_name() -> str:
+    """Short name of the site in messages: ``SITE_NAME``, else the title."""
+    return getattr(settings, "SITE_NAME", "") or settings.SITE_TITLE
+
+
+def mcp_requires_sign_in() -> bool:
+    """True when the deployment closes ``/mcp`` to anonymous clients.
+
+    Controlled by the ``MCP_REQUIRE_AUTH`` setting (off by default).
+    """
+    return bool(getattr(settings, "MCP_REQUIRE_AUTH", False))
 
 
 def sign_in_required_tools(request) -> frozenset[str]:
@@ -134,6 +149,23 @@ def _jsonrpc_method(body: bytes) -> str:
     return str(message["method"])[:64]
 
 
+def _reason_code(response) -> str:
+    """The machine-readable part of a 4xx answer: an error code, no text."""
+    data = getattr(response, "data", None)
+    if data is None and not getattr(response, "streaming", False):
+        try:
+            data = json.loads(response.content)
+        except ValueError:
+            data = None
+    if isinstance(data, dict):
+        error = data.get("error")
+        if isinstance(error, dict) and "code" in error:
+            return f"jsonrpc_error={str(error['code'])[:16]}"
+        if "code" in data:
+            return f"code={str(data['code'])[:40]}"
+    return "-"
+
+
 def log_rejected_mcp_request(request, response) -> None:
     """Log why the MCP endpoint answered with a 4xx status.
 
@@ -143,7 +175,8 @@ def log_rejected_mcp_request(request, response) -> None:
     JSON-RPC message, an unsupported ``MCP-Protocol-Version``). Only the
     response body says why, and no access log keeps it. Logs that reason
     with the JSON-RPC method and the transport headers. Tool arguments are
-    not logged.
+    not logged; where ``LOG_QUERY_TEXT`` is off, the reason is cut down to
+    its error code, because an error text can quote the body.
     """
     try:
         body = request.body
@@ -155,6 +188,10 @@ def log_rejected_mcp_request(request, response) -> None:
         reason = ""
     else:
         reason = response.content[:300].decode("utf-8", "replace")
+    if not query_text_logged():
+        # The SDK's validation errors quote the body they could not read,
+        # and with it tool arguments. Keep the error code, drop the text.
+        reason = _reason_code(response)
     logger.warning(
         "mcp_request_rejected status=%s method=%s protocol_version=%s "
         "content_type=%s accept=%s body_bytes=%s user_agent=%s reason=%s",
@@ -194,6 +231,12 @@ class StrictOAuth2Authentication(OAuth2Authentication):
     def authenticate(self, request):
         result = super().authenticate(request)
         if result is not None:
+            user = result[0]
+            # The OAuth toolkit validates the token, not the account behind
+            # it: without this check a disabled user's access token keeps
+            # working until it expires.
+            if user is not None and not user.is_active:
+                raise AuthenticationFailed("User inactive or deleted.")
             return result
 
         auth = get_authorization_header(request).split()
@@ -215,7 +258,7 @@ class StrictOAuth2Authentication(OAuth2Authentication):
 
 
 class OLDPMCPView(MCPServerStreamableHttpView):
-    """MCP Streamable HTTP endpoint for OLDP.
+    """MCP Streamable HTTP endpoint.
 
     Supports anonymous access (no authentication required) with rate limiting.
     Authenticated users (via OAuth2 or API token) get higher rate limits.
@@ -259,7 +302,10 @@ class OLDPMCPView(MCPServerStreamableHttpView):
     def check_permissions(self, request):
         """Ask anonymous callers of sign-in-only tools to sign in (HTTP 401).
 
-        The endpoint itself is open to anonymous callers. A ``tools/call``
+        With ``MCP_REQUIRE_AUTH`` on, every request without credentials is
+        answered that way, whatever it asks for.
+
+        Otherwise the endpoint itself is open to anonymous callers. A ``tools/call``
         for a sign-in-only tool (:func:`sign_in_required_tools`: always
         ``SIGN_IN_REQUIRED_TOOLS``, plus the search tools if the deployment
         restricts them) without credentials raises ``NotAuthenticated``; DRF answers it with HTTP 401 and the
@@ -270,6 +316,15 @@ class OLDPMCPView(MCPServerStreamableHttpView):
         super().check_permissions(request)
         if getattr(request.user, "is_authenticated", False):
             return
+        if mcp_requires_sign_in():
+            # Closed deployment: no message of an anonymous client is
+            # handled, connection setup included. The 401 carries the
+            # challenge that starts the client's OAuth flow.
+            logger.info("mcp_sign_in_requested tool=* format=401")
+            raise NotAuthenticated(
+                "This MCP server requires a signed-in connection. Sign in "
+                "with your account (OAuth) or send an API token, then retry."
+            )
         if request.method != "POST":
             return
         try:
@@ -284,7 +339,10 @@ class OLDPMCPView(MCPServerStreamableHttpView):
 
     def post(self, request, *args, **kwargs):
         """Handle an MCP message; ChatGPT sign-in calls get a challenge result."""
-        if not getattr(request.user, "is_authenticated", False):
+        if (
+            not getattr(request.user, "is_authenticated", False)
+            and not mcp_requires_sign_in()
+        ):
             try:
                 message = _chatgpt_sign_in_call(
                     request.body, sign_in_required_tools(request)
@@ -308,7 +366,8 @@ class OLDPMCPView(MCPServerStreamableHttpView):
         challenge = (
             f'Bearer resource_metadata="{protected_resource_metadata_url(request)}", '
             f'scope="{" ".join(OAUTH_SCOPES)}", error="insufficient_scope", '
-            f'error_description="{tool} requires signing in with an OLDP account"'
+            f'error_description="{tool} requires signing in with an '
+            f'{_site_short_name()} account"'
         )
         logger.info("mcp_sign_in_requested tool=%s format=tool_result", tool)
         return JsonResponse(

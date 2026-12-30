@@ -12,7 +12,7 @@ from django.utils.http import urlencode
 from django.utils.translation import gettext_lazy as _
 
 from oldp.apps.laws.models import Law, LawBook
-from oldp.utils.cache_per_user import cache_per_role
+from oldp.utils.cache_per_user import cache_per_role, shared_cache_allowed
 
 logger = logging.getLogger(__name__)
 
@@ -206,7 +206,11 @@ def view_law(request, law_slug, book_slug):
     revision_dates = list(book.get_revision_dates())
 
     referencing_cases, referencing_cases_count, referencing_cases_error = (
-        citing_cases_via_es("cited_laws", cited_law_token(book.slug, item.slug))
+        citing_cases_via_es(
+            "cited_laws",
+            cited_law_token(book.slug, item.slug),
+            use_cache=shared_cache_allowed(request),
+        )
     )
     # Deep link to the full search results, preserving the citation
     # filter — used both by the "Show all N cases ..." pagination link

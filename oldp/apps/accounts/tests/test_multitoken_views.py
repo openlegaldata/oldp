@@ -198,3 +198,30 @@ class MultiTokenViewsTestCase(TestCase):
         self.assertEqual(tokens[0], token3)
         self.assertEqual(tokens[1], token2)
         self.assertEqual(tokens[2], token1)
+
+
+class FlashMessageTests(TestCase):
+    """A message is shown once: by the account frame, not again by the page."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="testuser", email="test@example.com", password="testpass123"
+        )
+        self.client = Client()
+        self.client.login(username="testuser", password="testpass123")
+
+    def _page_with_message(self, url_name):
+        # A token without a name is refused with a message for the next page.
+        response = self.client.post(reverse("account_api_token_create"), {"name": ""})
+        self.assertEqual(response.status_code, 302)
+        return self.client.get(reverse(url_name)).content.decode()
+
+    def test_message_is_shown_once(self):
+        for url_name in (
+            "account_api_tokens",
+            "account_api_token_create",
+            "account_profile",
+        ):
+            with self.subTest(page=url_name):
+                html = self._page_with_message(url_name)
+                self.assertEqual(html.count("Token name is required."), 1)

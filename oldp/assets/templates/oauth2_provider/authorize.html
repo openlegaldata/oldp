@@ -1,4 +1,4 @@
-{% extends "micro_layout.html" %}
+{% extends micro_layout_template|default:"micro_layout.html" %}
 {% comment %}
     OAuth2 consent screen (django-oauth-toolkit ``AuthorizationView``), shown
     when an MCP client such as Claude requests access. Overrides the toolkit's

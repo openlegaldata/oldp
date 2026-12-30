@@ -12,6 +12,12 @@ class LibConfig(AppConfig):
         if qstring or string_filters:
             pass
 
+        from django.core import checks
+
+        from oldp.apps.lib.theme import check_theme
+
+        checks.register(check_theme)
+
 
 DEBUG_CONTENT = None
 
