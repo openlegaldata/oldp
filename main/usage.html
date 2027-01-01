@@ -1,0 +1,458 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Teams, plans and request counting &mdash; Open Legal Data Platform main documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=a8da1a53"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Elasticsearch" href="elasticsearch.html" />
+    <link rel="prev" title="Public data: what a replica receives" href="snapshot-fields.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Open Legal Data Platform
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="getting-started.html">Getting started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="docker.html">Docker &amp; Podman</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The OLDP Ecosystem</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ecosystem.html">The OLDP ecosystem</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Architecture</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Architecture overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="database.html">Database</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="searching.html">Search</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-dumps.html">Data Dumps &amp; Bulk Downloads</a></li>
+<li class="toctree-l1"><a class="reference internal" href="static-pages.html">Static pages</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">REST API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/api-overview.html">API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/case-creation.html">Case Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/court-creation.html">Court Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/law-creation.html">Law Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/lawbook-creation.html">Law Book Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/me-endpoints.html">My Resources API (/me/)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/stats.html">Case Statistics API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/api-swagger.html">API Swagger</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">MCP Server</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mcp.html">OLDP MCP Server</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Development</a></li>
+<li class="toctree-l1"><a class="reference internal" href="processing.html">Processing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="django.html">Django - Notes &amp; Useful commands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operations</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Teams, plans and request counting</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#what-a-member-of-a-team-gets">What a member of a team gets</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#what-a-client-sees">What a client sees</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#what-is-counted">What is counted</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#commands">Commands</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#the-usage-report">The usage report</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#how-the-counting-works">How the counting works</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#when-something-fails">When something fails</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#data">Data</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="user-stats.html">User Statistics</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Internal Notes</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="notes/index.html">Internal Notes</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Open Legal Data Platform</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Teams, plans and request counting</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/usage.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="teams-plans-and-request-counting">
+<h1>Teams, plans and request counting<a class="headerlink" href="#teams-plans-and-request-counting" title="Link to this heading"></a></h1>
+<p>A server can count the requests of its signed-in users and give groups of
+users a shared budget:</p>
+<ul class="simple">
+<li><p>A <strong>team</strong> is a group of users. A user is in one team at most.</p></li>
+<li><p>A team is on a <strong>plan</strong>. The plan sets the requests per hour and per month
+of all members together, how many members the team may have and how many
+API tokens each member may create.</p></li>
+<li><p>Requests are <strong>counted</strong> per user, team, day and surface (REST API, search
+API, MCP, and the content pages of a <a class="reference internal" href="replica.html#content-pages"><span class="std std-ref">replica</span></a>).
+The counts are the basis of the monthly quota and of a usage report.</p></li>
+</ul>
+<p>A user without a team is not affected: the server’s
+<a class="reference internal" href="configuration.html#rest-api-rate-limits"><span class="std std-ref">rate limits</span></a> apply as before.</p>
+<p>There are no admin pages for teams and plans. They are managed with the
+commands below.</p>
+<section id="what-a-member-of-a-team-gets">
+<h2>What a member of a team gets<a class="headerlink" href="#what-a-member-of-a-team-gets" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p></p></th>
+<th class="head"><p>Without a team</p></th>
+<th class="head"><p>In a team</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Requests per hour</p></td>
+<td><p>The server’s rate (<code class="docutils literal notranslate"><span class="pre">DJANGO_API_USER_RATE</span></code>, or the higher rate after completing the profile), per user</p></td>
+<td><p>The plan’s <code class="docutils literal notranslate"><span class="pre">rate_limit_per_hour</span></code>, for all members together. A plan without one leaves each member the server’s rate.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Requests per month</p></td>
+<td><p>No limit</p></td>
+<td><p>The plan’s <code class="docutils literal notranslate"><span class="pre">monthly_quota</span></code>, for all members together. A plan without one has no limit.</p></td>
+</tr>
+<tr class="row-even"><td><p>API tokens</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">API_TOKENS_PER_USER_DEFAULT</span></code></p></td>
+<td><p>The plan’s <code class="docutils literal notranslate"><span class="pre">max_tokens_per_user</span></code>, if set</p></td>
+</tr>
+</tbody>
+</table>
+<p>A limit set on a single API token (<code class="docutils literal notranslate"><span class="pre">APIToken.rate_limit</span></code>) or user
+(<code class="docutils literal notranslate"><span class="pre">UserProfile.max_api_tokens</span></code>) still comes first.</p>
+<p>The budget belongs to the user and the team, never to a credential. REST
+requests with any of a user’s API tokens and MCP requests with an OAuth
+access token draw on the same budget; an MCP client that gets a new access
+token every hour keeps its count.</p>
+</section>
+<section id="what-a-client-sees">
+<h2>What a client sees<a class="headerlink" href="#what-a-client-sees" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code> and the MCP tool <code class="docutils literal notranslate"><span class="pre">whoami</span></code> show the plan:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"rate_limit"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"tier"</span><span class="p">:</span><span class="w"> </span><span class="s2">"plan"</span><span class="p">,</span><span class="w"> </span><span class="nt">"bucket"</span><span class="p">:</span><span class="w"> </span><span class="s2">"team"</span><span class="p">,</span><span class="w"> </span><span class="nt">"limit"</span><span class="p">:</span><span class="w"> </span><span class="mi">5000</span><span class="p">,</span><span class="w"> </span><span class="nt">"window_seconds"</span><span class="p">:</span><span class="w"> </span><span class="mi">3600</span><span class="p">,</span><span class="w"> </span><span class="nt">"used"</span><span class="p">:</span><span class="w"> </span><span class="mi">12</span><span class="p">,</span><span class="w"> </span><span class="nt">"remaining"</span><span class="p">:</span><span class="w"> </span><span class="mi">4988</span><span class="p">,</span><span class="w"> </span><span class="nt">"retry_after_seconds"</span><span class="p">:</span><span class="w"> </span><span class="kc">null</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"plan"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nt">"team"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Example Firm"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"plan"</span><span class="p">:</span><span class="w"> </span><span class="s2">"standard"</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"active"</span><span class="p">:</span><span class="w"> </span><span class="kc">true</span><span class="p">,</span>
+<span class="w">    </span><span class="nt">"monthly_quota"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"limit"</span><span class="p">:</span><span class="w"> </span><span class="mi">200000</span><span class="p">,</span><span class="w"> </span><span class="nt">"used"</span><span class="p">:</span><span class="w"> </span><span class="mi">1520</span><span class="p">,</span><span class="w"> </span><span class="nt">"remaining"</span><span class="p">:</span><span class="w"> </span><span class="mi">198480</span><span class="p">,</span><span class="w"> </span><span class="nt">"resets_on"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2027-01-01"</span><span class="p">}</span>
+<span class="w">  </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">plan</span></code> is <code class="docutils literal notranslate"><span class="pre">null</span></code> for a user without a team. <code class="docutils literal notranslate"><span class="pre">used</span></code> and <code class="docutils literal notranslate"><span class="pre">remaining</span></code> are <code class="docutils literal notranslate"><span class="pre">null</span></code>
+where requests are not counted, or while the count cannot be read.</p>
+<p>A request over the hourly rate is answered with <code class="docutils literal notranslate"><span class="pre">429</span></code> and the code
+<code class="docutils literal notranslate"><span class="pre">throttled</span></code>, as for every user. A request over the monthly quota is answered
+with <code class="docutils literal notranslate"><span class="pre">429</span></code> and the code <code class="docutils literal notranslate"><span class="pre">quota_exceeded</span></code>:</p>
+<div class="highlight-json notranslate"><div class="highlight"><pre><span></span><span class="p">{</span>
+<span class="w">  </span><span class="nt">"message"</span><span class="p">:</span><span class="w"> </span><span class="s2">"The monthly quota of 200000 requests of Example Firm is used up. It is available again on 2027-01-01."</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"code"</span><span class="p">:</span><span class="w"> </span><span class="s2">"quota_exceeded"</span><span class="p">,</span>
+<span class="w">  </span><span class="nt">"quota"</span><span class="p">:</span><span class="w"> </span><span class="p">{</span><span class="nt">"team"</span><span class="p">:</span><span class="w"> </span><span class="s2">"Example Firm"</span><span class="p">,</span><span class="w"> </span><span class="nt">"plan"</span><span class="p">:</span><span class="w"> </span><span class="s2">"standard"</span><span class="p">,</span><span class="w"> </span><span class="nt">"limit"</span><span class="p">:</span><span class="w"> </span><span class="mi">200000</span><span class="p">,</span><span class="w"> </span><span class="nt">"used"</span><span class="p">:</span><span class="w"> </span><span class="mi">200000</span><span class="p">,</span><span class="w"> </span><span class="nt">"resets_on"</span><span class="p">:</span><span class="w"> </span><span class="s2">"2027-01-01"</span><span class="p">},</span>
+<span class="w">  </span><span class="nt">"retry_after"</span><span class="p">:</span><span class="w"> </span><span class="mi">518400</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">Retry-After</span></code> holds the seconds until the next month begins.</p>
+<p>Requests of a team that is suspended are answered with <code class="docutils literal notranslate"><span class="pre">403</span></code>.</p>
+<p>The token page and the dashboard show the team, the plan and the requests of
+the month to every member.</p>
+</section>
+<section id="what-is-counted">
+<h2>What is counted<a class="headerlink" href="#what-is-counted" title="Link to this heading"></a></h2>
+<p>A request of a signed-in user is counted once it has passed the rate limit.
+Not counted:</p>
+<ul class="simple">
+<li><p>requests without credentials,</p></li>
+<li><p>requests refused by the rate limit, by the quota or because the team is
+suspended,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/whoami/</span></code> and <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/version/</span></code>,</p></li>
+<li><p>MCP connection setup: <code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">ping</span></code>, <code class="docutils literal notranslate"><span class="pre">tools/list</span></code>, the other list
+methods and notifications. A client that reconnects often would otherwise
+use up a quota without reading anything. A batch that also carries a tool
+call is counted.</p></li>
+</ul>
+<p>Every other request counts as one, whatever it returns. The surface is <code class="docutils literal notranslate"><span class="pre">mcp</span></code>
+for the MCP endpoint, <code class="docutils literal notranslate"><span class="pre">search</span></code> for <code class="docutils literal notranslate"><span class="pre">/api/cases/search/</span></code> and
+<code class="docutils literal notranslate"><span class="pre">/api/laws/search/</span></code>, and <code class="docutils literal notranslate"><span class="pre">api</span></code> for the rest of the REST API.</p>
+<p>On a <a class="reference internal" href="replica.html#content-pages"><span class="std std-ref">replica</span></a>, a view of a content page (a case,
+a law, a court, a list of them, a search) counts as one request on the
+surface <code class="docutils literal notranslate"><span class="pre">web</span></code>. It draws on the same hourly rate and the same monthly quota
+as the member’s API requests. The start page, the account pages and the
+legal pages are not counted. The website’s pages are never counted.</p>
+<p>Months are calendar months in the server’s time zone (<code class="docutils literal notranslate"><span class="pre">TIME_ZONE</span></code>).</p>
+</section>
+<section id="commands">
+<h2>Commands<a class="headerlink" href="#commands" title="Link to this heading"></a></h2>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="c1"># Plans</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>usage_plan<span class="w"> </span>add<span class="w"> </span>standard<span class="w"> </span>--rate-limit-per-hour<span class="w"> </span><span class="m">5000</span><span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--monthly-quota<span class="w"> </span><span class="m">200000</span><span class="w"> </span>--max-users<span class="w"> </span><span class="m">10</span><span class="w"> </span>--max-tokens-per-user<span class="w"> </span><span class="m">5</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>usage_plan<span class="w"> </span><span class="nb">set</span><span class="w"> </span>standard<span class="w"> </span>--monthly-quota<span class="w"> </span><span class="m">300000</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>usage_plan<span class="w"> </span><span class="nb">set</span><span class="w"> </span>standard<span class="w"> </span>--monthly-quota<span class="w"> </span>none<span class="w">    </span><span class="c1"># remove a limit</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>usage_plan<span class="w"> </span>list
+
+<span class="c1"># Teams</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span>add<span class="w"> </span><span class="s2">"Example Firm"</span><span class="w"> </span>--plan<span class="w"> </span>standard
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span>assign<span class="w"> </span><span class="s2">"Example Firm"</span><span class="w"> </span>jane@example.com<span class="w"> </span>joe@example.com
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span>unassign<span class="w"> </span>jane@example.com
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span><span class="nb">set</span><span class="w"> </span><span class="s2">"Example Firm"</span><span class="w"> </span>--plan<span class="w"> </span>large
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span><span class="nb">suspend</span><span class="w"> </span><span class="s2">"Example Firm"</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span>resume<span class="w"> </span><span class="s2">"Example Firm"</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span>show<span class="w"> </span><span class="s2">"Example Firm"</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>team<span class="w"> </span>list
+
+<span class="c1"># Counting</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>flush_usage
+python<span class="w"> </span>manage.py<span class="w"> </span>export_usage<span class="w"> </span>--month<span class="w"> </span><span class="m">2026</span>-11
+python<span class="w"> </span>manage.py<span class="w"> </span>export_usage<span class="w"> </span>--month<span class="w"> </span><span class="m">2026</span>-11<span class="w"> </span>--team<span class="w"> </span><span class="s2">"Example Firm"</span><span class="w"> </span>--by-day<span class="w"> </span><span class="se">\</span>
+<span class="w">    </span>--output<span class="w"> </span>/srv/reports/example-firm-2026-11.csv
+</pre></div>
+</div>
+<ul class="simple">
+<li><p>A limit that is not given is not set. Changing a plan applies to its teams
+with the next request.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">team</span> <span class="pre">assign</span></code> refuses when the team is full (<code class="docutils literal notranslate"><span class="pre">max_users</span></code>). It looks up
+every address first, so a mistyped address assigns nobody.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">team</span> <span class="pre">set</span></code> refuses a plan that allows fewer members than the team has.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">team</span> <span class="pre">suspend</span></code> refuses the team’s requests at the API, the MCP endpoint
+and a replica’s content pages with <code class="docutils literal notranslate"><span class="pre">403</span></code>. Members can still sign in on the
+web, where the token page tells them. Nothing is deleted; <code class="docutils literal notranslate"><span class="pre">team</span> <span class="pre">resume</span></code>
+lets the team in again.</p></li>
+<li><p>Teams and plans cannot be deleted, because counted requests point to them.
+Suspend a team instead.</p></li>
+<li><p>On a <a class="reference internal" href="replica.html"><span class="std std-doc">replica</span></a>, <code class="docutils literal notranslate"><span class="pre">replica_user</span> <span class="pre">add</span> <span class="pre">jane&#64;example.com</span> <span class="pre">--team</span> <span class="pre">&quot;Example</span> <span class="pre">Firm&quot;</span></code> creates the user in the team; <code class="docutils literal notranslate"><span class="pre">replica_user</span> <span class="pre">list</span></code> shows
+each user’s team.</p></li>
+</ul>
+<section id="the-usage-report">
+<h3>The usage report<a class="headerlink" href="#the-usage-report" title="Link to this heading"></a></h3>
+<p><code class="docutils literal notranslate"><span class="pre">export_usage</span></code> writes CSV with one line per team, user and surface:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span><span class="n">team</span><span class="p">,</span><span class="n">plan</span><span class="p">,</span><span class="n">monthly_quota</span><span class="p">,</span><span class="n">user</span><span class="p">,</span><span class="n">surface</span><span class="p">,</span><span class="n">requests</span>
+<span class="n">Example</span> <span class="n">Firm</span><span class="p">,</span><span class="n">standard</span><span class="p">,</span><span class="mi">200000</span><span class="p">,</span><span class="n">jane</span><span class="nd">@example</span><span class="o">.</span><span class="n">com</span><span class="p">,</span><span class="n">api</span><span class="p">,</span><span class="mi">1312</span>
+<span class="n">Example</span> <span class="n">Firm</span><span class="p">,</span><span class="n">standard</span><span class="p">,</span><span class="mi">200000</span><span class="p">,</span><span class="n">jane</span><span class="nd">@example</span><span class="o">.</span><span class="n">com</span><span class="p">,</span><span class="n">mcp</span><span class="p">,</span><span class="mi">208</span>
+<span class="p">,,,</span><span class="n">solo</span><span class="nd">@example</span><span class="o">.</span><span class="n">com</span><span class="p">,</span><span class="n">api</span><span class="p">,</span><span class="mi">17</span>
+</pre></div>
+</div>
+<p>With <code class="docutils literal notranslate"><span class="pre">--by-day</span></code> there is a <code class="docutils literal notranslate"><span class="pre">date</span></code> column and one line per day. Users without
+a team have an empty team column. The requests of a user who was removed stay
+with the team, under <code class="docutils literal notranslate"><span class="pre">(removed</span> <span class="pre">user)</span></code>. A request is reported under the team
+the user was in when it was made. The command flushes the counters first
+(<code class="docutils literal notranslate"><span class="pre">--no-flush</span></code> skips that).</p>
+</section>
+</section>
+<section id="how-the-counting-works">
+<h2>How the counting works<a class="headerlink" href="#how-the-counting-works" title="Link to this heading"></a></h2>
+<p>Counting must not write to the database on every request. The throttle
+(<code class="docutils literal notranslate"><span class="pre">oldp.api.throttling.TokenUserRateThrottle</span></code>, which the MCP endpoint’s
+<code class="docutils literal notranslate"><span class="pre">MCPUserThrottle</span></code> extends) therefore counts in a <strong>counter store</strong>, and
+<code class="docutils literal notranslate"><span class="pre">flush_usage</span></code> moves the counts to the table <code class="docutils literal notranslate"><span class="pre">usage_usagedaily</span></code>.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Setting</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_USAGE_METERING_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>Count requests and enforce monthly quotas. Off: nothing is counted and no monthly quota is enforced; the hourly rate of a plan applies all the same.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_USAGE_REDIS_URL</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Redis that holds the counters, e.g. <code class="docutils literal notranslate"><span class="pre">redis://usage-redis:6379/0</span></code>. Empty: the counters live in the memory of the process, which is only right for tests and a development server with one process.</p></td>
+</tr>
+</tbody>
+</table>
+<p>The counter store needs a Redis that <strong>never evicts keys</strong>
+(<code class="docutils literal notranslate"><span class="pre">maxmemory-policy</span> <span class="pre">noeviction</span></code>) and that keeps its data over a restart
+(<code class="docutils literal notranslate"><span class="pre">appendonly</span> <span class="pre">yes</span></code>). The eviction policy is a setting of a whole Redis server,
+not of one of its numbered databases, so this cannot be the Redis of the
+<a class="reference internal" href="configuration.html#caching-redis-file-cache"><span class="std std-ref">cache</span></a>, which is expected to
+evict. Run a second, small Redis for it. The Python package <code class="docutils literal notranslate"><span class="pre">redis</span></code> must be
+installed (extra <code class="docutils literal notranslate"><span class="pre">redis</span></code>); a system check fails otherwise.</p>
+<p>Keys in the counter store:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Key</p></th>
+<th class="head"><p>Content</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">usage:pending</span></code></p></td>
+<td><p>Hash of the requests not yet in the database, one field per day, team, user and surface.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">usage:month:&lt;team</span> <span class="pre">id&gt;:&lt;YYYY-MM&gt;</span></code></p></td>
+<td><p>Requests of a team in a month, flushed or not. The quota is checked against it. Expires after 62 days.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">usage:batch:&lt;id&gt;</span></code></p></td>
+<td><p>A set of counters that a flush is writing.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Run <code class="docutils literal notranslate"><span class="pre">flush_usage</span></code> every few minutes from cron. It is safe to run at any time,
+while requests are served and more than once:</p>
+<ol class="arabic simple">
+<li><p>It renames <code class="docutils literal notranslate"><span class="pre">usage:pending</span></code> to <code class="docutils literal notranslate"><span class="pre">usage:batch:&lt;id&gt;</span></code> in one step. Requests
+counted from then on start a new <code class="docutils literal notranslate"><span class="pre">usage:pending</span></code>.</p></li>
+<li><p>It writes the batch and its id to the database in one transaction.</p></li>
+<li><p>It deletes the batch.</p></li>
+</ol>
+<p>If a run stops between 2 and 3, the next run finds the batch, sees its id in
+the database and only deletes it. If a run stops before 2, the next run
+writes the batch. A batch is therefore added exactly once.</p>
+<p>The hourly rate of a plan does not use the counter store. It is one counter
+per team and hour in the cache (<code class="docutils literal notranslate"><span class="pre">throttle_team_&lt;id&gt;_&lt;hour&gt;</span></code>), where a lost
+key only means that an hour’s count starts again.</p>
+<section id="when-something-fails">
+<h3>When something fails<a class="headerlink" href="#when-something-fails" title="Link to this heading"></a></h3>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>What</p></th>
+<th class="head"><p>Effect</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>The counter store cannot be reached</p></td>
+<td><p>Requests are served and not counted. Every such request logs <code class="docutils literal notranslate"><span class="pre">usage_store_error</span></code> at <code class="docutils literal notranslate"><span class="pre">ERROR</span></code>. No request is refused because the counting is down, so a quota is not enforced during that time.</p></td>
+</tr>
+<tr class="row-odd"><td><p>The counter store loses its data</p></td>
+<td><p>The requests since the last flush are missing from the counts. The month counters are rebuilt from the database with the next request.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">flush_usage</span></code> does not run</p></td>
+<td><p>Nothing is lost while the counter store keeps its data. Quotas are enforced as before; the usage table and the report lag behind.</p></td>
+</tr>
+<tr class="row-odd"><td><p>The database is restored from a backup</p></td>
+<td><p>The usage table has the state of the backup. Month counters that still exist in the counter store keep enforcing the quota with the newer numbers.</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="data">
+<h2>Data<a class="headerlink" href="#data" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Table</p></th>
+<th class="head"><p>Content</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">usage_usageplan</span></code></p></td>
+<td><p>Plans and their limits</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">usage_team</span></code></p></td>
+<td><p>Teams, their plan, whether they are active</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">accounts_userprofile.team_id</span></code></p></td>
+<td><p>The team of a user</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">usage_usagedaily</span></code></p></td>
+<td><p>Requests per team, user, day and surface</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">usage_usageflushbatch</span></code></p></td>
+<td><p>Ids of the batches written in the last seven days</p></td>
+</tr>
+</tbody>
+</table>
+<p>The tables belong to the server they are on. They are not part of the
+<a class="reference internal" href="snapshots.html"><span class="std std-doc">export of public data</span></a>, and on a replica they are part of
+what a backup of its accounts must contain.</p>
+<p>The counts hold how many requests a user made on a day on a surface. They do
+not hold what was asked.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="snapshot-fields.html" class="btn btn-neutral float-left" title="Public data: what a replica receives" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="elasticsearch.html" class="btn btn-neutral float-right" title="Elasticsearch" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Open Legal Data.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>

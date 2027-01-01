@@ -1,0 +1,872 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Replica mode &mdash; Open Legal Data Platform main documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=a8da1a53"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Snapshots of the public data" href="snapshots.html" />
+    <link rel="prev" title="Deployment" href="deployment.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Open Legal Data Platform
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="getting-started.html">Getting started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="docker.html">Docker &amp; Podman</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The OLDP Ecosystem</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ecosystem.html">The OLDP ecosystem</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Architecture</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Architecture overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="database.html">Database</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="searching.html">Search</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-dumps.html">Data Dumps &amp; Bulk Downloads</a></li>
+<li class="toctree-l1"><a class="reference internal" href="static-pages.html">Static pages</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">REST API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/api-overview.html">API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/case-creation.html">Case Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/court-creation.html">Court Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/law-creation.html">Law Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/lawbook-creation.html">Law Book Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/me-endpoints.html">My Resources API (/me/)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/stats.html">Case Statistics API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/api-swagger.html">API Swagger</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">MCP Server</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mcp.html">OLDP MCP Server</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Development</a></li>
+<li class="toctree-l1"><a class="reference internal" href="processing.html">Processing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="django.html">Django - Notes &amp; Useful commands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operations</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Replica mode</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#what-a-replica-serves">What a replica serves</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#where-the-data-comes-from">Where the data comes from</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#read-only-and-how-that-is-enforced">Read-only, and how that is enforced</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#adding-a-route">Adding a route</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#content-pages">Content pages</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#settings">Settings</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#required-from-the-environment">Required from the environment</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#fixed-by-the-mode">Fixed by the mode</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#accounts">Accounts</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#teams-plans-and-quotas">Teams, plans and quotas</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#mcp">MCP</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#logging">Logging</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#pages-and-layout">Pages and layout</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#theme">Theme</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#testing">Testing</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshot-fields.html">Public data: what a replica receives</a></li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="user-stats.html">User Statistics</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Internal Notes</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="notes/index.html">Internal Notes</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Open Legal Data Platform</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Replica mode</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/replica.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="replica-mode">
+<h1>Replica mode<a class="headerlink" href="#replica-mode" title="Link to this heading"></a></h1>
+<p>A <strong>replica</strong> is an OLDP instance that serves a copy of another instance’s
+public data to signed-in users, read-only. It has no Django admin, no signup
+and no way to change content. The REST API and the MCP server are what the
+mode is built for first. The content pages (cases, laws, courts, search) are
+served too, to signed-in users only: see <a class="reference internal" href="#content-pages">Content pages</a>.</p>
+<p>Replica mode is a configuration class of the same code and the same image as
+the full platform:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span><span class="nb">export</span><span class="w"> </span><span class="nv">DJANGO_SETTINGS_MODULE</span><span class="o">=</span>oldp.settings
+<span class="nb">export</span><span class="w"> </span><span class="nv">DJANGO_CONFIGURATION</span><span class="o">=</span>ReplicaConfiguration
+</pre></div>
+</div>
+<p>This page describes what the mode does, how it is enforced, and what to keep
+in mind when you change code that a replica runs. How the data gets onto a
+replica is a separate topic and not part of this page.</p>
+<section id="what-a-replica-serves">
+<h2>What a replica serves<a class="headerlink" href="#what-a-replica-serves" title="Link to this heading"></a></h2>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Served</p></th>
+<th class="head"><p>Notes</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">api/</span></code></p></td>
+<td><p>The read endpoints: cases, laws, law books, courts, cities, states, countries, references, citations, both searches, statistics, <code class="docutils literal notranslate"><span class="pre">whoami</span></code>, <code class="docutils literal notranslate"><span class="pre">version</span></code>, schema and docs.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">mcp</span></code></p></td>
+<td><p>The MCP endpoint, plus the OAuth endpoints and discovery documents that MCP clients use to sign a user in.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">/</span></code>, <code class="docutils literal notranslate"><span class="pre">case/</span></code>, <code class="docutils literal notranslate"><span class="pre">law/</span></code>, <code class="docutils literal notranslate"><span class="pre">court/</span></code>, <code class="docutils literal notranslate"><span class="pre">search/</span></code></p></td>
+<td><p>The start page and the <a class="reference internal" href="#content-pages">content pages</a>: lists and single pages of cases, laws and courts, and the search.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">accounts/login/</span></code>, <code class="docutils literal notranslate"><span class="pre">logout/</span></code>, <code class="docutils literal notranslate"><span class="pre">password/…</span></code></p></td>
+<td><p>Login and the password pages.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">accounts/api/tokens/…</span></code></p></td>
+<td><p>The pages on which a user lists, creates and revokes API tokens.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">pages/&lt;slug&gt;/</span></code></p></td>
+<td><p>The legal pages of the replica’s operator (imprint, privacy policy, terms).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">robots.txt</span></code></p></td>
+<td><p>Disallows everything.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Not routed, so they answer 404: the Django admin, signup and social login,
+the profile, email and newsletter pages, data export and account deletion,
+the legacy single-token page, the contact form, annotations, the statistics
+pages, <code class="docutils literal notranslate"><span class="pre">api/users/</span></code>, <code class="docutils literal notranslate"><span class="pre">api/me/…</span></code>, <code class="docutils literal notranslate"><span class="pre">api/token-auth/</span></code>, the citation pages,
+sitemaps, the OAuth application management pages, and the registry
+verification endpoints.</p>
+<p>Open without credentials are only: the login and password-reset pages, the
+legal pages, <code class="docutils literal notranslate"><span class="pre">robots.txt</span></code>, the stylesheet of the theme and the OAuth
+discovery documents. Everything else answers a request without credentials
+with <code class="docutils literal notranslate"><span class="pre">401</span></code> (API, MCP) or a redirect to the login page.</p>
+<p><code class="docutils literal notranslate"><span class="pre">api/version/</span></code> (build identity and age of the data, for monitors and deploy
+scripts) is closed to ordinary users as well: it needs an account with the
+right <code class="docutils literal notranslate"><span class="pre">version</span></code>, see <a class="reference internal" href="#accounts">Accounts</a>.</p>
+</section>
+<section id="where-the-data-comes-from">
+<h2>Where the data comes from<a class="headerlink" href="#where-the-data-comes-from" title="Link to this heading"></a></h2>
+<p>A replica does not ingest anything. It receives signed snapshots of the
+public data from another server and applies them with
+<code class="docutils literal notranslate"><span class="pre">apply_public_snapshot</span></code>: one full snapshot, then deltas. What is in them,
+how they are made and how they are applied is described in
+<a class="reference internal" href="snapshots.html"><span class="std std-doc">Snapshots</span></a>; the exact list of models and fields in
+<a class="reference internal" href="snapshot-fields.html"><span class="std std-doc">Public data: what a replica receives</span></a>.
+<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/version/</span></code> reports in <code class="docutils literal notranslate"><span class="pre">data</span></code> which snapshot a replica serves, to
+an account with the right to read it.</p>
+<p>Timestamps arrive as the day only: <code class="docutils literal notranslate"><span class="pre">created_date</span></code> and <code class="docutils literal notranslate"><span class="pre">updated_date</span></code> of a
+case, law, law book or court read <code class="docutils literal notranslate"><span class="pre">…T00:00:00Z</span></code> on a replica. Many rows
+share one value, so a list must not be paged in the order of these fields
+alone.</p>
+</section>
+<section id="read-only-and-how-that-is-enforced">
+<h2>Read-only, and how that is enforced<a class="headerlink" href="#read-only-and-how-that-is-enforced" title="Link to this heading"></a></h2>
+<p>Most API views of the platform set their own permission classes, and most of
+those let anonymous requests pass. A default permission class would therefore
+protect almost nothing. Replica mode does not rely on one layer:</p>
+<ol class="arabic simple">
+<li><p><strong>A wrapper around every API view.</strong> <code class="docutils literal notranslate"><span class="pre">oldp/api/urls_replica.py</span></code> registers
+each view through <code class="docutils literal notranslate"><span class="pre">oldp.api.replica.read_only()</span></code> (viewsets through
+<code class="docutils literal notranslate"><span class="pre">ReplicaRouter</span></code>). The wrapper subclasses the view, puts
+<code class="docutils literal notranslate"><span class="pre">ReplicaReadOnly</span></code> in front of the view’s own permissions and limits the
+view to <code class="docutils literal notranslate"><span class="pre">GET</span></code>, <code class="docutils literal notranslate"><span class="pre">HEAD</span></code> and <code class="docutils literal notranslate"><span class="pre">OPTIONS</span></code>. <code class="docutils literal notranslate"><span class="pre">ReplicaReadOnly</span></code>
+(<code class="docutils literal notranslate"><span class="pre">oldp/apps/accounts/permissions.py</span></code>) lets signed-in users read and nobody
+write, staff and superusers included.</p></li>
+<li><p><strong>A test that walks every route.</strong> <code class="docutils literal notranslate"><span class="pre">oldp/api/tests/test_replica_routes.py</span></code>
+collects all routes of <code class="docutils literal notranslate"><span class="pre">oldp.urls_replica</span></code> and checks for each one: no
+content without credentials, a signed-in user can read it, a writing
+request is refused even from a superuser with a token that may write, and
+an answer given to a signed-in user is never served to an anonymous caller
+from a cache. A route that is added without a decision fails this test.</p></li>
+<li><p><strong>The database user.</strong> A deployment should give the app’s database user
+<code class="docutils literal notranslate"><span class="pre">SELECT</span></code> only on the content tables and normal rights on the tables a
+replica writes itself (users, tokens, OAuth, sessions). A missed endpoint
+then fails with a database error instead of changing content. This layer
+is set up by the deployment, not by OLDP.</p></li>
+</ol>
+<p>The API answers in JSON only; the browsable API is switched off.</p>
+<p>Routes that take a <code class="docutils literal notranslate"><span class="pre">POST</span></code> by design do not write content: login, logout, the
+password pages, token creation and revocation, the OAuth endpoints, client
+registration, and <code class="docutils literal notranslate"><span class="pre">mcp</span></code> (a POST-only transport that authenticates every
+message itself). They are listed as <code class="docutils literal notranslate"><span class="pre">ACCEPTS_POST</span></code> in the route-walking test.</p>
+<section id="adding-a-route">
+<h3>Adding a route<a class="headerlink" href="#adding-a-route" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Add API views through <code class="docutils literal notranslate"><span class="pre">read_only()</span></code> or <code class="docutils literal notranslate"><span class="pre">ReplicaRouter</span></code>, never directly.</p></li>
+<li><p>A page that only shows something gets <code class="docutils literal notranslate"><span class="pre">require_safe</span></code>; a page that shows
+content goes through <code class="docutils literal notranslate"><span class="pre">content_page</span></code> (see <a class="reference internal" href="#content-pages">Content pages</a>).</p></li>
+<li><p>Run <code class="docutils literal notranslate"><span class="pre">oldp.api.tests.test_replica_routes</span></code>. If the new route is meant to be
+open to anonymous callers or to accept a <code class="docutils literal notranslate"><span class="pre">POST</span></code>, add it to the list in that
+test and say why in a comment.</p></li>
+</ul>
+</section>
+<section id="content-pages">
+<h3>Content pages<a class="headerlink" href="#content-pages" title="Link to this heading"></a></h3>
+<p>A replica serves the pages for cases, laws, courts and search to its
+signed-in users. The rule for them is the rule of the mode: <strong>signed-in
+users only, and no registration.</strong> Every content page sends a visitor
+without a session to the login page; accounts come from the <code class="docutils literal notranslate"><span class="pre">replica_user</span></code>
+command, never from a form. Open without a sign-in stay only the login and
+password-reset pages and the legal pages, which the footer of every page
+links and which a visitor must be able to read before signing in.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Page</p></th>
+<th class="head"><p>Route</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Start page with a search box and the sections</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Cases, filtered by court, state, jurisdiction, level of appeal and date</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/case/</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A case</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/case/&lt;slug&gt;</span></code>, also <code class="docutils literal notranslate"><span class="pre">/case/&lt;id&gt;</span></code> and <code class="docutils literal notranslate"><span class="pre">/c/&lt;id&gt;</span></code> (redirects)</p></td>
+</tr>
+<tr class="row-odd"><td><p>Law books, by first letter</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/law/</span></code>, <code class="docutils literal notranslate"><span class="pre">/law/b/&lt;char&gt;</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A law book, a section</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/law/&lt;book&gt;/</span></code>, <code class="docutils literal notranslate"><span class="pre">/law/&lt;book&gt;/&lt;section&gt;</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Courts, filtered by state, jurisdiction and level of appeal</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/court/</span></code></p></td>
+</tr>
+<tr class="row-even"><td><p>A court and its cases</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/court/&lt;slug&gt;/</span></code></p></td>
+</tr>
+<tr class="row-odd"><td><p>Search over cases and laws</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/search/?q=…</span></code></p></td>
+</tr>
+</tbody>
+</table>
+<p>The pages are the website’s views with other templates.
+<code class="docutils literal notranslate"><span class="pre">oldp/urls_replica.py</span></code> routes each view through
+<code class="docutils literal notranslate"><span class="pre">oldp.utils.replica_pages.content_page</span></code>, which</p>
+<ul class="simple">
+<li><p>requires a sign-in (<code class="docutils literal notranslate"><span class="pre">login_required</span></code>) and answers only <code class="docutils literal notranslate"><span class="pre">GET</span></code> and <code class="docutils literal notranslate"><span class="pre">HEAD</span></code>,</p></li>
+<li><p>applies the checks of the API to the page view: the hourly rate and the
+monthly quota of the user’s <a class="reference internal" href="usage.html"><span class="std std-doc">team</span></a> hold for pages and API
+requests together, a suspended team gets <code class="docutils literal notranslate"><span class="pre">403</span></code>, and the page view is
+counted on the surface <code class="docutils literal notranslate"><span class="pre">web</span></code>. A refused page view shows a short page with
+status <code class="docutils literal notranslate"><span class="pre">429</span></code> (and <code class="docutils literal notranslate"><span class="pre">Retry-After</span></code>) or <code class="docutils literal notranslate"><span class="pre">403</span></code> and is not counted. The start
+page and the account pages are not counted;</p></li>
+<li><p>switches the shared caches off for the request
+(<code class="docutils literal notranslate"><span class="pre">oldp.utils.cache_per_user.shared_cache_allowed</span></code>): the page cache, the
+cache of a case’s data, the cache of the search facets and the cache of
+the “Cited by” panel. A page carries
+the name of the signed-in user, so a response cached for one user must not
+reach another, and a document that a snapshot removes is gone with the
+next request.</p></li>
+</ul>
+<p><strong>Templates.</strong> The directory <code class="docutils literal notranslate"><span class="pre">oldp/assets/templates_replica/</span></code> is searched
+before the apps’ templates in replica mode (and nowhere else), so
+<code class="docutils literal notranslate"><span class="pre">cases/case.html</span></code> there replaces the website’s template of that name. The
+replica’s templates extend the replica layout, need no JavaScript, link only
+to routes a replica has, and show only what a replica receives
+(<a class="reference internal" href="snapshot-fields.html"><span class="std std-doc">the field list</span></a>): no annotations, no form that stores
+something, no link to where a document was collected. The filters of the
+list pages are plain HTML selects and date inputs
+(<code class="docutils literal notranslate"><span class="pre">PlainCaseFilter</span></code>, <code class="docutils literal notranslate"><span class="pre">PlainCourtFilter</span></code>) in place of the website’s
+autocomplete widgets. Shared parts (table of cases, pagination, filter form,
+references) are in <code class="docutils literal notranslate"><span class="pre">templates_replica/replica/</span></code>.</p>
+<p>Not routed: the statistics pages, the autocomplete endpoints of the
+website’s filter forms, the list of courts by state (the court list has a
+state filter), the citation pages and the source pages.</p>
+<p>When you add a content page:</p>
+<ul class="simple">
+<li><p>Route it through <code class="docutils literal notranslate"><span class="pre">content_page</span></code> in <code class="docutils literal notranslate"><span class="pre">oldp/urls_replica.py</span></code>. The route test
+fails for a page below <code class="docutils literal notranslate"><span class="pre">/case/</span></code>, <code class="docutils literal notranslate"><span class="pre">/law/</span></code>, <code class="docutils literal notranslate"><span class="pre">/court/</span></code> or <code class="docutils literal notranslate"><span class="pre">/search/</span></code> that is
+not wrapped, and for any page that answers a visitor without a session
+and is not on the list of open routes.</p></li>
+<li><p>Give it a template in <code class="docutils literal notranslate"><span class="pre">templates_replica/</span></code> under the name the view
+renders. Without one the view renders the website’s template, which links
+to routes a replica does not have and fails to render.</p></li>
+<li><p>A view that caches for all users must ask <code class="docutils literal notranslate"><span class="pre">shared_cache_allowed(request)</span></code>
+first.</p></li>
+</ul>
+</section>
+</section>
+<section id="settings">
+<h2>Settings<a class="headerlink" href="#settings" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">ReplicaConfiguration</span></code> is <code class="docutils literal notranslate"><span class="pre">ReplicaSettings</span></code> plus the base configuration.
+<code class="docutils literal notranslate"><span class="pre">ReplicaSettings</span></code> is a plain mixin that must come <strong>first</strong> in the bases of
+the configuration class; a country theme defines its own replica class the
+same way:</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="k">class</span><span class="w"> </span><span class="nc">ReplicaDEConfiguration</span><span class="p">(</span><span class="n">ReplicaSettings</span><span class="p">,</span> <span class="n">BaseDEConfiguration</span><span class="p">):</span>
+    <span class="k">pass</span>
+</pre></div>
+</div>
+<p>(django-configurations copies the settings of every base into the new class
+and the first base wins. <code class="docutils literal notranslate"><span class="pre">ReplicaSettings</span></code> first means that nothing in the
+other base can undo it.)</p>
+<section id="required-from-the-environment">
+<h3>Required from the environment<a class="headerlink" href="#required-from-the-environment" title="Link to this heading"></a></h3>
+<p>A replica does not start without these:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SECRET_KEY</span></code></p></td>
+<td><p>Its own key, at least 32 characters. The default key is refused.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_ALLOWED_HOSTS</span></code></p></td>
+<td><p>The replica’s host names. <code class="docutils literal notranslate"><span class="pre">*</span></code> is refused.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_URL</span></code></p></td>
+<td><p>Public base URL, used in messages, mails and OAuth discovery.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_TITLE</span></code></p></td>
+<td><p>The name the replica runs under: on every page, in mails, in the API documentation and in the MCP server.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_EMAIL</span></code></p></td>
+<td><p>The address users write to. Shown in the footer and in the API documentation.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_DEFAULT_FROM_EMAIL</span></code></p></td>
+<td><p>Sender of the mails, e.g. <code class="docutils literal notranslate"><span class="pre">Example</span> <span class="pre">Law</span> <span class="pre">Data</span> <span class="pre">&lt;no-reply&#64;example.org&gt;</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MARKDOWN_PAGES_DIR</span></code></p></td>
+<td><p>Directory with the operator’s legal pages (see below). Must exist.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_&lt;KEY&gt;</span></code></p></td>
+<td><p>Optional, any number: details of the operator for the legal pages, e.g. <code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_NAME</span></code> for <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">operator.name</span> <span class="pre">}}</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_USAGE_REDIS_URL</span></code></p></td>
+<td><p>Redis that holds the request counters, e.g. <code class="docutils literal notranslate"><span class="pre">redis://usage-redis:6379/0</span></code>. Not the Redis of the cache; see <a class="reference internal" href="usage.html#how-the-counting-works"><span class="std std-ref">Teams, plans and request counting</span></a>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>The name and the two addresses are required because their defaults name
+another site. See <a class="reference internal" href="#theme">Theme</a> for the look.</p>
+</section>
+<section id="fixed-by-the-mode">
+<h3>Fixed by the mode<a class="headerlink" href="#fixed-by-the-mode" title="Link to this heading"></a></h3>
+<p>These are constants of <code class="docutils literal notranslate"><span class="pre">ReplicaSettings</span></code>. An environment variable cannot
+change them, so a mistake in a deployment’s environment cannot open a replica.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Setting</p></th>
+<th class="head"><p>Value</p></th>
+<th class="head"><p>Effect</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">REPLICA_MODE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>Read by code and templates that differ on a replica.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DEBUG</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ROOT_URLCONF</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">oldp.urls_replica</span></code></p></td>
+<td><p>Only the routes listed above.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">ACCOUNT_SIGNUP_OPEN</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>No signup, no social login.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ACCOUNT_PROFILE_PROMPT_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>No redirect to the profile form after login.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MCP_REQUIRE_AUTH</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">/mcp</span></code> answers every request without credentials with <code class="docutils literal notranslate"><span class="pre">401</span></code>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">MCP_DISABLED_TOOLS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[&quot;submit_feedback&quot;]</span></code></p></td>
+<td><p>The feedback tool is not offered.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">MCP_TRUSTED_ANON_CIDRS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">[]</span></code></p></td>
+<td><p>No trusted anonymous ranges.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">API_SEARCH_REQUIRE_AUTH</span></code>, <code class="docutils literal notranslate"><span class="pre">API_CITATIONS_REQUIRE_AUTH</span></code>, <code class="docutils literal notranslate"><span class="pre">MCP_SEARCH_REQUIRE_AUTH</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>A second line behind the wrapper.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">API_ANON_RESPONSE_CACHE</span></code>, <code class="docutils literal notranslate"><span class="pre">ANON_CACHE_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>No shared cache for anonymous answers, no CDN cache headers.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">BASE_LAYOUT_TEMPLATE</span></code>, <code class="docutils literal notranslate"><span class="pre">MICRO_LAYOUT_TEMPLATE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">layout_replica.html</span></code></p></td>
+<td><p>See <a class="reference internal" href="#pages-and-layout">Pages and layout</a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Matomo, MCP registry and directory settings</p></td>
+<td><p>empty</p></td>
+<td><p>No tracking, no directory listing.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">LOG_QUERY_TEXT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code></p></td>
+<td><p>The application log does not record what users ask for. See <a class="reference internal" href="#logging">Logging</a>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">LOG_REQUESTS</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">False</span></code> (env <code class="docutils literal notranslate"><span class="pre">DJANGO_LOG_REQUESTS</span></code>)</p></td>
+<td><p>No log line per request, no caller in the log. See <a class="reference internal" href="#logging">Logging</a>.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DEFAULT_EXCEPTION_REPORTER</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">oldp.utils.log_privacy.RequestFreeExceptionReporter</span></code></p></td>
+<td><p>Error mails contain neither the failed request nor exception messages.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">USAGE_METERING_ENABLED</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">True</span></code></p></td>
+<td><p>Every request of a user is counted, and the monthly quotas of the teams’ plans are enforced. See <a class="reference internal" href="#accounts">Accounts</a>.</p></td>
+</tr>
+</tbody>
+</table>
+<p>Logging runs at <code class="docutils literal notranslate"><span class="pre">INFO</span></code>.</p>
+<p>Everything else keeps its meaning and can be set as usual, for example the
+database, Elasticsearch, cache and email settings, the
+<a class="reference internal" href="configuration.html#rest-api-rate-limits"><span class="std std-ref">rate limits</span></a>, <code class="docutils literal notranslate"><span class="pre">DJANGO_API_NUM_PROXIES</span></code>,
+<code class="docutils literal notranslate"><span class="pre">DJANGO_API_MAX_PAGE_SIZE</span></code>, <code class="docutils literal notranslate"><span class="pre">DJANGO_ADMINS</span></code> and the <a class="reference internal" href="#theme">theme settings</a>.</p>
+<p>The switches above are ordinary settings with the platform’s behaviour as
+default; see the <a class="reference internal" href="configuration.html#access-switches"><span class="std std-ref">Configuration reference</span></a>.</p>
+</section>
+</section>
+<section id="accounts">
+<h2>Accounts<a class="headerlink" href="#accounts" title="Link to this heading"></a></h2>
+<p>There is no signup. The operator manages users with a command:</p>
+<div class="highlight-bash notranslate"><div class="highlight"><pre><span></span>python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>add<span class="w"> </span>jane@example.com<span class="w">      </span><span class="c1"># create and invite</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>add<span class="w"> </span>jane@example.com<span class="w"> </span>--no-mail<span class="w">   </span><span class="c1"># print the link instead</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>invite<span class="w"> </span>jane@example.com<span class="w">   </span><span class="c1"># send a new link</span>
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>disable<span class="w"> </span>jane@example.com
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span><span class="nb">enable</span><span class="w"> </span>jane@example.com
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>remove<span class="w"> </span>jane@example.com<span class="w"> </span>--yes
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>grant<span class="w"> </span>monitor@example.com<span class="w"> </span>version
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>revoke<span class="w"> </span>monitor@example.com<span class="w"> </span>version
+python<span class="w"> </span>manage.py<span class="w"> </span>replica_user<span class="w"> </span>list
+</pre></div>
+</div>
+<ul class="simple">
+<li><p><code class="docutils literal notranslate"><span class="pre">grant</span></code> gives an account a right that ordinary users do not have, and
+<code class="docutils literal notranslate"><span class="pre">revoke</span></code> takes it back. The only right is <code class="docutils literal notranslate"><span class="pre">version</span></code>: reading
+<code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/version/</span></code>, which tells which build runs and how old the data
+is. Give it to the account whose token a monitor or a deploy script uses,
+not to the accounts of people who read the data. <code class="docutils literal notranslate"><span class="pre">list</span></code> shows who holds
+it. The right is stored with the user (a Django permission,
+<code class="docutils literal notranslate"><span class="pre">accounts.view_version</span></code>) and is part of the identity backup.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">add</span></code> creates the user without a password and with the email address
+marked as verified, and mails a link on which the user sets a password. The
+link is valid for <code class="docutils literal notranslate"><span class="pre">PASSWORD_RESET_TIMEOUT</span></code> (three days by default). With
+<code class="docutils literal notranslate"><span class="pre">--no-mail</span></code> the command prints the link, to be passed on over a safe
+channel. The mail text is in
+<code class="docutils literal notranslate"><span class="pre">oldp/apps/accounts/templates/accounts/email/replica_invite_*.txt</span></code>.</p></li>
+<li><p>The user signs in with the email address, lands on the token page and
+creates API tokens there (at most <code class="docutils literal notranslate"><span class="pre">API_TOKENS_PER_USER_DEFAULT</span></code>, or the
+user’s own limit). A token’s key is shown once.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">disable</span></code> sets the account inactive, which cuts off the login, sessions,
+API tokens and OAuth tokens at once. It also deletes the user’s sessions
+and OAuth tokens, so MCP clients have to sign in again after <code class="docutils literal notranslate"><span class="pre">enable</span></code>. API
+tokens are kept and work again once the user is enabled.</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">remove</span></code> deletes the user with all tokens.</p></li>
+<li><p>Users created on a replica get no legacy single token, because the page
+that shows and renews it is not routed.</p></li>
+</ul>
+<p>The command refuses to run outside replica mode.</p>
+<section id="teams-plans-and-quotas">
+<h3>Teams, plans and quotas<a class="headerlink" href="#teams-plans-and-quotas" title="Link to this heading"></a></h3>
+<p>Users can be put into teams whose plan sets a shared hourly rate limit and a
+monthly quota. <code class="docutils literal notranslate"><span class="pre">replica_user</span> <span class="pre">add</span> <span class="pre">jane&#64;example.com</span> <span class="pre">--team</span> <span class="pre">&quot;Example</span> <span class="pre">Firm&quot;</span></code>
+creates a user in a team. Plans and teams are managed with <code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">usage_plan</span></code> and <code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">team</span></code>, and <code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">export_usage</span></code> writes the
+counted requests of a month as CSV; see
+<a class="reference internal" href="usage.html"><span class="std std-doc">Teams, plans and request counting</span></a>.</p>
+<p>A replica always counts requests. It needs:</p>
+<ul class="simple">
+<li><p>a Redis for the counters (<code class="docutils literal notranslate"><span class="pre">DJANGO_USAGE_REDIS_URL</span></code>) that never evicts keys
+and keeps its data over a restart,</p></li>
+<li><p><code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">flush_usage</span></code> every few minutes from cron.</p></li>
+</ul>
+<p>A user without a team is counted as well and has the server’s rate limits and
+no monthly quota.</p>
+<p>Mails from allauth (password reset) take the site’s name from Django’s <code class="docutils literal notranslate"><span class="pre">Site</span></code>
+row. Every <code class="docutils literal notranslate"><span class="pre">migrate</span></code> on a replica writes <code class="docutils literal notranslate"><span class="pre">SITE_TITLE</span></code> and the host of
+<code class="docutils literal notranslate"><span class="pre">SITE_URL</span></code> into that row, so no admin is needed to name it.</p>
+</section>
+</section>
+<section id="mcp">
+<h2>MCP<a class="headerlink" href="#mcp" title="Link to this heading"></a></h2>
+<p><code class="docutils literal notranslate"><span class="pre">MCP_REQUIRE_AUTH</span></code> closes the endpoint: <code class="docutils literal notranslate"><span class="pre">initialize</span></code>, <code class="docutils literal notranslate"><span class="pre">tools/list</span></code>,
+<code class="docutils literal notranslate"><span class="pre">tools/call</span></code> and every other message without credentials get <code class="docutils literal notranslate"><span class="pre">401</span></code> with the
+<code class="docutils literal notranslate"><span class="pre">WWW-Authenticate</span></code> challenge that starts the client’s OAuth flow. The
+ChatGPT-specific sign-in answer (a <code class="docutils literal notranslate"><span class="pre">200</span></code> tool result) is not used in this
+mode. A user signs in with OAuth (the consent page uses the replica layout)
+or with an API token in the <code class="docutils literal notranslate"><span class="pre">Authorization</span></code> header.</p>
+<p>Client registration (<code class="docutils literal notranslate"><span class="pre">oauth/register/</span></code>) stays open, because MCP clients
+register before the user signs in. With <code class="docutils literal notranslate"><span class="pre">MCP_REQUIRE_AUTH</span></code> it accepts only
+clients for the authorization-code flow: a client-credentials token belongs
+to no user and would never be let in. A deployment should rate limit this
+endpoint in its reverse proxy.</p>
+<p><code class="docutils literal notranslate"><span class="pre">MCP_DISABLED_TOOLS</span></code> removes tools at start: they are not listed by
+<code class="docutils literal notranslate"><span class="pre">tools/list</span></code>, cannot be called and are left out of <code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code>. The
+server instructions of a replica do not mention the feedback tool.</p>
+</section>
+<section id="logging">
+<h2>Logging<a class="headerlink" href="#logging" title="Link to this heading"></a></h2>
+<p>By default the application log of a replica has no line per request and
+names no caller (<code class="docutils literal notranslate"><span class="pre">LOG_REQUESTS</span></code> is off): a tool call that works leaves
+nothing, a failed one its tool, its duration and the class of the error.
+What a replica knows about the use of its API is the count per user and day
+(<a class="reference internal" href="usage.html"><span class="std std-doc">Usage metering</span></a>).</p>
+<p><code class="docutils literal notranslate"><span class="pre">DJANGO_LOG_REQUESTS=True</span></code> turns the request lines on. Then the log has, for
+every MCP tool call, the tool, the user or OAuth client, the duration and
+the size of the result: who used what, still not what was asked. Arguments,
+search queries, error texts of the search backend and the messages of
+exceptions are left out either way (<code class="docutils literal notranslate"><span class="pre">LOG_QUERY_TEXT</span></code> is off), and error
+mails carry no request data. The details and the tests that guard them are
+in the <a class="reference internal" href="configuration.html#what-the-logs-say-about-requests"><span class="std std-ref">Configuration reference</span></a>.</p>
+<p>The application is not the only thing that logs. A deployment of a replica
+has to settle the same question for the layers around it:</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Layer</p></th>
+<th class="head"><p>What it would record</p></th>
+<th class="head"><p>What to do</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>Reverse proxy (access log)</p></td>
+<td><p>Every API request with its query string, e.g. <code class="docutils literal notranslate"><span class="pre">GET</span> <span class="pre">/api/cases/search/?text=…</span></code>.</p></td>
+<td><p>Switch the access log off, to match <code class="docutils literal notranslate"><span class="pre">LOG_REQUESTS</span></code>. Where it is wanted: log the path without the query string (in nginx: <code class="docutils literal notranslate"><span class="pre">$uri</span></code> in place of <code class="docutils literal notranslate"><span class="pre">$request</span></code> in the <code class="docutils literal notranslate"><span class="pre">log_format</span></code>) and keep it only as long as it is needed against abuse.</p></td>
+</tr>
+<tr class="row-odd"><td><p>WSGI server (access log)</p></td>
+<td><p>The same request line.</p></td>
+<td><p>Switch the access log off (gunicorn: no <code class="docutils literal notranslate"><span class="pre">--access-logfile</span></code>), the proxy has it.</p></td>
+</tr>
+<tr class="row-even"><td><p>Database (slow query log, general log)</p></td>
+<td><p>SQL statements, with filter values as literals.</p></td>
+<td><p>Leave the general log off; if the slow query log is on, treat it like the queries themselves and keep it short.</p></td>
+</tr>
+<tr class="row-odd"><td><p>Search engine (slow log)</p></td>
+<td><p>The search request body.</p></td>
+<td><p>Leave the search slow log off, or treat it the same way.</p></td>
+</tr>
+<tr class="row-even"><td><p>Error tracking services</p></td>
+<td><p>Requests and local variables.</p></td>
+<td><p>Not configured by OLDP; adding one brings the question back.</p></td>
+</tr>
+</tbody>
+</table>
+<p>MCP messages are <code class="docutils literal notranslate"><span class="pre">POST</span></code> bodies, so tool arguments are in none of the access
+logs.</p>
+</section>
+<section id="pages-and-layout">
+<h2>Pages and layout<a class="headerlink" href="#pages-and-layout" title="Link to this heading"></a></h2>
+<p>The HTML pages of a replica are rendered through
+<code class="docutils literal notranslate"><span class="pre">oldp/assets/templates/layout_replica.html</span></code> (<code class="docutils literal notranslate"><span class="pre">BASE_LAYOUT_TEMPLATE</span></code> and
+<code class="docutils literal notranslate"><span class="pre">MICRO_LAYOUT_TEMPLATE</span></code>). It does not depend on the website’s layout, its
+Bootstrap build or its header and footer, and it links only to routes a
+replica has. A signed-in user gets a bar with the sections (cases, laws,
+courts) and a search box below the header. The styles are in
+<code class="docutils literal notranslate"><span class="pre">oldp/assets/static/css/replica.css</span></code>, which takes every colour from CSS
+custom properties (<code class="docutils literal notranslate"><span class="pre">--theme-*</span></code>) and has gray defaults for all of them.</p>
+<p>The shared account templates extend the layout named by the setting, so the
+same templates serve the website and the replica. A template that a replica
+renders must not use <code class="docutils literal notranslate"><span class="pre">{%</span> <span class="pre">url</span> <span class="pre">%}</span></code> for a route that only the website has; use
+<code class="docutils literal notranslate"><span class="pre">{%</span> <span class="pre">url</span> <span class="pre">…</span> <span class="pre">as</span> <span class="pre">name</span> <span class="pre">%}</span></code> with <code class="docutils literal notranslate"><span class="pre">{%</span> <span class="pre">if</span> <span class="pre">name</span> <span class="pre">%}</span></code> where a link is optional.</p>
+<p><strong>Legal pages.</strong> <code class="docutils literal notranslate"><span class="pre">DJANGO_MARKDOWN_PAGES_DIR</span></code> must point to a directory with
+the operator’s own <a class="reference internal" href="static-pages.html"><span class="std std-doc">Markdown pages</span></a>: <code class="docutils literal notranslate"><span class="pre">imprint.md</span></code>,
+<code class="docutils literal notranslate"><span class="pre">privacy.md</span></code> and <code class="docutils literal notranslate"><span class="pre">terms.md</span></code>. The footer links to those that exist. The
+setting is required so that a replica never shows the legal pages that a
+theme package ships for another site.</p>
+<p>The details of whoever runs the replica (name, address, contact, register
+entry) need not be written into these files. A page writes
+<code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">operator.name</span> <span class="pre">}}</span></code>, and the deployment sets <code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_NAME</span></code> in its
+environment; any <code class="docutils literal notranslate"><span class="pre">DJANGO_OPERATOR_&lt;KEY&gt;</span></code> works the same way. See
+<a class="reference internal" href="static-pages.html#operator-details"><span class="std std-ref">Static pages, Operator details</span></a>. A
+detail without a value stays on the page as <code class="docutils literal notranslate"><span class="pre">{{</span> <span class="pre">operator.…</span> <span class="pre">}}</span></code>, so check the
+rendered legal pages for <code class="docutils literal notranslate"><span class="pre">{{</span></code> before going live.</p>
+</section>
+<section id="theme">
+<h2>Theme<a class="headerlink" href="#theme" title="Link to this heading"></a></h2>
+<p>A replica takes its name and its look from the deployment, without building
+an image. Nothing it shows carries a name that the code ships as a default: a
+test walks every route, the mails, the API documentation and the MCP
+handshake and searches the answers for them
+(<code class="docutils literal notranslate"><span class="pre">oldp/api/tests/test_replica_routes.py</span></code>, <code class="docutils literal notranslate"><span class="pre">test_replica_theme.py</span></code>).</p>
+<p><strong>Name.</strong> <code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_TITLE</span></code> is the name on every page and in page titles,
+in mails (also in allauth’s, through the <code class="docutils literal notranslate"><span class="pre">Site</span></code> row that <code class="docutils literal notranslate"><span class="pre">migrate</span></code> writes),
+in the title and description of the API documentation, and in
+<code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code>. The MCP server name of the handshake is made from it
+(<code class="docutils literal notranslate"><span class="pre">Example</span> <span class="pre">Law</span> <span class="pre">Data</span></code> becomes <code class="docutils literal notranslate"><span class="pre">example-law-data</span></code>).</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Default on a replica</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_NAME</span></code></p></td>
+<td><p>the title</p></td>
+<td><p>Short name, used in a few messages.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_API_TERMS_URL</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_SITE_URL</span></code></p></td>
+<td><p>“More information” and terms link of the API documentation.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_SERVER_NAME</span></code></p></td>
+<td><p>made from the title</p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">serverInfo.name</span></code> of the MCP handshake.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_MCP_PLATFORM_NAME</span></code></p></td>
+<td><p>the title</p></td>
+<td><p>Name of the platform in <code class="docutils literal notranslate"><span class="pre">get_platform_info</span></code>.</p></td>
+</tr>
+</tbody>
+</table>
+<p><strong>Look.</strong> Every value is a setting, read from the environment. The defaults
+are shades of gray, so a replica without a theme has no hue of its own.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Variable</p></th>
+<th class="head"><p>Default</p></th>
+<th class="head"><p>Comment</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_PRIMARY_COLOR</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#404040</span></code></p></td>
+<td><p>Links and primary buttons.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_ACCENT_COLOR</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#737373</span></code></p></td>
+<td><p>Focus outline, highlighted search terms.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_HEADER_BG</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#2b2b2b</span></code></p></td>
+<td><p>Background of the header.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_HEADER_TEXT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#ffffff</span></code></p></td>
+<td><p>Text of the header.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_PAGE_BG</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#f4f4f4</span></code></p></td>
+<td><p>Background of the page around the cards.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_TEXT_COLOR</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">#1f1f1f</span></code></p></td>
+<td><p>Text.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_GRADIENT</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">true</span></code></p></td>
+<td><p>Header, primary buttons and the start page’s box get a gradient made from their colour. <code class="docutils literal notranslate"><span class="pre">false</span></code>: flat colours.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_COLOR_SCHEME</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">light</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">light</span></code>, <code class="docutils literal notranslate"><span class="pre">dark</span></code>, or <code class="docutils literal notranslate"><span class="pre">auto</span></code> (dark for readers whose system asks for it).</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_SCSS</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Name of an SCSS file of the theme directory, compiled into <code class="docutils literal notranslate"><span class="pre">/theme.css</span></code> after the palette, e.g. <code class="docutils literal notranslate"><span class="pre">theme</span></code> for <code class="docutils literal notranslate"><span class="pre">scss/theme.scss</span></code>.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_LOGO</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Static path of the logo in the header, e.g. <code class="docutils literal notranslate"><span class="pre">logo.svg</span></code>. Empty: the title as text.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_SHOW_TITLE</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">false</span></code></p></td>
+<td><p>Show the title next to the logo.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_FAVICON</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Static path of the favicon.</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_CUSTOM_CSS</span></code></p></td>
+<td><p>(empty)</p></td>
+<td><p>Static path of one more stylesheet, loaded last.</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_SASS_COMMAND</span></code></p></td>
+<td><p><code class="docutils literal notranslate"><span class="pre">sass</span></code></p></td>
+<td><p>The Sass compiler. The image ships Dart Sass.</p></td>
+</tr>
+</tbody>
+</table>
+<p>The colours must be hex values (<code class="docutils literal notranslate"><span class="pre">#rgb</span></code>, <code class="docutils literal notranslate"><span class="pre">#rrggbb</span></code> or <code class="docutils literal notranslate"><span class="pre">#rrggbbaa</span></code>).</p>
+<p><strong>How the stylesheet is made.</strong> <code class="docutils literal notranslate"><span class="pre">/theme.css</span></code> is compiled from SCSS when it is
+first asked for, once per process. The module
+<code class="docutils literal notranslate"><span class="pre">oldp/assets/static/scss/replica/_palette.scss</span></code> takes the six colours and
+derives the rest as CSS custom properties: darker and lighter shades of the
+primary and the accent colour, the colour of text on a primary button
+(white or dark, by the colour’s luminance), muted text, borders, the card
+surface, the gradients, and the same set again for the dark scheme, where
+the page turns dark and links get a lighter shade of the primary colour.
+The layout links <code class="docutils literal notranslate"><span class="pre">theme.css</span></code> after <code class="docutils literal notranslate"><span class="pre">css/replica.css</span></code> with a fingerprint of
+its content, so browsers may keep it until a value changes.</p>
+<p>A theme’s own SCSS file (<code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_SCSS</span></code>) is compiled into the same
+stylesheet after the palette. It can read the palette’s variables:</p>
+<div class="highlight-scss notranslate"><div class="highlight"><pre><span></span><span class="k">@use</span><span class="w"> </span><span class="s2">"replica/palette"</span><span class="w"> </span><span class="nt">as</span><span class="w"> </span><span class="nt">palette</span><span class="o">;</span>
+
+<span class="nc">.replica-header</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">border-bottom</span><span class="nd">:</span><span class="w"> </span><span class="nt">3px</span><span class="w"> </span><span class="nt">solid</span><span class="w"> </span><span class="nt">var</span><span class="o">(</span><span class="nt">--theme-accent</span><span class="o">);</span><span class="w"> </span><span class="p">}</span>
+<span class="k">@if</span><span class="w"> </span><span class="n">palette</span><span class="o">.</span><span class="nv">$gradient</span><span class="w"> </span><span class="p">{</span>
+<span class="w">    </span><span class="nc">.replica-card</span><span class="w"> </span><span class="p">{</span><span class="w"> </span><span class="nt">border-top</span><span class="nd">:</span><span class="w"> </span><span class="nt">3px</span><span class="w"> </span><span class="nt">solid</span><span class="w"> </span><span class="nt">palette</span><span class="nc">.</span><span class="nv">$primary</span><span class="o">;</span><span class="w"> </span><span class="p">}</span>
+<span class="p">}</span>
+</pre></div>
+</div>
+<p>Changed settings take effect with the next start, as all settings do; a
+changed SCSS file needs a restart too, because a process compiles once.</p>
+<p>Without a Sass compiler (a development machine without the image),
+<code class="docutils literal notranslate"><span class="pre">/theme.css</span></code> carries the six base colours only and the layout uses its
+built-in gray shades for everything derived: no gradients, no dark scheme,
+no SCSS of the theme. <code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">check</span></code> warns about that in replica mode
+(<code class="docutils literal notranslate"><span class="pre">oldp.theme.W001</span></code>).</p>
+<p><strong>Theme directory.</strong> <code class="docutils literal notranslate"><span class="pre">DJANGO_THEME_DIR</span></code> names a directory, typically mounted
+read-only into the container:</p>
+<div class="highlight-default notranslate"><div class="highlight"><pre><span></span>theme/
+├── static/      logo, favicon, extra stylesheet; found by collectstatic
+├── scss/        SCSS of the theme (DJANGO_THEME_SCSS)
+└── templates/   templates that replace shipped ones of the same path
+</pre></div>
+</div>
+<p><code class="docutils literal notranslate"><span class="pre">templates/</span></code> is put first in the template search path and <code class="docutils literal notranslate"><span class="pre">static/</span></code> first in
+<code class="docutils literal notranslate"><span class="pre">STATICFILES_DIRS</span></code>, also ahead of the directories of a country theme package.
+Run <code class="docutils literal notranslate"><span class="pre">collectstatic</span></code> after changing the static files, as every deployment does
+at start. The legal pages are a separate setting
+(<code class="docutils literal notranslate"><span class="pre">DJANGO_MARKDOWN_PAGES_DIR</span></code>), which may point into the same directory.</p>
+<p>A theme template can replace <code class="docutils literal notranslate"><span class="pre">layout_replica.html</span></code> or change single blocks of
+it (<code class="docutils literal notranslate"><span class="pre">site_name</span></code>, <code class="docutils literal notranslate"><span class="pre">sections</span></code>, <code class="docutils literal notranslate"><span class="pre">footer_links</span></code>, <code class="docutils literal notranslate"><span class="pre">extra_head</span></code>, <code class="docutils literal notranslate"><span class="pre">footer_js</span></code>): save
+the shipped layout under another name in the theme, extend that, and override
+the block. The templates of the <a class="reference internal" href="#content-pages">content pages</a> can be
+replaced the same way (<code class="docutils literal notranslate"><span class="pre">cases/case.html</span></code>, <code class="docutils literal notranslate"><span class="pre">replica/home.html</span></code>, …).
+Mail texts are templates too (<code class="docutils literal notranslate"><span class="pre">accounts/email/…</span></code>, <code class="docutils literal notranslate"><span class="pre">account/email/…</span></code>). Theme
+templates must not use <code class="docutils literal notranslate"><span class="pre">{%</span> <span class="pre">compress</span> <span class="pre">%}</span></code>: the image’s offline manifest does
+not know them. They are rendered inside the application, so review them like
+code.</p>
+<p><strong>Checked at start.</strong> A replica does not start with a colour that is no hex
+value, with an unknown colour scheme, with a <code class="docutils literal notranslate"><span class="pre">THEME_DIR</span></code> that does not
+exist, or with a logo, favicon, stylesheet or SCSS file that cannot be
+found; the message names the setting. The same checks run as Django system
+checks (<code class="docutils literal notranslate"><span class="pre">manage.py</span> <span class="pre">check</span></code>, ids <code class="docutils literal notranslate"><span class="pre">oldp.theme.E…</span></code>), which also compile the
+theme’s SCSS and report what the compiler says. Should the SCSS fail to
+compile in a running process all the same, the error is logged
+(<code class="docutils literal notranslate"><span class="pre">theme_scss_failed</span></code>) and the stylesheet carries the base colours.</p>
+<p>The website does not use these settings: its look is the compiled Bootstrap
+theme, and <code class="docutils literal notranslate"><span class="pre">/theme.css</span></code> is routed on a replica only.</p>
+</section>
+<section id="testing">
+<h2>Testing<a class="headerlink" href="#testing" title="Link to this heading"></a></h2>
+<p>Tests switch to replica mode with</p>
+<div class="highlight-python notranslate"><div class="highlight"><pre><span></span><span class="kn">from</span><span class="w"> </span><span class="nn">oldp.utils.replica_testing</span><span class="w"> </span><span class="kn">import</span> <span class="n">replica_overrides</span>
+
+<span class="nd">@override_settings</span><span class="p">(</span><span class="o">**</span><span class="n">replica_overrides</span><span class="p">())</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">MyReplicaTests</span><span class="p">(</span><span class="n">TestCase</span><span class="p">):</span> <span class="o">...</span>
+</pre></div>
+</div>
+<p>which takes the values from <code class="docutils literal notranslate"><span class="pre">ReplicaSettings</span></code> itself and adds an in-memory
+cache and test values for the required settings.</p>
+<p><code class="docutils literal notranslate"><span class="pre">override_settings</span></code> cannot show what is fixed when classes are defined
+(renderers, MCP tools) or what happens at start. For that,
+<code class="docutils literal notranslate"><span class="pre">oldp/api/tests/test_replica_configuration.py</span></code> boots
+<code class="docutils literal notranslate"><span class="pre">ReplicaConfiguration</span></code> in a subprocess and checks, among other things, that
+environment variables cannot open a replica and that it refuses to start
+with an unsafe configuration.</p>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="deployment.html" class="btn btn-neutral float-left" title="Deployment" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="snapshots.html" class="btn btn-neutral float-right" title="Snapshots of the public data" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Open Legal Data.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
