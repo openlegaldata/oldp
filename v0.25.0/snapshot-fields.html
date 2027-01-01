@@ -1,0 +1,1319 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="./">
+<head>
+  <meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Public data: what a replica receives &mdash; Open Legal Data Platform v0.25.0 documentation</title>
+      <link rel="stylesheet" type="text/css" href="_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="_static/css/theme.css?v=9edc463e" />
+
+  
+      <script src="_static/jquery.js?v=5d32c60e"></script>
+      <script src="_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="_static/documentation_options.js?v=73f78da7"></script>
+      <script src="_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="_static/sphinx_highlight.js?v=6ffebe34"></script>
+    <script src="_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="genindex.html" />
+    <link rel="search" title="Search" href="search.html" />
+    <link rel="next" title="Teams, plans and request counting" href="usage.html" />
+    <link rel="prev" title="Snapshots of the public data" href="snapshots.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="index.html" class="icon icon-home">
+            Open Legal Data Platform
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting Started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="getting-started.html">Getting started</a></li>
+<li class="toctree-l1"><a class="reference internal" href="docker.html">Docker &amp; Podman</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">The OLDP Ecosystem</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="ecosystem.html">The OLDP ecosystem</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Architecture</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="architecture.html">Architecture overview</a></li>
+<li class="toctree-l1"><a class="reference internal" href="database.html">Database</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Guides</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="searching.html">Search</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-dumps.html">Data Dumps &amp; Bulk Downloads</a></li>
+<li class="toctree-l1"><a class="reference internal" href="static-pages.html">Static pages</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">REST API</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="api/api-overview.html">API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/case-creation.html">Case Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/court-creation.html">Court Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/law-creation.html">Law Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/lawbook-creation.html">Law Book Creation API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/me-endpoints.html">My Resources API (/me/)</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/stats.html">Case Statistics API</a></li>
+<li class="toctree-l1"><a class="reference internal" href="api/api-swagger.html">API Swagger</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">MCP Server</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="mcp.html">OLDP MCP Server</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="development.html">Development</a></li>
+<li class="toctree-l1"><a class="reference internal" href="processing.html">Processing</a></li>
+<li class="toctree-l1"><a class="reference internal" href="django.html">Django - Notes &amp; Useful commands</a></li>
+<li class="toctree-l1"><a class="reference internal" href="testing.html">Testing</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Operations</span></p>
+<ul class="current">
+<li class="toctree-l1"><a class="reference internal" href="configuration.html">Configuration reference</a></li>
+<li class="toctree-l1"><a class="reference internal" href="deployment.html">Deployment</a></li>
+<li class="toctree-l1"><a class="reference internal" href="replica.html">Replica mode</a></li>
+<li class="toctree-l1"><a class="reference internal" href="snapshots.html">Snapshots of the public data</a></li>
+<li class="toctree-l1 current"><a class="current reference internal" href="#">Public data: what a replica receives</a><ul>
+<li class="toctree-l2"><a class="reference internal" href="#exported-models">Exported models</a><ul>
+<li class="toctree-l3"><a class="reference internal" href="#courts-country">courts.Country</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#courts-state">courts.State</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#courts-city">courts.City</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#courts-court">courts.Court</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#sources-source">sources.Source</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#topics-topic">topics.Topic</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#laws-lawbook">laws.LawBook</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#laws-lawbook-topics">laws.LawBook_topics</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#laws-law">laws.Law</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#cases-case">cases.Case</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#cases-case-preceding-cases">cases.Case_preceding_cases</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#cases-case-following-cases">cases.Case_following_cases</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#cases-relatedcase">cases.RelatedCase</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#laws-relatedlaw">laws.RelatedLaw</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#references-casereferencemarker">references.CaseReferenceMarker</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#references-lawreferencemarker">references.LawReferenceMarker</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#references-reference">references.Reference</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#references-referencefromcase">references.ReferenceFromCase</a></li>
+<li class="toctree-l3"><a class="reference internal" href="#references-referencefromlaw">references.ReferenceFromLaw</a></li>
+</ul>
+</li>
+<li class="toctree-l2"><a class="reference internal" href="#models-that-stay-on-each-server">Models that stay on each server</a></li>
+<li class="toctree-l2"><a class="reference internal" href="#models-that-are-withheld">Models that are withheld</a></li>
+</ul>
+</li>
+<li class="toctree-l1"><a class="reference internal" href="usage.html">Teams, plans and request counting</a></li>
+<li class="toctree-l1"><a class="reference internal" href="elasticsearch.html">Elasticsearch</a></li>
+<li class="toctree-l1"><a class="reference internal" href="sitemap-xml.html">Sitemap XML</a></li>
+<li class="toctree-l1"><a class="reference internal" href="data-repairs.html">Data Repairs</a></li>
+<li class="toctree-l1"><a class="reference internal" href="user-stats.html">User Statistics</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Internal Notes</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="notes/index.html">Internal Notes</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="index.html">Open Legal Data Platform</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="index.html" class="icon icon-home" aria-label="Home"></a></li>
+      <li class="breadcrumb-item active">Public data: what a replica receives</li>
+      <li class="wy-breadcrumbs-aside">
+            <a href="_sources/snapshot-fields.md.txt" rel="nofollow"> View page source</a>
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <section id="public-data-what-a-replica-receives">
+<h1>Public data: what a replica receives<a class="headerlink" href="#public-data-what-a-replica-receives" title="Link to this heading"></a></h1>
+<!-- Generated by `python manage.py snapshot_spec`. Do not edit by hand:
+     change `oldp/apps/snapshots/public_spec.py` and generate it again.
+     A test fails while the two differ. -->
+<p>A replica (see <a class="reference internal" href="replica.html"><span class="std std-doc">Replica mode</span></a> and <a class="reference internal" href="snapshots.html"><span class="std std-doc">Snapshots</span></a>)
+receives the rows and fields listed here and nothing else. A field that is
+not listed as exported does not leave the server.</p>
+<section id="exported-models">
+<h2>Exported models<a class="headerlink" href="#exported-models" title="Link to this heading"></a></h2>
+<section id="courts-country">
+<span id="courtscountry"></span><h3>courts.Country<a class="headerlink" href="#courts-country" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">courts_country</span></code></p></li>
+<li><p>Public rows: all rows</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">code</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="courts-state">
+<span id="courtsstate"></span><h3>courts.State<a class="headerlink" href="#courts-state" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">courts_state</span></code></p></li>
+<li><p>Public rows: all rows</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">country</span></code></p></td>
+<td><p>link to courts.Country</p></td>
+<td><p>that model has no hidden rows</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">slug</span></code></p></td>
+<td><p>SlugField</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="courts-city">
+<span id="courtscity"></span><h3>courts.City<a class="headerlink" href="#courts-city" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">courts_city</span></code></p></li>
+<li><p>Public rows: all rows</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
+<td><p>link to courts.State</p></td>
+<td><p>that model has no hidden rows</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="courts-court">
+<span id="courtscourt"></span><h3>courts.Court<a class="headerlink" href="#courts-court" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">courts_court</span></code></p></li>
+<li><p>Public rows: <code class="docutils literal notranslate"><span class="pre">review_status</span></code> is <code class="docutils literal notranslate"><span class="pre">'accepted'</span></code></p></li>
+<li><p>Row #1 is always exported; if it is not public by the rule above, with these values instead of its own: <code class="docutils literal notranslate"><span class="pre">name</span></code>=’Unknown court’, <code class="docutils literal notranslate"><span class="pre">code</span></code>=’unknown’, <code class="docutils literal notranslate"><span class="pre">slug</span></code>=’unknown’, <code class="docutils literal notranslate"><span class="pre">state</span></code>=1, <code class="docutils literal notranslate"><span class="pre">review_status</span></code>=’accepted’, <code class="docutils literal notranslate"><span class="pre">description</span></code>=’’</p></li>
+<li><p>Every delta lists all public primary keys of this model</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">aliases</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">court_type</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">updated_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">created_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">review_status</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">city</span></code></p></td>
+<td><p>link to courts.City</p></td>
+<td><p>that model has no hidden rows</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">state</span></code></p></td>
+<td><p>link to courts.State</p></td>
+<td><p>that model has no hidden rows</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">code</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">slug</span></code></p></td>
+<td><p>SlugField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">jurisdiction</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">level_of_appeal</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">description</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">homepage</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">street_address</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">postal_code</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">address_locality</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">telephone</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">fax_number</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">email</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Withheld field</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">created_by_token</span></code></p></td>
+<td><p>links content to the API token, and so the user, that created it</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">image</span></code></p></td>
+<td><p>a media file, which the export does not carry</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">wikipedia_title</span></code></p></td>
+<td><p>used only to fetch the description on the exporting server; shown nowhere</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="sources-source">
+<span id="sourcessource"></span><h3>sources.Source<a class="headerlink" href="#sources-source" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">sources_source</span></code></p></li>
+<li><p>Public rows: <code class="docutils literal notranslate"><span class="pre">private</span></code> is <code class="docutils literal notranslate"><span class="pre">False</span></code></p></li>
+<li><p>Row #1 is always exported; if it is not public by the rule above, with these values instead of its own: <code class="docutils literal notranslate"><span class="pre">name</span></code>=’unknown’, <code class="docutils literal notranslate"><span class="pre">homepage</span></code>=’’, <code class="docutils literal notranslate"><span class="pre">private</span></code>=True</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">name</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">homepage</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">private</span></code></p></td>
+<td><p>BooleanField</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="topics-topic">
+<span id="topicstopic"></span><h3>topics.Topic<a class="headerlink" href="#topics-topic" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">topics_topic</span></code></p></li>
+<li><p>Public rows: all rows</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">title</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">slug</span></code></p></td>
+<td><p>SlugField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">created_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">updated_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="laws-lawbook">
+<span id="lawslawbook"></span><h3>laws.LawBook<a class="headerlink" href="#laws-lawbook" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">laws_lawbook</span></code></p></li>
+<li><p>Public rows: <code class="docutils literal notranslate"><span class="pre">review_status</span></code> is <code class="docutils literal notranslate"><span class="pre">'accepted'</span></code></p></li>
+<li><p>Every delta lists all public primary keys of this model</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">title</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">code</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">slug</span></code></p></td>
+<td><p>SlugField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">order</span></code></p></td>
+<td><p>PositiveSmallIntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">revision_date</span></code></p></td>
+<td><p>DateField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">latest</span></code></p></td>
+<td><p>BooleanField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">created_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">updated_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">review_status</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">changelog</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">footnotes</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">sections</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Withheld field</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">created_by_token</span></code></p></td>
+<td><p>links content to the API token, and so the user, that created it</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="laws-lawbook-topics">
+<span id="lawslawbook_topics"></span><h3>laws.LawBook_topics<a class="headerlink" href="#laws-lawbook-topics" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">laws_lawbook_topics</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">lawbook</span></code> (laws.LawBook) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">lawbook</span></code></p></td>
+<td><p>link to laws.LawBook</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">topic</span></code></p></td>
+<td><p>link to topics.Topic</p></td>
+<td><p>that model has no hidden rows</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="laws-law">
+<span id="lawslaw"></span><h3>laws.Law<a class="headerlink" href="#laws-law" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">laws_law</span></code></p></li>
+<li><p>Public rows: <code class="docutils literal notranslate"><span class="pre">review_status</span></code> is <code class="docutils literal notranslate"><span class="pre">'accepted'</span></code> and its <code class="docutils literal notranslate"><span class="pre">book</span></code> (laws.LawBook) is public</p></li>
+<li><p>Every delta lists all public primary keys of this model</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">book</span></code></p></td>
+<td><p>link to laws.LawBook</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">created_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">updated_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">content</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">title</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">slug</span></code></p></td>
+<td><p>SlugField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">section</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">amtabk</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">kurzue</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">doknr</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">footnotes</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">order</span></code></p></td>
+<td><p>PositiveSmallIntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">previous</span></code></p></td>
+<td><p>link to laws.Law</p></td>
+<td><p>empty if that row is not public</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">review_status</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">references_extracted_at</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Withheld field</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">created_by_token</span></code></p></td>
+<td><p>links content to the API token, and so the user, that created it</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="cases-case">
+<span id="casescase"></span><h3>cases.Case<a class="headerlink" href="#cases-case" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">cases_case</span></code></p></li>
+<li><p>Public rows: <code class="docutils literal notranslate"><span class="pre">review_status</span></code> is <code class="docutils literal notranslate"><span class="pre">'accepted'</span></code></p></li>
+<li><p>Every delta lists all public primary keys of this model</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">source</span></code></p></td>
+<td><p>link to sources.Source</p></td>
+<td><p>the default row if that row is not public</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">title</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">slug</span></code></p></td>
+<td><p>SlugField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">court</span></code></p></td>
+<td><p>link to courts.Court</p></td>
+<td><p>the default row if that row is not public</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">court_jurisdiction</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">court_level_of_appeal</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">court_chamber</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">date</span></code></p></td>
+<td><p>DateField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">created_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">updated_date</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">file_number</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">type</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">references_extracted_at</span></code></p></td>
+<td><p>day (the time is not exported)</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">citing_cases_count</span></code></p></td>
+<td><p>PositiveIntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">review_status</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">abstract</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">content</span></code></p></td>
+<td><p>TextField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">ecli</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Withheld field</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">raw</span></code></p></td>
+<td><p>original crawler HTML; not served anywhere, and it can hold text that was redacted from content</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">review_note</span></code></p></td>
+<td><p>internal note of the reviewer</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">review_date</span></code></p></td>
+<td><p>internal review book-keeping</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">source_url</span></code></p></td>
+<td><p>address the text was fetched from; internal</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">source_file</span></code></p></td>
+<td><p>crawler internal; a media file</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">court_raw</span></code></p></td>
+<td><p>crawler internal</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">pdf_url</span></code></p></td>
+<td><p>crawler internal</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">preceding_cases_raw</span></code></p></td>
+<td><p>crawler internal</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">following_cases_raw</span></code></p></td>
+<td><p>crawler internal</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">created_by_token</span></code></p></td>
+<td><p>links content to the API token, and so the user, that created it</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="cases-case-preceding-cases">
+<span id="casescase_preceding_cases"></span><h3>cases.Case_preceding_cases<a class="headerlink" href="#cases-case-preceding-cases" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">cases_case_preceding_cases</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">from_case</span></code> (cases.Case) is public and its <code class="docutils literal notranslate"><span class="pre">to_case</span></code> (cases.Case) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">from_case</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">to_case</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="cases-case-following-cases">
+<span id="casescase_following_cases"></span><h3>cases.Case_following_cases<a class="headerlink" href="#cases-case-following-cases" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">cases_case_following_cases</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">from_case</span></code> (cases.Case) is public and its <code class="docutils literal notranslate"><span class="pre">to_case</span></code> (cases.Case) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">from_case</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">to_case</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="cases-relatedcase">
+<span id="casesrelatedcase"></span><h3>cases.RelatedCase<a class="headerlink" href="#cases-relatedcase" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">cases_relatedcase</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">seed_content</span></code> (cases.Case) is public and its <code class="docutils literal notranslate"><span class="pre">related_content</span></code> (cases.Case) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">score</span></code></p></td>
+<td><p>DecimalField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seed_content</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">related_content</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="laws-relatedlaw">
+<span id="lawsrelatedlaw"></span><h3>laws.RelatedLaw<a class="headerlink" href="#laws-relatedlaw" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">laws_relatedlaw</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">seed_content</span></code> (laws.Law) is public and its <code class="docutils literal notranslate"><span class="pre">related_content</span></code> (laws.Law) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">score</span></code></p></td>
+<td><p>DecimalField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">seed_content</span></code></p></td>
+<td><p>link to laws.Law</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">related_content</span></code></p></td>
+<td><p>link to laws.Law</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="references-casereferencemarker">
+<span id="referencescasereferencemarker"></span><h3>references.CaseReferenceMarker<a class="headerlink" href="#references-casereferencemarker" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">references_casereferencemarker</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">referenced_by</span></code> (cases.Case) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">text</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">start</span></code></p></td>
+<td><p>IntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">end</span></code></p></td>
+<td><p>IntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">line_number</span></code></p></td>
+<td><p>IntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">referenced_by</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="references-lawreferencemarker">
+<span id="referenceslawreferencemarker"></span><h3>references.LawReferenceMarker<a class="headerlink" href="#references-lawreferencemarker" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">references_lawreferencemarker</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">referenced_by</span></code> (laws.Law) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">text</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">start</span></code></p></td>
+<td><p>IntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">end</span></code></p></td>
+<td><p>IntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">line_number</span></code></p></td>
+<td><p>IntegerField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">referenced_by</span></code></p></td>
+<td><p>link to laws.Law</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="references-reference">
+<span id="referencesreference"></span><h3>references.Reference<a class="headerlink" href="#references-reference" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">references_reference</span></code></p></li>
+<li><p>Public rows: a public row of references.ReferenceFromCase or references.ReferenceFromLaw links to it</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">law</span></code></p></td>
+<td><p>link to laws.Law</p></td>
+<td><p>empty if that row is not public</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">case</span></code></p></td>
+<td><p>link to cases.Case</p></td>
+<td><p>empty if that row is not public</p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">law_book_slug</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">law_section_slug</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">to</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">to_hash</span></code></p></td>
+<td><p>CharField</p></td>
+<td><p></p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="references-referencefromcase">
+<span id="referencesreferencefromcase"></span><h3>references.ReferenceFromCase<a class="headerlink" href="#references-referencefromcase" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">references_casereferencemarker_references</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">marker</span></code> (references.CaseReferenceMarker) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reference</span></code></p></td>
+<td><p>link to references.Reference</p></td>
+<td><p>the linked row is exported with this one</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">marker</span></code></p></td>
+<td><p>link to references.CaseReferenceMarker</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="references-referencefromlaw">
+<span id="referencesreferencefromlaw"></span><h3>references.ReferenceFromLaw<a class="headerlink" href="#references-referencefromlaw" title="Link to this heading"></a></h3>
+<ul class="simple">
+<li><p>Table: <code class="docutils literal notranslate"><span class="pre">references_lawreferencemarker_references</span></code></p></li>
+<li><p>Public rows: its <code class="docutils literal notranslate"><span class="pre">marker</span></code> (references.LawReferenceMarker) is public</p></li>
+</ul>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Exported field</p></th>
+<th class="head"><p>Type</p></th>
+<th class="head"><p>Note</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">id</span></code></p></td>
+<td><p>primary key</p></td>
+<td><p></p></td>
+</tr>
+<tr class="row-odd"><td><p><code class="docutils literal notranslate"><span class="pre">reference</span></code></p></td>
+<td><p>link to references.Reference</p></td>
+<td><p>the linked row is exported with this one</p></td>
+</tr>
+<tr class="row-even"><td><p><code class="docutils literal notranslate"><span class="pre">marker</span></code></p></td>
+<td><p>link to references.LawReferenceMarker</p></td>
+<td><p>the row is public only if this one is</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+<section id="models-that-stay-on-each-server">
+<h2>Models that stay on each server<a class="headerlink" href="#models-that-stay-on-each-server" title="Link to this heading"></a></h2>
+<p>Never exported. A replica fills them itself. “Identity backup” marks what a replica must back up so that users can still sign in after a rebuild.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>What</p></th>
+<th class="head"><p>Identity backup</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>auth.User</p></td>
+<td><p>user accounts</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>auth.Group</p></td>
+<td><p>user groups</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>auth.Group_permissions</p></td>
+<td><p>user groups</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>auth.User_groups</p></td>
+<td><p>user groups</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>auth.User_user_permissions</p></td>
+<td><p>user permissions</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>auth.Permission</p></td>
+<td><p>permission catalogue that user rows point to</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>contenttypes.ContentType</p></td>
+<td><p>model catalogue that permissions point to</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>account.EmailAddress</p></td>
+<td><p>email addresses of users</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>account.EmailConfirmation</p></td>
+<td><p>pending email confirmations</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>accounts.UserProfile</p></td>
+<td><p>profile of a user</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>accounts.APIToken</p></td>
+<td><p>API tokens of users</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>accounts.APITokenPermission</p></td>
+<td><p>permission catalogue of API tokens</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>accounts.APITokenPermissionGroup</p></td>
+<td><p>permission groups of API tokens</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>accounts.APITokenPermissionGroup_permissions</p></td>
+<td><p>permission groups of API tokens</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>authtoken.Token</p></td>
+<td><p>legacy API tokens of users</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>oauth2_provider.Application</p></td>
+<td><p>OAuth clients registered by connectors</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>oauth2_provider.AccessToken</p></td>
+<td><p>OAuth tokens of users</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>oauth2_provider.RefreshToken</p></td>
+<td><p>OAuth tokens of users</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>oauth2_provider.Grant</p></td>
+<td><p>OAuth authorization codes</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>oauth2_provider.IDToken</p></td>
+<td><p>OAuth tokens of users</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>oauth2_provider.DeviceGrant</p></td>
+<td><p>OAuth device grants</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>sessions.Session</p></td>
+<td><p>browser sessions</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>sites.Site</p></td>
+<td><p>name and host of the server itself</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-odd"><td><p>snapshots.DirtyRow</p></td>
+<td><p>change capture of this server</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-even"><td><p>snapshots.RowState</p></td>
+<td><p>sync book-keeping, rebuilt from the data</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-odd"><td><p>snapshots.PendingIndex</p></td>
+<td><p>sync book-keeping</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-even"><td><p>snapshots.SnapshotState</p></td>
+<td><p>position in the sequence of deltas</p></td>
+<td><p>no</p></td>
+</tr>
+<tr class="row-odd"><td><p>usage.UsagePlan</p></td>
+<td><p>limits that teams of users can have</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>usage.Team</p></td>
+<td><p>groups of users who share a budget</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-odd"><td><p>usage.UsageDaily</p></td>
+<td><p>counted requests per user and day</p></td>
+<td><p>yes</p></td>
+</tr>
+<tr class="row-even"><td><p>usage.UsageFlushBatch</p></td>
+<td><p>book-keeping of the request counting</p></td>
+<td><p>yes</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+<section id="models-that-are-withheld">
+<h2>Models that are withheld<a class="headerlink" href="#models-that-are-withheld" title="Link to this heading"></a></h2>
+<p>Never exported, and not used on a replica.</p>
+<table class="docutils align-default">
+<thead>
+<tr class="row-odd"><th class="head"><p>Model</p></th>
+<th class="head"><p>Reason</p></th>
+</tr>
+</thead>
+<tbody>
+<tr class="row-even"><td><p>annotations.AnnotationLabel</p></td>
+<td><p>labels belong to users and can be private; a replica has no annotation endpoints</p></td>
+</tr>
+<tr class="row-odd"><td><p>annotations.CaseAnnotation</p></td>
+<td><p>user content, see AnnotationLabel</p></td>
+</tr>
+<tr class="row-even"><td><p>annotations.CaseMarker</p></td>
+<td><p>user content, see AnnotationLabel</p></td>
+</tr>
+<tr class="row-odd"><td><p>references.CitationSuggestion</p></td>
+<td><p>holds the proposing user and a free-text comment; what an accepted suggestion changes is in the exported Reference rows</p></td>
+</tr>
+<tr class="row-even"><td><p>search.SearchQuery</p></td>
+<td><p>search terms typed by visitors</p></td>
+</tr>
+<tr class="row-odd"><td><p>admin.LogEntry</p></td>
+<td><p>audit trail of staff actions</p></td>
+</tr>
+<tr class="row-even"><td><p>flatpages.FlatPage</p></td>
+<td><p>pages of the website; a replica has its own legal pages</p></td>
+</tr>
+<tr class="row-odd"><td><p>flatpages.FlatPage_sites</p></td>
+<td><p>see FlatPage</p></td>
+</tr>
+<tr class="row-even"><td><p>accounts.NewsletterConsentText</p></td>
+<td><p>newsletter consent; no newsletter on a replica</p></td>
+</tr>
+<tr class="row-odd"><td><p>socialaccount.SocialAccount</p></td>
+<td><p>social logins of users; not offered on a replica</p></td>
+</tr>
+<tr class="row-even"><td><p>socialaccount.SocialApp</p></td>
+<td><p>credentials of the social login providers</p></td>
+</tr>
+<tr class="row-odd"><td><p>socialaccount.SocialApp_sites</p></td>
+<td><p>see SocialApp</p></td>
+</tr>
+<tr class="row-even"><td><p>socialaccount.SocialToken</p></td>
+<td><p>social login tokens of users</p></td>
+</tr>
+</tbody>
+</table>
+</section>
+</section>
+
+
+           </div>
+          </div>
+          <footer><div class="rst-footer-buttons" role="navigation" aria-label="Footer">
+        <a href="snapshots.html" class="btn btn-neutral float-left" title="Snapshots of the public data" accesskey="p" rel="prev"><span class="fa fa-arrow-circle-left" aria-hidden="true"></span> Previous</a>
+        <a href="usage.html" class="btn btn-neutral float-right" title="Teams, plans and request counting" accesskey="n" rel="next">Next <span class="fa fa-arrow-circle-right" aria-hidden="true"></span></a>
+    </div>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2025, Open Legal Data.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
