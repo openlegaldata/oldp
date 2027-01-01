@@ -25,9 +25,6 @@ updates:
       # which clashes with ours.
       - dependency-name: "django-oauth-toolkit"
         versions: [">=3.3"]
-      # mcp 2.x moved FastMCP out of mcp.server; django-mcp-server imports it there.
-      - dependency-name: "mcp"
-        update-types: ["version-update:semver-major"]
   - package-ecosystem: "github-actions"
     directory: "/"
     schedule:

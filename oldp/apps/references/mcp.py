@@ -8,11 +8,10 @@ share the same query / serialization logic.
 
 import logging
 
-from mcp_server import MCPToolset
-
 from oldp.apps.cases.models import Case
 from oldp.apps.laws.models import Law
 from oldp.apps.mcp.monitoring import log_tool_call
+from oldp.apps.mcp.server import MCPToolset
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 from oldp.apps.references.services import (
     case_forward_references,

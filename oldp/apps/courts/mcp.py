@@ -2,10 +2,10 @@
 
 from django.conf import settings
 from django.db.models import Count, Q
-from mcp_server import MCPToolset
 
 from oldp.apps.courts.models import Court
 from oldp.apps.mcp.monitoring import log_tool_call
+from oldp.apps.mcp.server import MCPToolset
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 from oldp.utils.refreshing_cache import get_or_refresh
 

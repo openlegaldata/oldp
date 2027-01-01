@@ -13,7 +13,7 @@ from django.contrib.auth import get_user_model
 from django.core.cache import cache
 from django.test import SimpleTestCase, TestCase, override_settings
 from django.utils import timezone
-from mcp.server.fastmcp.tools import ToolManager
+from mcp.server.mcpserver.tools import ToolManager
 from oauth2_provider.models import AccessToken, get_application_model
 from rest_framework.test import APIClient
 

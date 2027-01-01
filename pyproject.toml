@@ -84,11 +84,9 @@ dependencies = [
 "legal-reference-extraction==0.5.5",
 
 # MCP (Model Context Protocol) server
-# https://github.com/gts360/django-mcp-server
-"django-mcp-server>=0.5.7",
-# Stay on the MCP SDK 1.x line: mcp 2.0 moved ``FastMCP`` out of ``mcp.server``
-# and django-mcp-server does ``from mcp.server import FastMCP``.
-"mcp>=1.30.0,<2",
+# The SDK is served from a Django view by oldp/apps/mcp/server.py. 2.x is the
+# first line that speaks protocol version 2026-07-28.
+"mcp>=2.4.1,<3",
 
 # OAuth2 for MCP connector authentication
 # https://django-oauth-toolkit.readthedocs.io/

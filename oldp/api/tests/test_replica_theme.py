@@ -24,13 +24,13 @@ from django.core.cache import cache
 from django.core.checks import run_checks
 from django.template.loader import get_template
 from django.test import Client, SimpleTestCase, TestCase, override_settings
-from mcp_server.djangomcp import global_mcp_server
 from rest_framework.test import APIClient
 
 from oldp.api.tests.test_replica_routes import FOREIGN_NAMES
 from oldp.apps.accounts import replica_users
 from oldp.apps.accounts.models import APIToken
 from oldp.apps.mcp.annotations import apply_server_identity, platform_name, server_name
+from oldp.apps.mcp.server import global_mcp_server
 from oldp.utils.replica_testing import replica_overrides
 from oldp.utils.theme import (
     is_dark,
@@ -623,7 +623,7 @@ class ThemedApiAndMcpTests(TestCase):
         self.client = APIClient()
         self.client.credentials(HTTP_AUTHORIZATION=f"Token {self.token.key}")
         # The server is named at start; do here what start does.
-        server = global_mcp_server._mcp_server
+        server = global_mcp_server._lowlevel_server
         self.addCleanup(setattr, server, "name", server.name)
         self.addCleanup(setattr, server, "instructions", server.instructions)
         apply_server_identity()
@@ -762,7 +762,7 @@ class DefaultServerIsUnchangedTests(TestCase):
     def test_mcp_server_keeps_its_name_and_instructions(self):
         config = settings.DJANGO_MCP_GLOBAL_SERVER_CONFIG
 
-        self.assertEqual(global_mcp_server._mcp_server.name, "oldp")
+        self.assertEqual(global_mcp_server._lowlevel_server.name, "oldp")
         self.assertTrue(
             config["instructions"].startswith(
                 "Open Legal Data Platform (OLDP) - German legal data including "

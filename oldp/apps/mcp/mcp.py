@@ -15,13 +15,13 @@ the very first one on an empty cache.
 import logging
 
 from django.conf import settings
-from mcp_server import MCPToolset
 
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.models import Court, State
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.annotations import platform_name
 from oldp.apps.mcp.monitoring import log_tool_call
+from oldp.apps.mcp.server import MCPToolset
 from oldp.apps.mcp.utils import clamp_limit, with_limit_meta
 from oldp.apps.references.models import Reference
 from oldp.utils.log_privacy import describe_exception

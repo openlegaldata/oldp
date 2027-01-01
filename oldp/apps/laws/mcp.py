@@ -4,7 +4,6 @@ import logging
 import re
 
 from django.db.models import Case, Count, IntegerField, Q, Value, When
-from mcp_server import MCPToolset
 
 from oldp.apps.laws.book_codes import (
     find_books,
@@ -13,6 +12,7 @@ from oldp.apps.laws.book_codes import (
 )
 from oldp.apps.laws.models import Law, LawBook
 from oldp.apps.mcp.monitoring import log_tool_call
+from oldp.apps.mcp.server import MCPToolset
 from oldp.apps.mcp.utils import (
     clamp_limit,
     html_to_text,
