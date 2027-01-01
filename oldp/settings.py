@@ -240,7 +240,6 @@ class BaseConfiguration(Configuration):
         # 'allauth.socialaccount.providers.twitter',
         # MCP + OAuth
         "oauth2_provider",
-        "mcp_server",
         "oldp.apps.mcp.apps.MCPConfig",
         # django internal
         "django.contrib.admin",

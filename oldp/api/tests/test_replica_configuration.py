@@ -40,7 +40,7 @@ configurations.setup()
 from django.conf import settings
 from django.core.checks import run_checks
 from django.urls import Resolver404, get_resolver, resolve
-from mcp_server.djangomcp import global_mcp_server
+from oldp.apps.mcp.server import global_mcp_server
 
 # Load the URLconf first, as a server does with its first request.
 get_resolver().url_patterns
@@ -78,7 +78,7 @@ print(json.dumps({
     }),
     "tools": tools,
     "instructions": global_mcp_server.instructions,
-    "server_name": global_mcp_server._mcp_server.name,
+    "server_name": global_mcp_server._lowlevel_server.name,
     "tool_texts": [
         f"{tool.name} {tool.title} {tool.description}"
         for tool in global_mcp_server._tool_manager.list_tools()

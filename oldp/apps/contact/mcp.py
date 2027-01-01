@@ -21,9 +21,9 @@ from django.conf import settings
 from django.core.cache import cache
 from django.core.mail import EmailMessage
 from django.utils import timezone
-from mcp_server import MCPToolset
 
 from oldp.apps.mcp.monitoring import log_tool_call
+from oldp.apps.mcp.server import MCPToolset
 
 logger = logging.getLogger("oldp.mcp.tools")
 

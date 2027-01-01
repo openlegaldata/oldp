@@ -467,7 +467,7 @@ data:
 | `idempotentHint` | `true` | `false` (each call sends one email) |
 | `openWorldHint` | `false` | `false` |
 
-django-mcp-server registers toolset methods without titles or annotations,
+Toolset methods are registered without titles or annotations,
 so `oldp/apps/mcp/annotations.py` sets them on startup
 (`MCPConfig.ready()`). **When adding a tool, add its title to `TOOL_TITLES`**
 in that module (and its hints to `TOOL_HINTS` unless it is read-only); `oldp/apps/mcp/tests/test_annotations.py` fails for any
@@ -622,7 +622,11 @@ This data is provided for informational purposes only and is not a substitute fo
 ## Technical Details
 
 - **Transport**: Streamable HTTP at `/mcp`
-- **Package**: `django-mcp-server` v0.5.7
+- **Package**: the official MCP Python SDK (`mcp` 2.x), served from a Django
+  view by `oldp/apps/mcp/server.py`. Stateless, JSON answers, POST only.
+- **Protocol versions**: `2026-07-28` (no handshake; a client may ask
+  `server/discover` first) and, for clients that open with `initialize`,
+  `2024-11-05`, `2025-03-26`, `2025-06-18` and `2025-11-25`.
 - **OAuth**: `django-oauth-toolkit` v3.x
 - **Search**: Elasticsearch 7.17 via django-haystack
 - **Rejected requests**: every 4xx answer from `/mcp` is logged by

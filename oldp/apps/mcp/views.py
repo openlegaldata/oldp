@@ -8,8 +8,9 @@ from urllib.parse import urlparse
 from django.conf import settings
 from django.http import Http404, HttpResponse, HttpResponseNotAllowed, JsonResponse
 from django.urls import reverse
+from django.utils.decorators import method_decorator
+from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_GET
-from mcp_server.views import MCPServerStreamableHttpView
 from oauth2_provider.contrib.rest_framework import OAuth2Authentication
 from rest_framework.authentication import (
     SessionAuthentication,
@@ -21,6 +22,7 @@ from rest_framework.exceptions import (
     PermissionDenied,
 )
 from rest_framework.permissions import AllowAny
+from rest_framework.views import APIView
 
 from oldp.apps.accounts.authentication import CombinedTokenAuthentication
 from oldp.apps.mcp.annotations import (
@@ -28,6 +30,7 @@ from oldp.apps.mcp.annotations import (
     SEARCH_TOOLS,
     SIGN_IN_REQUIRED_TOOLS,
 )
+from oldp.apps.mcp.server import global_mcp_server
 from oldp.apps.mcp.throttles import MCP_THROTTLE_CLASSES, is_trusted_anon_request
 from oldp.utils.log_privacy import query_text_logged
 
@@ -255,6 +258,20 @@ class StrictOAuth2Authentication(OAuth2Authentication):
         return (
             f'{header},resource_metadata="{protected_resource_metadata_url(request)}"'
         )
+
+
+@method_decorator(csrf_exempt, name="dispatch")
+class MCPServerStreamableHttpView(APIView):
+    """Streamable HTTP endpoint of :data:`global_mcp_server`."""
+
+    mcp_server = global_mcp_server
+
+    def post(self, request, *args, **kwargs):
+        return self.mcp_server.handle_django_request(request)
+
+    def delete(self, request, *args, **kwargs):
+        # Stateless: there is no session to end.
+        return HttpResponse(status=200, content="Session destroyed")
 
 
 class OLDPMCPView(MCPServerStreamableHttpView):

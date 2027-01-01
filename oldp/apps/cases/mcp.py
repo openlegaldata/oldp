@@ -6,13 +6,13 @@ import logging
 from django.conf import settings
 from django.db.models import Count, Q
 from django.db.models.functions import TruncMonth, TruncYear
-from mcp_server import MCPToolset
 
 from oldp.apps.cases.file_numbers import file_number_q, file_number_variants
 from oldp.apps.cases.models import Case
 from oldp.apps.courts.mcp import JURISDICTION_ALIASES, resolve_jurisdiction
 from oldp.apps.courts.models import Court, State
 from oldp.apps.mcp.monitoring import log_tool_call
+from oldp.apps.mcp.server import MCPToolset
 from oldp.apps.mcp.utils import (
     clamp_limit,
     html_to_text,

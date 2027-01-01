@@ -5,7 +5,7 @@ the ``ToolAnnotations`` hints (``readOnlyHint``, ``destructiveHint``, ...)
 to decide whether a call needs user confirmation. Directories such as the
 Claude connector directory require both on every tool.
 
-django-mcp-server registers toolset methods without either, so
+Toolset methods are registered without either, so
 :func:`apply_tool_annotations` sets them on the registered tools once all
 toolsets are loaded (see :meth:`oldp.apps.mcp.apps.MCPConfig.ready`).
 
@@ -46,7 +46,7 @@ TOOL_TITLES = {
     "get_platform_info": "Get platform coverage",
     "whoami": "Show connection and rate limit",
     "search_legal": "Search laws and court decisions",
-    # Built-in tool registered by django-mcp-server
+    # Built-in tool registered by oldp.apps.mcp.server.DjangoMCP
     "get_server_instructions": "Get server instructions",
     # Courts (oldp.apps.courts.mcp)
     "list_courts": "List courts",
@@ -137,7 +137,7 @@ def remove_disabled_tools(server=None) -> list[str]:
 
     Args:
         server: The ``DjangoMCP`` server to change. Defaults to
-            django-mcp-server's global server, which serves ``/mcp``.
+            the global server, which serves ``/mcp``.
 
     Returns:
         Names of the tools that were removed. A name that matches no
@@ -147,7 +147,7 @@ def remove_disabled_tools(server=None) -> list[str]:
     from django.conf import settings
 
     if server is None:
-        from mcp_server.djangomcp import global_mcp_server
+        from oldp.apps.mcp.server import global_mcp_server
 
         server = global_mcp_server
 
@@ -192,14 +192,14 @@ def server_name() -> str:
 def apply_server_identity(server=None) -> str:
     """Give the MCP server the configured name and instructions.
 
-    django-mcp-server creates its global server from
+    The global server is created from
     ``DJANGO_MCP_GLOBAL_SERVER_CONFIG`` when it is imported. This sets the
     name from :func:`server_name` and takes the instructions from the
     settings as they are now.
 
     Args:
         server: The ``DjangoMCP`` server to change. Defaults to
-            django-mcp-server's global server, which serves ``/mcp``.
+            the global server, which serves ``/mcp``.
 
     Returns:
         The name that was set.
@@ -207,15 +207,15 @@ def apply_server_identity(server=None) -> str:
     from django.conf import settings
 
     if server is None:
-        from mcp_server.djangomcp import global_mcp_server
+        from oldp.apps.mcp.server import global_mcp_server
 
         server = global_mcp_server
 
     name = server_name()
-    server._mcp_server.name = name
+    server._lowlevel_server.name = name
     config = getattr(settings, "DJANGO_MCP_GLOBAL_SERVER_CONFIG", None) or {}
     if "instructions" in config:
-        server._mcp_server.instructions = config["instructions"]
+        server._lowlevel_server.instructions = config["instructions"]
     return name
 
 
@@ -224,7 +224,7 @@ def apply_tool_annotations(server=None) -> list[str]:
 
     Args:
         server: The ``DjangoMCP`` server whose tools to annotate. Defaults
-            to django-mcp-server's global server, which serves ``/mcp``.
+            to the global server, which serves ``/mcp``.
 
     Returns:
         Names of registered tools that have no entry in
@@ -232,7 +232,7 @@ def apply_tool_annotations(server=None) -> list[str]:
         warning is logged for each.
     """
     if server is None:
-        from mcp_server.djangomcp import global_mcp_server
+        from oldp.apps.mcp.server import global_mcp_server
 
         server = global_mcp_server
 

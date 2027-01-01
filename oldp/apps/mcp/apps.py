@@ -9,9 +9,13 @@ class MCPConfig(AppConfig):
     def ready(self):
         """Name the server, drop disabled tools, add titles and hints to the rest.
 
-        ``mcp_server`` comes before this app in ``INSTALLED_APPS``, so its
-        ``ready()`` has already discovered and registered every toolset.
+        The toolsets are discovered and registered first: the ``mcp`` module
+        of every installed app is imported.
         """
+        from oldp.apps.mcp import server
+
+        server.init()
+
         from oldp.apps.mcp.annotations import (
             apply_server_identity,
             apply_tool_annotations,

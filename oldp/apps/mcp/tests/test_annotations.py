@@ -3,7 +3,6 @@
 import json
 
 from django.test import TestCase, override_settings
-from mcp_server.djangomcp import global_mcp_server
 from rest_framework.test import APIClient
 
 from oldp.apps.mcp.annotations import (
@@ -13,6 +12,7 @@ from oldp.apps.mcp.annotations import (
     TOOL_HINTS,
     TOOL_TITLES,
 )
+from oldp.apps.mcp.server import global_mcp_server
 
 
 @override_settings(

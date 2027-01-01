@@ -130,7 +130,7 @@ def log_tool_call(fn: Callable) -> Callable:
             def get_case(self, case_id: int = 0) -> dict:
                 ...
 
-    The decorator reads ``self.request`` (populated by ``django-mcp-server``)
+    The decorator reads ``self.request`` (set by ``oldp.apps.mcp.server``)
     to determine the auth state. Timing is measured with
     ``time.perf_counter()``. Exceptions from the wrapped tool are re-raised
     unchanged after being logged at ``error`` level.

@@ -373,7 +373,8 @@ class MCPEndpointTests(TestCase):
         self.assertIn("mcp_request_rejected status=400", line)
         self.assertIn("method=tools/list", line)
         self.assertIn("protocol_version=1999-01-01", line)
-        self.assertIn("Unsupported protocol version", line)
+        self.assertIn("reason=", line)
+        self.assertIn("protocolVersion", line)
 
     def test_rejected_unparseable_body_logs_without_content(self):
         with self.assertLogs("oldp.mcp.transport", level="WARNING") as cm:
