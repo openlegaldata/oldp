@@ -1554,7 +1554,7 @@ wheels = [
 
 [[package]]
 name = "oldp"
-version = "0.24.1"
+version = "0.25.0"
 source = { editable = "." }
 dependencies = [
     { name = "beautifulsoup4" },
